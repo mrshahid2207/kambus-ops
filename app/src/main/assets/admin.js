@@ -901,7 +901,7 @@
                         <svg class="w-3.5 h-3.5 text-ink-muted shrink-0"><use href="icons.svg#icon-users"/></svg>
                         <span><strong>${bus.student_count}</strong> students (${bus.travelling_today_count} today)</span>
                     </span>
-                    <button type="button" onclick="event.stopPropagation(); window.KambusAdmin.deleteBus(${bus.bus_id}, ${jsArg(bus.bus_number)})" class="text-slate-300 hover:text-danger p-1 transition" title="Delete Bus">
+                    <button type="button" onclick="event.stopPropagation(); window.KambusAdmin.deleteBus(${bus.bus_id}, ${jsArg(bus.bus_number)})" class="text-slate-500 hover:text-danger p-1 transition" title="Delete Bus">
                         <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
                     </button>
                 </div>
@@ -1157,7 +1157,7 @@
                         <button type="button" onclick="event.stopPropagation(); window.KambusAdmin.openEditDriverModal(${d.driver_id})" class="text-slate-400 hover:text-brand p-1 transition" title="Edit Driver">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-pen"/></svg>
                         </button>
-                        <button type="button" onclick="event.stopPropagation(); window.KambusAdmin.deleteDriver(${d.driver_id}, ${jsArg(d.name || d.driver_code)})" class="text-slate-300 hover:text-danger p-1 transition" title="Delete Driver">
+                        <button type="button" onclick="event.stopPropagation(); window.KambusAdmin.deleteDriver(${d.driver_id}, ${jsArg(d.name || d.driver_code)})" class="text-slate-500 hover:text-danger p-1 transition" title="Delete Driver">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
                         </button>
                     </div>
@@ -1349,11 +1349,13 @@
             container.innerHTML = `
                 <div class="kx-table-card">
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs border-collapse">
+                        <table class="w-full text-left text-xs border-collapse whitespace-nowrap">
                             <thead>
                                 <tr>
-                                    <th class="p-3.5 w-10 text-center">
-                                        <input type="checkbox" id="selectAllStudentsCheckbox" onchange="window.KambusAdmin.toggleSelectAllStudents(this.checked)" class="rounded cursor-pointer" style="border-color: var(--border);" title="Select All Students">
+                                    <th class="w-10 text-center">
+                                        <label class="kx-check-hit" title="Select All Students">
+                                            <input type="checkbox" id="selectAllStudentsCheckbox" onchange="window.KambusAdmin.toggleSelectAllStudents(this.checked)" class="rounded cursor-pointer" style="border-color: var(--border);" aria-label="Select all students">
+                                        </label>
                                     </th>
                                     <th class="p-3.5">Student</th>
                                     <th class="p-3.5">Roll No</th>
@@ -1368,8 +1370,10 @@
                             <tbody>
                                 ${students.map(s => `
                                     <tr>
-                                        <td class="p-3.5 w-10 text-center" onclick="event.stopPropagation()">
-                                            <input type="checkbox" class="student-select-chk rounded cursor-pointer" data-student-id="${s.student_id}" ${selectedStudentIds.has(s.student_id) ? 'checked' : ''} onchange="window.KambusAdmin.toggleStudentSelect(${s.student_id}, this.checked)" style="border-color: var(--border);">
+                                        <td class="w-10 text-center" onclick="event.stopPropagation()">
+                                            <label class="kx-check-hit">
+                                                <input type="checkbox" class="student-select-chk rounded cursor-pointer" data-student-id="${s.student_id}" ${selectedStudentIds.has(s.student_id) ? 'checked' : ''} onchange="window.KambusAdmin.toggleStudentSelect(${s.student_id}, this.checked)" style="border-color: var(--border);" aria-label="Select ${escapeHtml(s.name)}">
+                                            </label>
                                         </td>
                                         <td class="p-3.5">
                                             <span class="font-bold" style="color: var(--text);">${escapeHtml(s.name)}</span>
@@ -2498,7 +2502,7 @@
                         <button type="button" onclick="window.KambusAdmin.openEditStopModal(${s.stop_id})" class="text-slate-400 hover:text-brand p-2 transition" title="Edit Stop">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-pen"/></svg>
                         </button>
-                        <button type="button" onclick="window.KambusAdmin.deleteStop(${s.stop_id}, ${jsArg(s.name)})" class="text-slate-300 hover:text-danger p-2 transition" title="Delete Stop">
+                        <button type="button" onclick="window.KambusAdmin.deleteStop(${s.stop_id}, ${jsArg(s.name)})" class="text-slate-500 hover:text-danger p-2 transition" title="Delete Stop">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
                         </button>
                     </div>
@@ -3453,22 +3457,22 @@
 
             container.innerHTML = cachedRoutes.map(r => `
                 <div class="kx-card p-5">
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="min-w-0 flex-1" style="min-width: 12rem;">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <h3 class="text-base font-black text-slate-900">${escapeHtml(r.name)}</h3>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand/10 text-brand">${r.stops_count} Stops</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand/10 text-brand whitespace-nowrap">${r.stops_count} Stops</span>
                             </div>
                             <p class="text-xs text-slate-500 mt-1">${escapeHtml(r.description || 'No description provided')}</p>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
                             <button type="button" onclick="window.KambusAdmin.openEditRouteModal(${r.route_id})" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded text-xs flex items-center gap-1 transition" title="Edit Route Details">
                                 <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="icons.svg#icon-pen"/></svg> Edit
                             </button>
                             <button type="button" onclick="window.KambusAdmin.previewRouteRoadMap(${r.route_id})" class="px-3 py-1.5 bg-brand hover:bg-brandDark text-white font-bold rounded text-xs flex items-center gap-1.5 shadow-2xs">
                                 <svg class="w-4 h-4 shrink-0 inline mr-1" aria-hidden="true"><use href="icons.svg#icon-route"/></svg> View Road Map
                             </button>
-                            <button type="button" onclick="window.KambusAdmin.deleteRoute(${r.route_id}, ${jsArg(r.name)})" class="text-slate-300 hover:text-danger p-1.5 transition" title="Delete Route">
+                            <button type="button" onclick="window.KambusAdmin.deleteRoute(${r.route_id}, ${jsArg(r.name)})" class="text-slate-500 hover:text-danger p-1.5 transition" title="Delete Route" aria-label="Delete route">
                                 <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
                             </button>
                         </div>
@@ -3996,7 +4000,7 @@
                     <td class="px-4 py-3">${statusBadge}</td>
                     <td class="px-4 py-3 text-right">
                         ${approvalActions}
-                        <button type="button" onclick="window.KambusAdmin.deleteTemporaryStopChange(${Number(l.request_id)})" class="p-1 text-slate-300 hover:text-danger transition" title="Delete this stop change">
+                        <button type="button" onclick="window.KambusAdmin.deleteTemporaryStopChange(${Number(l.request_id)})" class="p-1 text-slate-500 hover:text-danger transition" title="Delete this stop change">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
                         </button>
                     </td>

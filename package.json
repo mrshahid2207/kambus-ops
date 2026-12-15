@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build:css": "tailwindcss -i ./src/input.css -o ./app/src/main/assets/kambus.css --minify"
+    "build:css": "tailwindcss -c tailwind.utilities.config.js -i ./src/utilities.css -o ./app/src/main/assets/kambus-utilities.css --minify",
+    "build:css:legacy-do-not-use": "echo 'kambus.css is maintained by hand: src/input.css is older than it. Edit kambus.css directly.' && exit 1"
   },
   "keywords": [],
   "author": "",
