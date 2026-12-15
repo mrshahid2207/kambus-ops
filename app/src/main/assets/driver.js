@@ -1629,6 +1629,11 @@ async function restoreDriverDashboardState() {
             await loadDriverRouteStops();
             switchToPreTripView();
         }
+
+        // The cache was written at sign-in and can be days old: a trip may have
+        // started or ended since. Show it for a fast first paint, then ask the
+        // server and correct the screen (and the GPS/tracking service) if needed.
+        await reconcileTripStatusWithServer();
         return;
     }
 
@@ -1664,6 +1669,56 @@ async function restoreDriverDashboardState() {
     } catch (error) {
         console.warn("Trip status restore error:", error);
         switchToPreTripView();
+    }
+}
+
+// Compares the trip state on screen with /driver/trip-status and fixes any
+// difference. Offline or on a server error the cached state is kept; the
+// next resume checks again.
+async function reconcileTripStatusWithServer() {
+    const token = getToken();
+    if (!token) return;
+    let data;
+    try {
+        const response = await fetch(`${API_BASE}/driver/trip-status`, {
+            headers: { "Authorization": `Bearer ${token}` }
+        });
+        if (!response.ok) return;
+        data = await response.json();
+    } catch (e) {
+        return;
+    }
+    if (!data || typeof data.active !== "boolean") return;
+
+    if (data.active) {
+        const serverTripId = data.trip_id || null;
+        const serverTripType = data.trip_type || activeTripType || selectedTripType || "morning";
+        if (isTripActive && currentTripId === serverTripId && activeTripType === serverTripType) {
+            loadDriverBus();
+            loadDriverRouteStops(activeTripType);
+            return;
+        }
+        if (isTripActive && currentTripId !== serverTripId) {
+            // A different trip is running than the one cached: drop the old trip's state.
+            resetToPreTripState();
+        }
+        isTripActive = true;
+        currentTripId = serverTripId;
+        restorePassedStops(currentTripId);
+        activeTripType = serverTripType;
+        loadDriverBus();
+        await loadDriverRouteStops(activeTripType);
+        switchToActiveTripView();
+        startGpsTracking();
+        startWaitRequestsPolling();
+        startBusAssignmentPolling();
+    } else if (isTripActive) {
+        handleTripEndedRemotely();
+        loadDriverBus();
+        loadDriverRouteStops();
+    } else {
+        loadDriverBus();
+        loadDriverRouteStops();
     }
 }
 

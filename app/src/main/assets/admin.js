@@ -2434,7 +2434,9 @@
     }
 
     async function unlinkChild(parentId, studentId, childName, parentName) {
-        const confirmed = window.confirm(`Are you sure you want to unlink "${childName}" from parent "${parentName}"?`);
+        // window.confirm is replaced by kambus-ui.js with a dialog that returns a Promise:
+        // it must be awaited, or the (truthy) Promise skips the question.
+        const confirmed = await window.confirm(`Are you sure you want to unlink "${childName}" from parent "${parentName}"?`);
         if (!confirmed) return;
 
         try {
@@ -4979,6 +4981,22 @@
     // WEBSOCKET REAL-TIME DISPATCH FOR ADMIN
     // =========================================================================
 
+    const ADMIN_WS_PING_MS = 25000;
+    const ADMIN_WS_RETRY_MAX_MS = 30000;
+    let adminWsPingTimer = null;
+    let adminWsRetryMs = 4000;
+    let adminWsHasConnected = false;
+
+    function scheduleAdminWebSocketReconnect() {
+        if (adminWsTimer) return;
+        adminWsTimer = setTimeout(() => {
+            // Clear the handle first, or every later drop thinks a retry is already queued.
+            adminWsTimer = null;
+            initAdminWebSocket();
+        }, adminWsRetryMs);
+        adminWsRetryMs = Math.min(adminWsRetryMs * 2, ADMIN_WS_RETRY_MAX_MS);
+    }
+
     function initAdminWebSocket() {
         const token = getToken();
         if (!token) return;
@@ -4986,11 +5004,33 @@
         if (adminSocket && (adminSocket.readyState === WebSocket.OPEN || adminSocket.readyState === WebSocket.CONNECTING)) {
             return;
         }
+        if (adminWsTimer) {
+            clearTimeout(adminWsTimer);
+            adminWsTimer = null;
+        }
 
         try {
-            adminSocket = new WebSocket(`${WS_BASE}/ws/notifications?token=${encodeURIComponent(token)}`);
+            const socket = new WebSocket(`${WS_BASE}/ws/notifications?token=${encodeURIComponent(token)}`);
+            adminSocket = socket;
 
-            adminSocket.onmessage = event => {
+            socket.onopen = () => {
+                adminWsRetryMs = 4000;
+                if (adminWsPingTimer) clearInterval(adminWsPingTimer);
+                // Keep-alive: idle connections are closed by the hosting proxy.
+                adminWsPingTimer = setInterval(() => {
+                    if (socket.readyState === WebSocket.OPEN) {
+                        try { socket.send("ping"); } catch (e) {}
+                    }
+                }, ADMIN_WS_PING_MS);
+                if (adminWsHasConnected) {
+                    // Alerts sent while disconnected were missed: refresh what they would have updated.
+                    loadDashboard(true);
+                    if (activeSection === "alerts") loadAlerts();
+                }
+                adminWsHasConnected = true;
+            };
+
+            socket.onmessage = event => {
                 try {
                     if (event.data === "pong") return;
                     const data = JSON.parse(event.data);
@@ -5019,13 +5059,18 @@
                 } catch (e) {}
             };
 
-            adminSocket.onclose = () => {
-                adminSocket = null;
-                if (!adminWsTimer) {
-                    adminWsTimer = setTimeout(initAdminWebSocket, 4000);
+            socket.onclose = () => {
+                if (adminSocket === socket) adminSocket = null;
+                if (adminWsPingTimer) {
+                    clearInterval(adminWsPingTimer);
+                    adminWsPingTimer = null;
                 }
+                scheduleAdminWebSocketReconnect();
             };
-        } catch (e) {}
+        } catch (e) {
+            adminSocket = null;
+            scheduleAdminWebSocketReconnect();
+        }
     }
 
     // =========================================================================
@@ -6008,6 +6053,8 @@
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible") {
                 loadAdminCampusEntitlements();
+                // Reconnect at once instead of waiting out the retry delay.
+                if (!adminSocket) initAdminWebSocket();
             }
         });
         window.addEventListener("focus", () => {
