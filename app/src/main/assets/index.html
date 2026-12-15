@@ -17,6 +17,10 @@
     <script src="kambus-ui.js"></script>
     <style>
         :root {
+            --navy: #17333f;
+            --navy-deep: #0f232c;
+            --teal: #3fa796;
+            --teal-dark: #2d7a6d;
             --banner-navy-top: #14283A;
             --banner-navy-bot: #1F3345;
             --form-bg: #FAF9F5;
@@ -24,7 +28,7 @@
             --input-border: #DAD7CE;
             --prefix-bg: #F1EFE8;
             --label-color: #3E4C58;
-            --btn-navy: #1F3345;
+            --btn-navy: #17333f;
             --help-muted: #4A5763;
         }
 
@@ -264,7 +268,8 @@
             z-index: 2;
             margin-top: 0;
             background-color: var(--form-bg);
-            border-top: 4px solid #F5A623;
+            border-top: 3px solid var(--teal, #3fa796);
+            border-image: linear-gradient(90deg, #3fa796, rgba(63, 167, 150, 0)) 1;
             padding: 28px 28px;
             padding-bottom: max(32px, calc(24px + env(safe-area-inset-bottom, 0px)));
             flex: 1;
@@ -426,7 +431,7 @@
             height: 20px;
             min-width: 20px;
             min-height: 20px;
-            accent-color: #1F3345;
+            accent-color: var(--navy, #17333f);
             cursor: pointer;
             margin: 0;
         }
@@ -461,10 +466,10 @@
             width: 100%;
             min-height: 56px;
             height: 56px;
-            background-color: var(--btn-navy);
+            background-color: var(--navy, #17333f);
             color: #ffffff;
             font-size: 17px;
-            font-weight: 600;
+            font-weight: 700;
             border: 0;
             border-radius: 12px;
             margin-top: 22px;
@@ -473,13 +478,14 @@
             align-items: center;
             justify-content: center;
             gap: 8px;
-            transition: transform 0.1s ease, background-color 0.15s ease, opacity 0.15s ease;
+            box-shadow: 0 10px 24px rgba(23, 51, 63, 0.28);
+            transition: transform 0.1s ease, background-color 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
             font-family: inherit;
             scroll-margin-bottom: 32px;
         }
 
         .submit-btn:hover:not(:disabled) {
-            background-color: #172736;
+            background-color: var(--navy-deep, #0f232c);
         }
 
         .submit-btn:active:not(:disabled) {
@@ -627,11 +633,11 @@
         .login-banner { background: #14283A !important; background-image: none !important; border-radius: 0 !important; padding-bottom: 28px !important; }
         .banner-highlights { display: none !important; }
         .banner-intro, .banner-bottom { margin-top: 20px; margin-bottom: 0; }
-        .form-panel { margin-top: 0 !important; border-radius: 0 !important; box-shadow: none !important; border-top: 4px solid #F5A623; padding-top: 24px; }
+        .form-panel { margin-top: 0 !important; border-radius: 0 !important; box-shadow: none !important; border-top: 3px solid #3fa796; padding-top: 24px; }
         .role-btn.is-active { background: #14283A; color: #ffffff; box-shadow: none; }
-        .input-row:focus-within { border-color: #14283A; box-shadow: 0 0 0 3px rgba(245, 166, 35, 0.35); }
-        .submit-btn { background-color: #F5A623; color: #14283A; font-weight: 700; }
-        .submit-btn:hover:not(:disabled) { background-color: #E0951A; }
+        .input-row:focus-within { border-color: #14283A; box-shadow: 0 0 0 3px rgba(63, 167, 150, 0.25); }
+        .submit-btn { background-color: #17333f; color: #ffffff; font-weight: 700; box-shadow: 0 8px 20px rgba(23, 51, 63, 0.25); }
+        .submit-btn:hover:not(:disabled) { background-color: #0f232c; }
         .field-hint { font-size: 13px; }
     </style>
 </head>
@@ -675,7 +681,7 @@
                         <line x1="12" y1="19" x2="12" y2="22" stroke-linecap="square"/>
                         <line x1="2" y1="12" x2="5" y2="12" stroke-linecap="square"/>
                         <line x1="19" y1="12" x2="22" y2="12" stroke-linecap="square"/>
-                    </svg>
+                    </svg>  
                 </div>
                 <span class="highlight-text" id="highlightRow1">Start trips with live GPS tracking</span>
             </div>
@@ -1349,11 +1355,14 @@
             if (data.student) {
                 localStorage.setItem("kambus_student_dashboard", JSON.stringify(data.student));
             }
-            if (data.driver) {
-                localStorage.setItem("kambus_driver_dashboard", JSON.stringify(data.driver));
+            const nowMs = Date.now();
+            const driverCache = data.driver ? { ...data.driver, _cache_version: 2, _cached_at: nowMs } : null;
+            const opsCache = data.ops ? { ...data.ops, _cache_version: 2, _cached_at: nowMs } : null;
+            if (driverCache) {
+                localStorage.setItem("kambus_driver_dashboard", JSON.stringify(driverCache));
             }
-            if (data.ops) {
-                localStorage.setItem("kambus_ops_dashboard", JSON.stringify(data.ops));
+            if (opsCache) {
+                localStorage.setItem("kambus_ops_dashboard", JSON.stringify(opsCache));
             }
 
             // Persist session to Android EncryptedSharedPreferences
@@ -1364,8 +1373,8 @@
                         data.role,
                         String(data.user_id || ""),
                         JSON.stringify({
-                            driver: data.driver || null,
-                            ops: data.ops || null
+                            driver: driverCache,
+                            ops: opsCache
                         })
                     );
                 } catch (e) {

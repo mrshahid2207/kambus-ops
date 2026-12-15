@@ -1148,17 +1148,23 @@ document.addEventListener("DOMContentLoaded", () => {
     // Initialize Driver Real-time WebSocket
     initDriverWebSocket();
 
-    // Live Entitlements auto-refresh on foreground / interval (mitigation for tier upgrades)
+    // Live Entitlements & Bus Assignment auto-refresh on foreground / interval (fast live-refresh path)
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
             loadDriverCampusEntitlements();
+            loadDriverBus();
+            loadDriverRouteStops();
         }
     });
     window.addEventListener("focus", () => {
         loadDriverCampusEntitlements();
+        loadDriverBus();
+        loadDriverRouteStops();
     });
     setInterval(() => {
         loadDriverCampusEntitlements();
+        loadDriverBus();
+        loadDriverRouteStops();
     }, 60000);
 });
 
@@ -1818,7 +1824,12 @@ function updateTripTypeControls() {
         if (!button) return;
         const isSelected = selectedTripType === tripType;
         button.setAttribute("aria-pressed", String(isSelected));
-        button.textContent = t(tripType);
+        const labelSpan = button.querySelector?.("[data-i18n]");
+        if (labelSpan) {
+            labelSpan.textContent = t(tripType);
+        } else {
+            button.textContent = t(tripType);
+        }
         button.classList.toggle("bg-navy", isSelected);
         button.classList.toggle("text-white", isSelected);
         button.classList.toggle("border-navy", isSelected);
@@ -2188,6 +2199,18 @@ function initDriverWebSocket() {
                 const data = JSON.parse(event.data);
                 if (data.type === "entitlements_updated") {
                     loadDriverCampusEntitlements();
+                    return;
+                }
+                if (data.type === "bus_assignment_updated" || data.type === "bus_changed" || data.type === "passenger_update") {
+                    loadDriverBus();
+                    loadDriverRouteStops();
+                    if (data.message && typeof KambusNotify !== "undefined") {
+                        KambusNotify.notify({
+                            type: "info",
+                            title: data.title || "Bus Update",
+                            message: data.message
+                        });
+                    }
                     return;
                 }
                 if (data.type === "route_rerouted" || data.type === "route_update") {
@@ -3710,6 +3733,11 @@ function openPassScannerModal() {
     const errorCard = document.getElementById("passErrorCard");
     if (errorCard) errorCard.classList.add("hidden");
 
+    const tripWarning = document.getElementById("passScannerTripWarning");
+    if (tripWarning) {
+        tripWarning.classList.toggle("hidden", Boolean(isTripActive));
+    }
+
     const rollInput = document.getElementById("manualRollInput");
     if (rollInput) {
         rollInput.value = "";
@@ -4038,6 +4066,27 @@ async function verifyStudentPassBackend(queryStr, isManual = false) {
         return;
     }
     if (isVerifyingPass) return;
+
+    if (!isTripActive) {
+        const errCard = document.getElementById("passErrorCard");
+        const subBtn = document.getElementById("verifyPassSubmitBtn");
+        if (subBtn) {
+            subBtn.disabled = false;
+            subBtn.textContent = t("verify") || "Verify";
+        }
+        if (errCard) {
+            const errorMsg = document.getElementById("passErrorMsg");
+            if (errorMsg) errorMsg.textContent = "Trip is not active. Please tap 'Start Trip' on dashboard first.";
+            errCard.classList.remove("hidden");
+        }
+        KambusNotify.notify({
+            type: "warning",
+            title: "Trip Not Active",
+            message: "Please tap 'Start Trip' on dashboard first."
+        });
+        return;
+    }
+
     isVerifyingPass = true;
 
     const resultCard = document.getElementById("passResultCard");
@@ -4051,7 +4100,7 @@ async function verifyStudentPassBackend(queryStr, isManual = false) {
 
     const token = getToken();
     try {
-        console.info("[PassScanner] scan-pass request query:", queryStr, "isManual:", isManual);
+        console.info("[PassScanner] scan-pass request initiated (manual=" + isManual + ")");
         const isJwt = !isManual && (queryStr.match(/\./g) || []).length === 2;
         const payload = {
             latitude: lastPosition ? lastPosition.latitude : null,
@@ -4174,6 +4223,8 @@ window.openDetourModal = openDetourModal;
 function closeDetourModal() {
     const modal = document.getElementById("detourModal");
     if (modal) modal.classList.add("hidden");
+    const errContainer = document.getElementById("detourErrorContainer");
+    if (errContainer) errContainer.classList.add("hidden");
 }
 window.closeDetourModal = closeDetourModal;
 
@@ -4199,6 +4250,10 @@ window.selectDetourDelay = selectDetourDelay;
 
 async function submitDetourReport() {
     const submitBtn = document.getElementById("submitDetourBtn");
+    const errContainer = document.getElementById("detourErrorContainer");
+    const errText = document.getElementById("detourErrorText");
+    if (errContainer) errContainer.classList.add("hidden");
+
     if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.textContent = t("broadcasting");
@@ -4218,7 +4273,11 @@ async function submitDetourReport() {
             })
         });
 
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.detail || data.message || "Unable to broadcast detour report");
+        }
+
         const banner = document.getElementById("activeDetourBanner");
         const textElem = document.getElementById("activeDetourText");
 
@@ -4242,7 +4301,16 @@ async function submitDetourReport() {
         });
     } catch (err) {
         console.error("Detour report error:", err);
-        closeDetourModal();
+        // Do NOT close modal on error! Show explicit retry UI.
+        if (errContainer) {
+            if (errText) errText.textContent = err.message || "Failed to broadcast detour.";
+            errContainer.classList.remove("hidden");
+        }
+        KambusNotify.notify({
+            type: "error",
+            title: t("toast_failed") || "Report Failed",
+            message: err.message || "Unable to broadcast detour. Tap Retry to try again."
+        });
     } finally {
         if (submitBtn) {
             submitBtn.disabled = false;
@@ -4279,6 +4347,8 @@ window.openSosModal = openSosModal;
 function closeSosModal() {
     const modal = document.getElementById("sosModal");
     if (modal) modal.classList.add("hidden");
+    const errContainer = document.getElementById("sosErrorContainer");
+    if (errContainer) errContainer.classList.add("hidden");
 }
 window.closeSosModal = closeSosModal;
 
@@ -4294,6 +4364,10 @@ window.selectSosType = selectSosType;
 
 async function submitEmergencySos() {
     const submitBtn = document.getElementById("submitSosBtn");
+    const errContainer = document.getElementById("sosErrorContainer");
+    const errText = document.getElementById("sosErrorText");
+    if (errContainer) errContainer.classList.add("hidden");
+
     if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.textContent = t("transmitting_sos");
@@ -4314,7 +4388,11 @@ async function submitEmergencySos() {
             })
         });
 
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.detail || data.message || "Unable to dispatch emergency SOS");
+        }
+
         const banner = document.getElementById("activeSosBanner");
         const textElem = document.getElementById("activeSosText");
 
@@ -4336,7 +4414,16 @@ async function submitEmergencySos() {
         });
     } catch (err) {
         console.error("SOS report error:", err);
-        closeSosModal();
+        // Do NOT close modal on error! Show explicit retry UI.
+        if (errContainer) {
+            if (errText) errText.textContent = err.message || "Failed to dispatch SOS.";
+            errContainer.classList.remove("hidden");
+        }
+        KambusNotify.notify({
+            type: "error",
+            title: t("toast_failed") || "SOS Failed",
+            message: err.message || "Unable to dispatch emergency SOS. Tap Retry to try again."
+        });
     } finally {
         if (submitBtn) {
             submitBtn.disabled = false;

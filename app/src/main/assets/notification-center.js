@@ -70,9 +70,12 @@
                 <header>
                     <strong>Notifications</strong>
 
-                    <button id="kambusReadAll" type="button">
-                        Mark all read
-                    </button>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <button id="kambusReadAll" type="button">
+                            Mark all read
+                        </button>
+                        <button id="kambusNotifClose" type="button" aria-label="Close notifications" style="background:rgba(0,0,0,0.08);border:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;color:inherit;line-height:1;">✕</button>
+                    </div>
                 </header>
 
                 <div id="kambusNotificationList" aria-busy="true">
@@ -109,6 +112,26 @@
                 }
             });
         }
+
+        // Close button (X)
+        const closeBtn = document.getElementById("kambusNotifClose");
+        if (closeBtn && panel) {
+            closeBtn.addEventListener("click", () => {
+                open = false;
+                panel.hidden = true;
+            });
+        }
+
+        // Click-outside-to-close
+        document.addEventListener("click", (e) => {
+            if (!open) return;
+            const panelEl = document.getElementById("kambusNotificationPanel");
+            const bellEl = document.getElementById("notificationBell");
+            if (panelEl && !panelEl.contains(e.target) && bellEl && !bellEl.contains(e.target)) {
+                open = false;
+                panelEl.hidden = true;
+            }
+        }, true);
 
         const readAll = document.getElementById("kambusReadAll");
         if (readAll) {
@@ -242,7 +265,8 @@
                                                 ...payload,
                                                 notificationId: Number(item.dataset.id),
                                                 complaintId: payload.complaint_id || payload.verification_id,
-                                                message: item.querySelector("span")?.textContent?.trim() || null
+                                                message: item.querySelector("span")?.textContent?.trim() || null,
+                                                force: true
                                             });
                                         }
                                     } catch (_) {}

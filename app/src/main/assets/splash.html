@@ -65,13 +65,42 @@
                     userId = localStorage.getItem("kambus_user_id");
                 }
 
+                function mergeSessionDashboardCache(storageKey, incoming) {
+                    if (!incoming || typeof incoming !== "object") return;
+                    let existing = null;
+                    try {
+                        const raw = localStorage.getItem(storageKey);
+                        existing = raw ? JSON.parse(raw) : null;
+                    } catch (_) {
+                        existing = null;
+                    }
+                    const inVer = Number(incoming._cache_version || 1);
+                    const exVer = existing && typeof existing === "object" ? Number(existing._cache_version || 1) : 0;
+                    const inAt = Number(incoming._cached_at || 0);
+                    const exAt = existing && typeof existing === "object" ? Number(existing._cached_at || 0) : 0;
+                    const sameOwner = Boolean(
+                        existing &&
+                        typeof existing === "object" &&
+                        (!existing.user_id || !incoming.user_id || String(existing.user_id) === String(incoming.user_id)) &&
+                        (!existing.driver_id || !incoming.driver_id || String(existing.driver_id) === String(incoming.driver_id))
+                    );
+                    if (!existing || !sameOwner || inVer > exVer || (inVer === exVer && inAt > exAt)) {
+                        const stamped = {
+                            ...incoming,
+                            _cache_version: Math.max(2, inVer),
+                            _cached_at: inAt || Date.now()
+                        };
+                        localStorage.setItem(storageKey, JSON.stringify(stamped));
+                    }
+                }
+
                 if (token && role) {
                     localStorage.setItem("kambus_token", token);
                     localStorage.setItem("kambus_role", role);
                     if (userId) localStorage.setItem("kambus_user_id", userId);
                     if (metadata) {
-                        if (metadata.driver) localStorage.setItem("kambus_driver_dashboard", JSON.stringify(metadata.driver));
-                        if (metadata.ops) localStorage.setItem("kambus_ops_dashboard", JSON.stringify(metadata.ops));
+                        if (metadata.driver) mergeSessionDashboardCache("kambus_driver_dashboard", metadata.driver);
+                        if (metadata.ops) mergeSessionDashboardCache("kambus_ops_dashboard", metadata.ops);
                     }
                     if (role === "driver") {
                         window.location.replace("driver.html");

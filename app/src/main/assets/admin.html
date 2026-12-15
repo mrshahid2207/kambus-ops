@@ -26,8 +26,8 @@
                ======================================================== */
             --navy-900: #0B1F3A;   /* sidebar / top bar */
             --navy-700: #16315A;
-            --amber-500: #F5A623;  /* primary accent, active states, key buttons */
-            --amber-100: #FFF4DC;  /* soft amber tint */
+            --amber-500: #3fa796;  /* primary kambus teal accent */
+            --amber-100: #E6F4F1;  /* soft kambus teal tint */
             --bg: #F3F5F9;         /* page background, soft cool grey, NOT white */
             --surface: #FFFFFF;    /* cards */
             --border: #E3E8F0;
@@ -173,20 +173,6 @@
             color: #FFFFFF !important;
         }
 
-        .header-refresh-btn {
-            background: var(--amber-500) !important;
-            color: var(--navy-900) !important;
-            font-weight: 700 !important;
-            border: 1px solid var(--amber-500) !important;
-            border-radius: 8px !important;
-            transition: all 0.15s ease;
-        }
-        .header-refresh-btn:hover {
-            background: #E59516 !important;
-            border-color: #E59516 !important;
-            color: var(--navy-900) !important;
-        }
-
         .header-logout-btn {
             background: rgba(255, 255, 255, 0.08) !important;
             border: 1px solid rgba(255, 255, 255, 0.12) !important;
@@ -200,20 +186,56 @@
             border-color: var(--danger) !important;
         }
 
+        #superAdminCampusSelectorContainer {
+            display: none;
+        }
+        @media (min-width: 1024px) {
+            #superAdminCampusSelectorContainer.is-active {
+                display: flex !important;
+            }
+        }
+        #superAdminMobileCampusBar {
+            display: none;
+        }
+        @media (max-width: 1023px) {
+            #superAdminMobileCampusBar.is-active {
+                display: flex !important;
+            }
+        }
+
         .super-admin-context-box {
-            background: var(--navy-700) !important;
-            border: 1px solid rgba(255, 255, 255, 0.15) !important;
-            border-radius: 8px !important;
+            background: #14283A !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+            border-radius: 10px !important;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
         }
         .super-admin-select {
-            background-color: var(--navy-900) !important;
+            background-color: #0B1F3A !important;
             color: #FFFFFF !important;
-            border: 1px solid rgba(255, 255, 255, 0.2) !important;
-            border-radius: 6px !important;
+            border: 1px solid rgba(255, 255, 255, 0.22) !important;
+            border-radius: 8px !important;
+            position: relative;
+            z-index: 50;
+            font-weight: 600 !important;
+            letter-spacing: -0.01em;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='white'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2.5' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E") !important;
+            background-repeat: no-repeat !important;
+            background-position: right 10px center !important;
+            background-size: 14px 14px !important;
+            padding-right: 28px !important;
+        }
+        .super-admin-select option {
+            background-color: #0B1F3A !important;
+            color: #FFFFFF !important;
+            padding: 8px 12px;
         }
         .super-admin-select:focus {
-            border-color: var(--amber-500) !important;
-            box-shadow: 0 0 0 2px rgba(245, 166, 35, 0.3) !important;
+            border-color: #3fa796 !important;
+            box-shadow: 0 0 0 2px rgba(63, 167, 150, 0.3) !important;
+            outline: none !important;
         }
 
         /* Sidebar */
@@ -275,10 +297,10 @@
             background: var(--navy-700);
             color: #FFFFFF;
             font-weight: 600;
-            border-left: 3px solid var(--amber-500);
+            border-left: 3px solid #3fa796;
         }
         .admin-nav-btn.active svg {
-            color: var(--amber-500);
+            color: #7FD6C8;
         }
 
         /* Tactile button press feedback */
@@ -341,9 +363,9 @@
         }
         .stat-card--info::before { background: var(--info); }
         .stat-card--success::before { background: var(--success); }
-        .stat-card--amber::before { background: var(--amber-500); }
+        .stat-card--amber::before { background: #3fa796; }
         .stat-card--muted::before { background: var(--text-muted); }
-        .stat-card--warning::before { background: var(--warning); }
+        .stat-card--warning::before { background: var(--navy-700); }
 
         .stat-icon-chip {
             width: 36px;
@@ -356,9 +378,9 @@
         }
         .chip-info { background: var(--info-bg); color: var(--info); }
         .chip-success { background: var(--success-bg); color: var(--success); }
-        .chip-amber { background: var(--amber-100); color: var(--warning); }
+        .chip-amber { background: #E6F4F1; color: #2d7a6d; }
         .chip-muted { background: #EDF2F7; color: var(--text-muted); }
-        .chip-warning { background: var(--warning-bg); color: var(--warning); }
+        .chip-warning { background: #E8F0FE; color: var(--navy-700); }
 
         .stat-number {
             font-size: 26px;
@@ -472,9 +494,9 @@
         }
 
         .btn-amber {
-            background-color: var(--amber-500) !important;
-            color: var(--navy-900) !important;
-            border: 1px solid var(--amber-500) !important;
+            background-color: #17333f !important;
+            color: #FFFFFF !important;
+            border: 1px solid #17333f !important;
             border-radius: 8px !important;
             padding: 8px 14px !important;
             font-size: 12px !important;
@@ -486,8 +508,8 @@
             cursor: pointer;
         }
         .btn-amber:hover {
-            background-color: #E59516 !important;
-            border-color: #E59516 !important;
+            background-color: #0f232c !important;
+            border-color: #0f232c !important;
         }
 
         .btn-secondary {
@@ -537,8 +559,8 @@
             transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
         input:focus, select:focus, textarea:focus {
-            border-color: var(--amber-500) !important;
-            box-shadow: 0 0 0 3px rgba(245, 166, 35, 0.22) !important;
+            border-color: #3fa796 !important;
+            box-shadow: 0 0 0 3px rgba(63, 167, 150, 0.22) !important;
         }
 
         /* Modals */
@@ -605,11 +627,11 @@
             inset: 0 auto 0 0;
             width: 4px;
             border-radius: 8px 0 0 8px;
-            background: var(--amber-500);
+            background: #17333f;
         }
 
         .announcement-card--general {
-            background: linear-gradient(135deg, #FFF8E9 0%, #FFFDF8 70%);
+            background: linear-gradient(135deg, #EEF4F6 0%, #F9FBFC 70%);
         }
 
         .announcement-card--bus {
@@ -624,7 +646,7 @@
             background: linear-gradient(135deg, #EEF4FF 0%, #FBFCFF 70%);
         }
 
-        .announcement-card--general::before { background: var(--amber-500); }
+        .announcement-card--general::before { background: #17333f; }
         .announcement-card--bus::before { background: var(--navy-900); }
         .announcement-card--urgent::before { background: var(--danger); }
         .announcement-card--stop::before { background: var(--info); }
@@ -681,7 +703,7 @@
             <button type="button" onclick="window.KambusAdmin.toggleMobileSidebar()" class="lg:hidden w-9 h-9 rounded-lg header-action-btn flex items-center justify-center text-base" aria-label="Toggle Navigation">
                 <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-bars"/></svg>
             </button>
-            <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style="background-color: var(--amber-500);">
+            <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style="background-color: #17333f; border: 1px solid rgba(255, 255, 255, 0.12);">
                 <img src="brand/mark-white.svg" alt="KAMBUS" class="w-5 h-5">
             </div>
             <div>
@@ -691,20 +713,25 @@
         </div>
 
         <!-- Super-Admin Campus Context Switcher (Desktop: >= lg) -->
-        <div id="superAdminCampusSelectorContainer" class="hidden lg:flex items-center gap-2 px-2.5 py-1.5 super-admin-context-box max-w-xs xl:max-w-md shrink min-w-0">
-            <div class="flex items-center gap-1.5 text-xs font-semibold shrink-0" style="color: var(--amber-500);">
+        <div id="superAdminCampusSelectorContainer" class="items-center gap-2 px-3 py-1.5 super-admin-context-box max-w-xs xl:max-w-md shrink min-w-0">
+            <div class="flex items-center gap-1.5 text-xs font-semibold shrink-0" style="color: #7FD6C8;">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M9 9h1M9 13h1M9 17h1M14 9h1M14 13h1M14 17h1"/></svg>
                 <span class="hidden md:inline font-bold text-white">Campus:</span>
             </div>
             <select id="superAdminCampusSelect" onchange="window.KambusAdmin.handleCampusContextChange(this.value)" class="flex-1 min-w-0 max-w-[170px] xl:max-w-[220px] text-xs font-semibold super-admin-select px-2.5 py-1 focus:outline-none cursor-pointer truncate">
                 <option value="">-- Select Campus --</option>
             </select>
-            <span id="superAdminActiveCampusBadge" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-2xs shrink-0" style="background-color: var(--amber-100); color: var(--navy-900); border: 1px solid var(--amber-500);">
-                <span class="w-2 h-2 rounded-full animate-pulse" style="background-color: var(--amber-500);"></span>No Campus Selected
+            <span id="superAdminActiveCampusBadge" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-2xs shrink-0" style="background-color: rgba(63, 167, 150, 0.15); color: #FFFFFF; border: 1px solid rgba(63, 167, 150, 0.4);">
+                <span class="w-2 h-2 rounded-full animate-pulse" style="background-color: #3fa796;"></span>No Campus Selected
             </span>
         </div>
 
         <div class="flex items-center gap-2 shrink-0 ml-2">
+            <!-- Voice AI Assistant Quick Trigger -->
+            <button id="adminAiVoiceTriggerBtn" type="button" onclick="window.KambusAdmin.toggleAiAssistantDrawer()" class="relative w-9 h-9 rounded-lg header-action-btn flex items-center justify-center transition shrink-0 text-teal-300 hover:text-white" aria-label="Open Fleet AI Assistant" title="Fleet AI Assistant">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
+            </button>
+
             <!-- Global Search Quick Trigger -->
             <button type="button" onclick="window.KambusAdmin.showSection('search')" class="hidden sm:flex items-center gap-2 px-3 py-1.5 header-action-btn text-xs font-semibold transition shrink-0">
                 <svg class="w-4 h-4 shrink-0" style="color: rgba(255, 255, 255, 0.7);" aria-hidden="true"><use href="icons.svg#icon-search"/></svg>
@@ -716,23 +743,12 @@
                 <svg class="w-4 h-4 shrink-0 text-sm" aria-hidden="true"><use href="icons.svg#icon-bell"/></svg>
                 <span id="notificationBadge" class="hidden absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full text-white text-[9px] font-bold flex items-center justify-center" style="background-color: var(--danger);">0</span>
             </button>
-
-            <!-- Refresh Button -->
-            <button type="button" onclick="window.location.reload()" class="w-9 h-9 sm:w-auto sm:px-3.5 sm:py-1.5 header-refresh-btn text-xs flex items-center justify-center gap-1.5 transition shrink-0" title="Refresh Dashboard">
-                <svg class="w-4 h-4 shrink-0 text-xs" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg>
-                <span class="hidden sm:inline">Refresh</span>
-            </button>
-
-            <!-- Logout -->
-            <a href="index.html" onclick="window.KambusAdmin.handleAdminLogout(event)" class="w-9 h-9 rounded-lg header-logout-btn flex items-center justify-center transition shrink-0" aria-label="Logout" title="Logout">
-                <svg class="w-4 h-4 shrink-0 text-sm" aria-hidden="true"><use href="icons.svg#icon-logout"/></svg>
-            </a>
         </div>
     </header>
 
     <!-- Super-Admin Mobile Campus Sub-Bar (< lg) -->
-    <div id="superAdminMobileCampusBar" class="hidden lg:hidden px-4 py-2 items-center justify-between gap-2 shadow-2xs" style="background-color: var(--navy-700); border-bottom: 1px solid rgba(255, 255, 255, 0.1);">
-        <div class="flex items-center gap-1.5 text-xs font-semibold shrink-0" style="color: var(--amber-500);">
+    <div id="superAdminMobileCampusBar" class="sticky top-[57px] z-30 px-4 py-2 items-center justify-between gap-2 shadow-2xs" style="background-color: var(--navy-900); border-bottom: 1px solid rgba(255, 255, 255, 0.1);">
+        <div class="flex items-center gap-1.5 text-xs font-semibold shrink-0" style="color: #7FD6C8;">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M9 9h1M9 13h1M9 17h1M14 9h1M14 13h1M14 17h1"/></svg>
             <span class="font-bold text-white">Campus:</span>
         </div>
@@ -797,7 +813,7 @@
                 </button>
                 <button type="button" data-section="permanent-stop-requests" onclick="window.KambusAdmin.showSection('permanent-stop-requests')" class="admin-nav-btn">
                     <svg class="w-4 h-4 shrink-0 text-purple-600" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg> <span>Permanent Stop Requests</span>
-                    <span id="permStopNavBadge" class="hidden ml-auto px-1.5 py-0.2 rounded-full text-[10px] font-black bg-amber-500 text-white">0</span>
+                    <span id="permStopNavBadge" class="hidden ml-auto px-1.5 py-0.2 rounded-full text-[10px] font-black bg-teal-600 text-white">0</span>
                 </button>
 
                 <p class="sidebar-section-title">Communications</p>
@@ -817,13 +833,13 @@
                         <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M9 9h1M9 13h1M9 17h1M14 9h1M14 13h1M14 17h1"/></svg> <span>Campuses</span>
                     </button>
                     <button type="button" data-section="admins" onclick="window.KambusAdmin.showSection('admins')" class="admin-nav-btn">
-                        <svg class="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Admin Accounts</span>
+                        <svg class="w-4 h-4 shrink-0 text-teal-400" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Admin Accounts</span>
                     </button>
                 </div>
 
                 <p class="sidebar-section-title">System</p>
                 <button type="button" data-section="sessions" onclick="window.KambusAdmin.showSection('sessions')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Active Sessions</span>
+                    <svg class="w-4 h-4 shrink-0 text-teal-400" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Active Sessions</span>
                 </button>
                 <button type="button" data-section="search" onclick="window.KambusAdmin.showSection('search')" class="admin-nav-btn">
                     <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-search"/></svg> <span>Global Search</span>
@@ -831,6 +847,12 @@
                 <button type="button" data-section="activity-logs" onclick="window.KambusAdmin.showSection('activity-logs')" class="admin-nav-btn">
                     <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-list-check"/></svg> <span>Activity Log</span>
                 </button>
+
+                <p class="sidebar-section-title">Account</p>
+                <a href="index.html" onclick="window.KambusAdmin.handleAdminLogout(event)" class="admin-nav-btn text-rose-300 hover:text-white hover:bg-rose-950/40 border border-transparent hover:border-rose-800/40 cursor-pointer">
+                    <svg class="w-4 h-4 shrink-0 text-danger" aria-hidden="true"><use href="icons.svg#icon-logout"/></svg>
+                    <span class="font-semibold">Log out</span>
+                </a>
             </div>
 
             <div class="pt-4 admin-sidebar-footer text-[11px]">
@@ -846,13 +868,8 @@
 
             <!-- SECTION 1:  DASHBOARD -->
             <section id="section-dashboard" class="admin-section active space-y-6">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div>
-                        <h2 class="text-xl font-bold tracking-tight" style="color: var(--navy-900);">System Overview</h2>
-                        <p class="text-xs" style="color: var(--text-muted);">Real-time status of campus fleet, routes, and active trips.</p>
-                    </div>
-                    <div id="dashboardCampusContextBanner" class="hidden"></div>
-                </div>
+                <!-- Dashboard Campus Context Banner -->
+                <div id="dashboardCampusContextBanner" class="hidden"></div>
 
                 <!-- KPI Cards Grid -->
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
@@ -1078,9 +1095,16 @@
                 </div>
 
                 <!-- Filters Bar -->
-                <div class="kx-card p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="kx-card p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div>
                         <input type="text" id="studentSearchInput" placeholder="Search by name, roll, or department..." oninput="window.KambusAdmin.loadStudents()" class="w-full text-xs">
+                    </div>
+                    <div>
+                        <select id="studentFilterStatus" onchange="window.KambusAdmin.loadStudents()" class="w-full text-xs cursor-pointer">
+                            <option value="active">Active Students</option>
+                            <option value="inactive">Deactivated Students</option>
+                            <option value="all">All Students</option>
+                        </select>
                     </div>
                     <div>
                         <select id="studentFilterBus" onchange="window.KambusAdmin.loadStudents()" class="w-full text-xs cursor-pointer">
@@ -1094,19 +1118,26 @@
                             <option value="false">Not Travelling Today</option>
                         </select>
                     </div>
+                    <div>
+                        <select id="studentFilterReallocated" onchange="window.KambusAdmin.loadStudents()" class="w-full text-xs cursor-pointer">
+                            <option value="">-- All Allocations --</option>
+                            <option value="true">Extra Pickups / Reallocated</option>
+                            <option value="false">Normal Route Stops</option>
+                        </select>
+                    </div>
                 </div>
 
                 <!-- Bulk Students Action Toolbar -->
-                <div id="bulkStudentToolbar" class="hidden p-3.5 rounded-xl flex items-center justify-between flex-wrap gap-2 transition" style="background-color: var(--amber-100); border: 1px solid rgba(245, 166, 35, 0.45);">
+                <div id="bulkStudentToolbar" class="hidden p-3.5 rounded-xl flex items-center justify-between flex-wrap gap-2 transition" style="background-color: #E8F4F2; border: 1px solid rgba(63, 167, 150, 0.45);">
                     <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full animate-pulse inline-block" style="background-color: var(--amber-500);"></span>
+                        <span class="w-2.5 h-2.5 rounded-full animate-pulse inline-block" style="background-color: #3fa796;"></span>
                         <span id="bulkStudentCount" class="font-bold text-xs" style="color: var(--navy-900);">0 students selected</span>
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" onclick="window.KambusAdmin.clearStudentSelection()" class="btn-secondary" style="padding: 6px 12px; font-size: 11px;">
                             Clear Selection
                         </button>
-                        <button type="button" onclick="window.KambusAdmin.openBulkAssignBusModal()" class="btn-amber" style="padding: 6px 14px; font-size: 11px;">
+                        <button type="button" onclick="window.KambusAdmin.openBulkAssignBusModal()" class="btn-navy" style="padding: 6px 14px; font-size: 11px;">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-bus"/></svg> <span>Reassign to Bus</span>
                         </button>
                     </div>
@@ -1474,14 +1505,14 @@
                             <label class="block text-xs font-semibold text-navy mb-1">Start with a template</label>
                             <select id="announcementTemplateSelect" onchange="window.KambusAdmin.updateAnnouncementTemplateFields()" class="w-full p-2.5 border border-line rounded text-xs font-semibold focus:border-brand">
                                 <option value="CUSTOM">Custom Message</option>
-                                <option value="TEMPLATE_A">Template A — Bus Start / Schedule</option>
-                                <option value="TEMPLATE_B">Template B — Student Bus Change</option>
-                                <option value="TEMPLATE_C">Template C — Bus Unavailable</option>
-                                <option value="TEMPLATE_D">Template D — Bus Replacement</option>
-                                <option value="TEMPLATE_E">Template E — Schedule Time Change</option>
-                                <option value="TEMPLATE_F">Template F — Route Modification</option>
-                                <option value="TEMPLATE_G">Template G — Stop Change</option>
-                                <option value="TEMPLATE_H">Template H — College Holiday / No Bus</option>
+                                <option value="TEMPLATE_A">Template A � Bus Start / Schedule</option>
+                                <option value="TEMPLATE_B">Template B � Student Bus Change</option>
+                                <option value="TEMPLATE_C">Template C � Bus Unavailable</option>
+                                <option value="TEMPLATE_D">Template D � Bus Replacement</option>
+                                <option value="TEMPLATE_E">Template E � Schedule Time Change</option>
+                                <option value="TEMPLATE_F">Template F � Route Modification</option>
+                                <option value="TEMPLATE_G">Template G � Stop Change</option>
+                                <option value="TEMPLATE_H">Template H � College Holiday / No Bus</option>
                             </select>
                         </div>
 
@@ -1533,7 +1564,7 @@
                         <!-- Recipient Counter & Send Button -->
                         <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
                             <span id="announcementRecipientCount" class="text-xs font-semibold text-brand bg-brand/10 px-3 py-1.5 rounded">
-                                 Checking reach…
+                                 Checking reach�
                             </span>
                             <button type="submit" id="btnBroadcastAnnouncement" class="px-5 py-2.5 bg-brand hover:bg-brandDark text-white text-xs font-semibold rounded shadow flex items-center gap-2">
                                 <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-paper-plane"/></svg> <span>Send update</span>
@@ -1546,7 +1577,7 @@
                         <div>
                             <h3 class="text-sm font-semibold text-navy mb-3">Recent sends</h3>
                             <div id="announcementHistoryList" class="space-y-2.5 max-h-[500px] overflow-y-auto">
-                                <div class="p-6 text-center text-xs text-ink-muted">Loading the feed…</div>
+                                <div class="p-6 text-center text-xs text-ink-muted">Loading the feed�</div>
                             </div>
                         </div>
                         <div class="mt-5 pt-5 border-t border-slate-100">
@@ -1679,12 +1710,50 @@
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <h2 class="text-xl font-semibold text-navy tracking-tight">Active Sessions</h2>
-                        <p class="text-xs text-ink-muted">Monitor active driver and administrator sessions across devices and immediately force-logout compromised or stale sessions.</p>
+                        <p class="text-xs text-ink-muted">Monitor active sessions for students, drivers, parents, and administrators across devices and immediately force-logout compromised or stale sessions.</p>
                     </div>
                     <button type="button" onclick="window.KambusAdmin.loadSessions()" class="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded border border-slate-300 flex items-center gap-1.5 self-start sm:self-auto transition">
                         <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="icons.svg#icon-rotate-right"/></svg> <span>Refresh</span>
                     </button>
                 </div>
+
+                <!-- SESSIONS CONTROLS: SEARCH & ROLE FILTER TABS -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-3 rounded-lg border border-slate-200/90 shadow-xs">
+                    <div class="flex flex-wrap items-center gap-1.5" id="sessionsRoleFilterTabs">
+                        <button type="button" onclick="window.KambusAdmin.filterSessionsByRole('all')" data-role-filter="all"
+                            class="session-tab-btn active px-3 py-1.5 text-xs font-semibold rounded-full bg-navy text-white transition flex items-center gap-1.5">
+                            <span>All Sessions</span>
+                            <span id="sessionsCountAll" class="px-1.5 py-0.2 rounded-full text-[10px] bg-white/20 text-white">0</span>
+                        </button>
+                        <button type="button" onclick="window.KambusAdmin.filterSessionsByRole('student')" data-role-filter="student"
+                            class="session-tab-btn px-3 py-1.5 text-xs font-semibold rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5">
+                            <span>Students</span>
+                            <span id="sessionsCountStudent" class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 text-slate-700">0</span>
+                        </button>
+                        <button type="button" onclick="window.KambusAdmin.filterSessionsByRole('driver')" data-role-filter="driver"
+                            class="session-tab-btn px-3 py-1.5 text-xs font-semibold rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5">
+                            <span>Drivers</span>
+                            <span id="sessionsCountDriver" class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 text-slate-700">0</span>
+                        </button>
+                        <button type="button" onclick="window.KambusAdmin.filterSessionsByRole('admin')" data-role-filter="admin"
+                            class="session-tab-btn px-3 py-1.5 text-xs font-semibold rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5">
+                            <span>Admins</span>
+                            <span id="sessionsCountAdmin" class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 text-slate-700">0</span>
+                        </button>
+                        <button type="button" onclick="window.KambusAdmin.filterSessionsByRole('parent')" data-role-filter="parent"
+                            class="session-tab-btn px-3 py-1.5 text-xs font-semibold rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5">
+                            <span>Parents</span>
+                            <span id="sessionsCountParent" class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 text-slate-700">0</span>
+                        </button>
+                    </div>
+                    <div class="relative w-full md:w-64">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"><use href="icons.svg#icon-search"/></svg>
+                        <input type="text" id="sessionsSearchInput" oninput="window.KambusAdmin.filterSessionsSearch(this.value)"
+                            placeholder="Search name, roll no, driver code..."
+                            class="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:border-navy focus:bg-white transition" />
+                    </div>
+                </div>
+
                 <div id="sessionsListContainer">
                     <div class="p-8 text-center text-xs text-ink-muted">Loading active sessions...</div>
                 </div>
@@ -1759,11 +1828,11 @@
                             </select>
                         </div>
                     </div>
-                    <div class="flex items-center justify-between pt-1">
-                        <button type="button" onclick="window.KambusAdmin.replaceCurrentBus()" class="px-3 py-2 bg-warn text-white font-semibold rounded hover:opacity-90 transition shrink-0 flex items-center gap-1.5 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <button type="button" onclick="window.KambusAdmin.replaceCurrentBus()" class="px-3 py-2 bg-warn text-white font-semibold rounded hover:opacity-90 transition shrink-0 flex items-center gap-1.5 text-xs" style="background-color: var(--warning, #C98400); color: #ffffff;">
                             <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> Replace Bus (Under Repair)
                         </button>
-                        <button type="button" id="btnSaveBusGeneralProps" class="px-3 py-2 bg-slate-800 text-white font-semibold rounded hover:bg-slate-900 transition shrink-0">
+                        <button type="button" id="btnSaveBusGeneralProps" class="px-3 py-2 bg-brand hover:bg-brandDark text-white font-semibold rounded transition shrink-0 text-xs ml-auto" style="background-color: var(--brand, #16315A); color: #ffffff;">
                             Update Info
                         </button>
                     </div>
@@ -1777,8 +1846,8 @@
                         <p id="modalBusDriverPhone" class="text-xs text-ink-muted font-semibold"></p>
                     </div>
                     <div class="pt-2 border-t border-slate-100 flex items-center gap-2">
-                        <select id="modalBusDriverSelect" class="flex-1 p-2 border border-line rounded text-xs driver-select-dropdown"></select>
-                        <button type="button" id="btnSaveBusDriver" class="px-3 py-2 bg-brand text-white font-semibold rounded hover:bg-brandDark transition shrink-0">
+                        <select id="modalBusDriverSelect" class="flex-1 min-w-0 p-2 border border-line rounded text-xs driver-select-dropdown"></select>
+                        <button type="button" id="btnSaveBusDriver" class="px-3 py-2 bg-brand text-white font-semibold rounded hover:bg-brandDark transition shrink-0" style="background-color: var(--brand, #16315A); color: #ffffff;">
                             Save Driver
                         </button>
                     </div>
@@ -1791,8 +1860,8 @@
                         <h4 id="modalBusRouteName" class="text-sm font-semibold text-navy">Route Name</h4>
                     </div>
                     <div class="pt-2 border-t border-slate-100 flex items-center gap-2">
-                        <select id="modalBusRouteSelect" class="flex-1 p-2 border border-line rounded text-xs route-select-dropdown"></select>
-                        <button type="button" id="btnSaveBusRoute" class="px-3 py-2 bg-brand text-white font-semibold rounded hover:bg-brandDark transition shrink-0">
+                        <select id="modalBusRouteSelect" class="flex-1 min-w-0 p-2 border border-line rounded text-xs route-select-dropdown"></select>
+                        <button type="button" id="btnSaveBusRoute" class="px-3 py-2 bg-brand text-white font-semibold rounded hover:bg-brandDark transition shrink-0" style="background-color: var(--brand, #16315A); color: #ffffff;">
                             Save Route
                         </button>
                     </div>
@@ -1901,7 +1970,7 @@
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Password</label>
-                    <input type="password" name="password" placeholder="••••••••" class="w-full p-2.5 border border-line rounded" required>
+                    <input type="password" name="password" placeholder="��������" class="w-full p-2.5 border border-line rounded" required>
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Driving License Number</label>
@@ -1940,7 +2009,7 @@
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">New Password <span class="text-ink-muted font-normal">(Leave blank to keep unchanged)</span></label>
-                    <input type="password" name="password" id="editDriverPassword" placeholder="••••••••" class="w-full p-2.5 border border-line rounded">
+                    <input type="password" name="password" id="editDriverPassword" placeholder="��������" class="w-full p-2.5 border border-line rounded">
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Driving License Number</label>
@@ -1991,7 +2060,7 @@
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Password</label>
-                    <input type="password" name="password" placeholder="••••••••" class="w-full p-2.5 border border-line rounded" required>
+                    <input type="password" name="password" placeholder="��������" class="w-full p-2.5 border border-line rounded" required>
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Assign Bus (Optional)</label>
@@ -2047,7 +2116,7 @@
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">New Password <span class="text-ink-muted font-normal">(Leave blank to keep unchanged)</span></label>
-                    <input type="password" name="password" id="editStudentPassword" placeholder="••••••••" class="w-full p-2.5 border border-line rounded">
+                    <input type="password" name="password" id="editStudentPassword" placeholder="��������" class="w-full p-2.5 border border-line rounded">
                 </div>
                 <p class="text-[11px] text-ink-muted">Bus and stop are changed with the Assign button.</p>
                 <div class="pt-3 flex gap-2">
@@ -2216,14 +2285,16 @@
     <!-- ASSIGN STUDENT BUS/STOP MODAL -->
     <div id="assignStudentModal" data-modal="true" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
         <div class="kx-modal-window max-w-sm w-full p-5">
-            <h3 class="text-sm font-semibold text-navy mb-1">Assign Bus & Stop</h3>
-            <p id="assignStudentName" class="text-xs text-brand font-semibold mb-3"></p>
+            <h3 id="assignStudentModalTitle" class="text-sm font-semibold text-navy mb-1">Assign Bus & Stop</h3>
+            <p id="assignStudentName" class="text-xs text-brand font-semibold mb-2"></p>
+            <div id="assignStudentReallocatedNotice" class="hidden p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 mb-3 space-y-1"></div>
             <input type="hidden" id="assignStudentId">
+            <input type="hidden" id="assignIsNormalize">
 
             <form onsubmit="window.KambusAdmin.submitAssignStudent(event)" class="space-y-3 text-xs">
                 <div>
                     <label class="block font-semibold text-navy mb-1">Select Bus</label>
-                    <select id="assignStudentBusSelect" class="w-full p-2.5 border border-line rounded bus-select-dropdown"></select>
+                    <select id="assignStudentBusSelect" onchange="window.KambusAdmin.onAssignBusChanged()" class="w-full p-2.5 border border-line rounded bus-select-dropdown"></select>
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Select Assigned Stop</label>
@@ -2231,7 +2302,7 @@
                 </div>
                 <div class="pt-3 flex gap-2">
                     <button type="button" onclick="document.getElementById('assignStudentModal').classList.add('hidden')" class="flex-1 py-2 bg-bg text-navy font-semibold rounded">Cancel</button>
-                    <button type="submit" class="flex-1 py-2 bg-brand text-white font-semibold rounded shadow">Save Assignment</button>
+                    <button type="submit" id="assignStudentSubmitBtn" class="flex-1 py-2 bg-brand text-white font-semibold rounded shadow">Save Assignment</button>
                 </div>
             </form>
         </div>
@@ -2364,7 +2435,7 @@
             <form onsubmit="window.KambusAdmin.submitAddRoute(event)" class="space-y-3 text-xs">
                 <div>
                     <label class="block font-semibold text-navy mb-1">Route Name</label>
-                    <input type="text" name="name" placeholder="e.g. Route 1 — Kazipet to KITSW" class="w-full p-2.5 border border-line rounded font-semibold" required>
+                    <input type="text" name="name" placeholder="e.g. Route 1 � Kazipet to KITSW" class="w-full p-2.5 border border-line rounded font-semibold" required>
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Description</label>
@@ -2414,13 +2485,13 @@
                 <p class="text-[10px] font-semibold tracking-wider uppercase text-ink-muted">Complainant (Original Reporter)</p>
                 <div class="flex items-start justify-between">
                     <div>
-                        <h4 id="complaintDetailComplainantName" class="font-semibold text-sm text-navy">—</h4>
-                        <p id="complaintDetailComplainantMeta" class="text-xs text-ink-muted">—</p>
+                        <h4 id="complaintDetailComplainantName" class="font-semibold text-sm text-navy">�</h4>
+                        <p id="complaintDetailComplainantMeta" class="text-xs text-ink-muted">�</p>
                     </div>
                     <span id="complaintDetailReasonBadge" class="px-2.5 py-1 rounded bg-warn/10 text-warn border border-warn/20 text-xs font-semibold">Reason</span>
                 </div>
                 <div id="complaintDetailDescriptionBox" class="p-3 kx-card-sub text-xs text-navy mt-2">
-                    —
+                    �
                 </div>
             </div>
 
@@ -2482,7 +2553,7 @@
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Password *</label>
-                    <input type="password" name="password" id="addParentPassword" placeholder="••••••••" class="w-full p-2.5 border border-line rounded" required>
+                    <input type="password" name="password" id="addParentPassword" placeholder="��������" class="w-full p-2.5 border border-line rounded" required>
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Email <span class="text-ink-muted font-normal">(Optional)</span></label>
@@ -2705,6 +2776,88 @@
             </form>
         </div>
     </div>
+
+    
+    <!-- ========================================================= -->
+    <!-- FLEET AI VOICE ASSISTANT DRAWER -->
+    <!-- ========================================================= -->
+    <div id="aiAssistantBackdrop" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs transition-opacity duration-200" onclick="window.KambusAdmin.closeAiAssistantDrawer()"></div>
+
+    <aside id="aiAssistantDrawer" class="hidden fixed top-0 right-0 bottom-0 z-50 w-full sm:w-[420px] max-w-full bg-surface border-l border-line shadow-2xl flex flex-col transition-transform duration-300 transform translate-x-full">
+        <!-- Drawer Header -->
+        <div class="p-4 flex items-center justify-between border-b border-line bg-navy text-white shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
+                </div>
+                <div class="min-w-0">
+                    <h3 class="text-sm font-bold text-white tracking-tight flex items-center gap-1.5">
+                        Fleet AI Assistant
+                        <span class="text-[9px] uppercase px-1.5 py-0.2 rounded font-extrabold bg-teal-400/20 text-teal-300 border border-teal-400/30">Beta</span>
+                    </h3>
+                    <p class="text-[11px] text-slate-300 truncate">Spoken & Typed Operations Control</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <!-- Audio Mute/Unmute Toggle -->
+                <button type="button" id="aiMuteToggleBtn" onclick="window.KambusAdmin.toggleAiSpeechMute()" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer" aria-label="Toggle Voice Readout" title="Voice Readout: Enabled">
+                    <svg id="aiMuteIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+                </button>
+                <!-- Close Button -->
+                <button type="button" onclick="window.KambusAdmin.closeAiAssistantDrawer()" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer" aria-label="Close Assistant">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Transcript Feed Area -->
+        <div id="aiTranscriptFeed" class="flex-1 overflow-y-auto p-4 space-y-3.5 bg-bg/40 text-xs">
+            <!-- Welcome system bubble -->
+            <div class="p-3 rounded-xl bg-surface border border-line text-ink space-y-1.5 shadow-2xs">
+                <div class="flex items-center gap-1.5 text-teal-600 font-bold text-[11px] uppercase tracking-wider">
+                    <span class="w-2 h-2 rounded-full bg-teal-500 animate-pulse"></span>
+                    Campus Fleet Control Online
+                </div>
+                <p class="text-ink-muted leading-relaxed text-[12px]">
+                    Ask any operational question or propose a change. Voice answers speak back only when you ask via microphone.
+                </p>
+                <div class="pt-1 flex flex-wrap gap-1.5">
+                    <button type="button" onclick="window.KambusAdmin.askAiPreset(this.innerText)" class="px-2 py-1 rounded-md bg-bg border border-line hover:border-teal-500/40 text-[11px] text-navy font-medium transition cursor-pointer">How many buses are offline?</button>
+                    <button type="button" onclick="window.KambusAdmin.askAiPreset(this.innerText)" class="px-2 py-1 rounded-md bg-bg border border-line hover:border-teal-500/40 text-[11px] text-navy font-medium transition cursor-pointer">Which students are not travelling today?</button>
+                    <button type="button" onclick="window.KambusAdmin.askAiPreset(this.innerText)" class="px-2 py-1 rounded-md bg-bg border border-line hover:border-teal-500/40 text-[11px] text-navy font-medium transition cursor-pointer">Show active routes summary</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Voice Live Status Bar (Visible while listening) -->
+        <div id="aiVoiceStatusBar" class="hidden px-4 py-2 border-t border-line bg-teal-50 text-teal-900 text-xs flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+                <span id="aiVoiceStatusText" class="font-semibold">Listening... Speak now</span>
+            </div>
+            <button type="button" onclick="window.KambusAdmin.stopListeningAi()" class="text-[11px] font-bold text-red-600 hover:underline cursor-pointer">Cancel</button>
+        </div>
+
+        <!-- Input Bar (Push-to-Talk + Text Fallback) -->
+        <div class="p-3 bg-surface border-t border-line shrink-0 space-y-2">
+            <form onsubmit="window.KambusAdmin.handleAiTextSubmit(event)" class="flex items-center gap-2">
+                <input type="text" id="aiTextInput" placeholder="Ask fleet question or propose change..." class="flex-1 px-3 py-2 text-xs border border-line rounded-xl bg-bg text-ink focus:border-teal-500 focus:outline-none transition">
+                
+                <!-- Mic / Push-to-Talk Button -->
+                <button type="button" id="aiMicBtn" onclick="window.KambusAdmin.toggleListeningAi()" class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-navy text-teal-300 hover:text-white border border-teal-500/30 transition shadow-xs cursor-pointer" aria-label="Speak Question" title="Push to talk">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
+                </button>
+
+                <!-- Send Text Button -->
+                <button type="submit" id="aiSendBtn" class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-teal-600 hover:bg-teal-700 text-white transition shadow-xs cursor-pointer" aria-label="Send Message">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/></svg>
+                </button>
+            </form>
+            <p class="text-[10px] text-ink-muted text-center leading-tight">
+                Two-step confirmation required: tap Confirm to execute proposed changes.
+            </p>
+        </div>
+    </aside>
 
     <!-- MOBILE BOTTOM TAB BAR -->
     <nav class="lg:hidden fixed bottom-0 left-0 right-0 bg-surface border-t border-line z-30 flex items-center justify-around py-2 px-1 border border-line">
