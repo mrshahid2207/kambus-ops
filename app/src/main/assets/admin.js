@@ -153,10 +153,19 @@
         return escapeHtml(JSON.stringify(String(value ?? "")));
     }
 
+    // Some endpoints send naive UTC times ("2026-12-15T09:38:24"); read a
+    // time with no zone as UTC rather than as this device's local time.
+    function parseServerTime(value) {
+        const text = String(value);
+        const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(text);
+        return new Date(hasZone || !/T\d{2}:/.test(text) ? text : `${text}Z`);
+    }
+
     function formatDateTime(isoString) {
         if (!isoString) return "-";
         try {
-            const d = new Date(isoString);
+            const d = parseServerTime(isoString);
+            if (!Number.isFinite(d.getTime())) return isoString;
             return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true }) +
                 " &bull; " + d.toLocaleDateString([], { month: "short", day: "numeric" });
         } catch {
@@ -5966,7 +5975,7 @@
                                 }
 
                                 const campusLabel = s.campus_name || (s.campus_id ? `Campus ${s.campus_id}` : 'Platform');
-                                const formattedTime = s.last_login_at ? new Date(s.last_login_at).toLocaleString() : 'Recent';
+                                const formattedTime = s.last_login_at ? parseServerTime(s.last_login_at).toLocaleString() : 'Recent';
                                 const sessionDisplay = s.session_id ? (s.session_id.substring(0, 8) + '...') : '-';
 
                                 const liveBadge = s.is_online
@@ -6162,8 +6171,8 @@
                         ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Unread</span>`
                         : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Read</span>`);
 
-                const dateStr = m.created_at ? new Date(m.created_at).toLocaleString() : "-";
-                const replyDateStr = m.replied_at ? new Date(m.replied_at).toLocaleString() : "";
+                const dateStr = m.created_at ? parseServerTime(m.created_at).toLocaleString() : "-";
+                const replyDateStr = m.replied_at ? parseServerTime(m.replied_at).toLocaleString() : "";
 
                 return `
                     <div class="kx-card p-4 flex flex-col gap-3 ${isUnread ? 'border-amber-300' : ''}">
