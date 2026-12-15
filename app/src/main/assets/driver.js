@@ -145,6 +145,7 @@ const TRANSLATIONS = {
         wait_request_title: "WAIT REQUEST — {stop}",
         upcoming_stop: "Upcoming Stop",
         wait_students_waiting: "• {count} {student_str} waiting ({min} min)",
+        wait_more_stops: " • +{count} more stop(s)",
         student_singular: "student",
         students_plural: "students",
         skip: "Skip",
@@ -372,6 +373,7 @@ const TRANSLATIONS = {
         wait_request_title: "रुकने का अनुरोध — {stop}",
         upcoming_stop: "आगामी स्टॉप",
         wait_students_waiting: "• {count} छात्र प्रतीक्षा में ({min} मिनट)",
+        wait_more_stops: " • +{count} और स्टॉप",
         student_singular: "छात्र",
         students_plural: "छात्र",
         skip: "छोड़ें",
@@ -599,6 +601,7 @@ const TRANSLATIONS = {
         wait_request_title: "వేచి ఉండే అభ్యర్థన — {stop}",
         upcoming_stop: "రాబోయే స్టాప్",
         wait_students_waiting: "• {count} మంది వేచి ఉన్నారు ({min} నిమి)",
+        wait_more_stops: " • +{count} మరిన్ని స్టాప్‌లు",
         student_singular: "విద్యార్థి",
         students_plural: "విద్యార్థులు",
         skip: "దాటవేయి",
@@ -984,6 +987,9 @@ let statusElapsedTimer = null;
 let waitRequestPollTimer = null;
 let waitCountdownInterval = null;
 let activeWaitRequest = null;
+// Other stops with live requests besides the one on the card (the backend
+// sends the most urgent group first: waiting, then pending, then accepted).
+let activeWaitOtherGroups = 0;
 const waitRequestSkipInFlight = new Set();
 
 // Map & Visualization Layers
@@ -3489,6 +3495,7 @@ async function loadActiveWaitRequests() {
         if (requests.length === 0) {
             hideActiveWaitCard();
         } else {
+            activeWaitOtherGroups = requests.length - 1;
             renderActiveWaitCard(requests[0]);
         }
     } catch (e) {
@@ -3521,7 +3528,7 @@ function renderActiveWaitCard(group) {
             count: studentCount,
             student_str: studentStr,
             min: group.minutes || 1
-        });
+        }) + (activeWaitOtherGroups > 0 ? t("wait_more_stops", { count: activeWaitOtherGroups }) : "");
     }
 
     if (waitCountdownInterval) clearInterval(waitCountdownInterval);
@@ -3594,6 +3601,7 @@ function renderActiveWaitCard(group) {
 
 function hideActiveWaitCard() {
     activeWaitRequest = null;
+    activeWaitOtherGroups = 0;
     VoiceAnnouncer.resetWaitDedup();
     if (waitCountdownInterval) clearInterval(waitCountdownInterval);
     document.getElementById("waitRequestCard")?.classList.add("hidden");
