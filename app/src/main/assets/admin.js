@@ -3978,6 +3978,8 @@
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-brand/10 text-brand">SCHEDULED</span>'
                 : l.status === "approved"
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-ok/10 text-ok">APPROVED</span>'
+                : l.status === "approved_scheduled"
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-sky-700">APPROVED · NOT STARTED</span>'
                 : l.status === "pending_admin_approval"
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-700">PENDING APPROVAL</span>'
                 : l.status === "rejected"
@@ -4101,7 +4103,8 @@
         let requests = [...cachedPermanentStopRequests];
 
         if (filterStatus !== "all") {
-            requests = requests.filter(r => r.status === filterStatus);
+            requests = requests.filter(r => r.status === filterStatus
+                || (filterStatus === "approved" && r.status === "approved_scheduled"));
         }
 
         if (requests.length === 0) {
@@ -4112,6 +4115,8 @@
         container.innerHTML = requests.map(r => {
             const statusBadge = r.status === "approved"
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">APPROVED</span>'
+                : r.status === "approved_scheduled"
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-sky-800">APPROVED · STARTS ${escapeHtml(r.effective_date || '')}</span>`
                 : r.status === "pending_admin_approval"
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">PENDING APPROVAL</span>'
                 : r.status === "rejected"
@@ -4124,7 +4129,11 @@
 
             const isPending = r.status === "pending_admin_approval" || r.status === "pending";
             const reqId = Number(r.request_id || r.id);
-            const actions = isPending
+            const actions = r.status === "approved_scheduled"
+                ? `
+                    <button type="button" onclick="window.KambusAdmin.rejectPermanentStopRequest(${reqId})" style="display:inline-flex;align-items:center;justify-content:center;background:#ffffff;color:#dc2626;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid #fecaca;" title="Withdraw approval before it starts">Withdraw</button>
+                  `
+                : isPending
                 ? `
                     <button type="button" onclick="window.KambusAdmin.approvePermanentStopRequest(${reqId})" style="display:inline-flex;align-items:center;justify-content:center;background:#059669;color:#ffffff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:none;margin-right:6px;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Approve Request">Approve</button>
                     <button type="button" onclick="window.KambusAdmin.rejectPermanentStopRequest(${reqId})" style="display:inline-flex;align-items:center;justify-content:center;background:#dc2626;color:#ffffff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:none;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Reject Request">Reject</button>
@@ -4168,8 +4177,10 @@
 
     async function approvePermanentStopRequest(requestId) {
         try {
-            await apiRequest(`/admin/permanent-stop-requests/${requestId}/approve`, { method: "POST" });
-            showToast("success", "Approved", "Permanent stop change approved. Student regular stop updated.");
+            const result = await apiRequest(`/admin/permanent-stop-requests/${requestId}/approve`, { method: "POST" });
+            showToast("success", "Approved", (result && result.status === "approved_scheduled")
+                ? `Approved. The student's new stop starts on ${result.effective_date}.`
+                : "Permanent stop change approved. Student regular stop updated.");
             loadPermanentStopRequests();
             if (typeof loadTemporaryStopLogs === "function") loadTemporaryStopLogs();
         } catch (e) {
