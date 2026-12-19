@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const assets = path.join(__dirname, 'app/src/main/assets');
+const assets = path.join(__dirname, '..', 'app/src/main/assets');
 const authJs = fs.readFileSync(path.join(assets, 'kambus-auth.js'), 'utf8');
 
 function load({ storage = {}, nativeToken = null } = {}) {

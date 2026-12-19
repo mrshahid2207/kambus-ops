@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 function loadForceLogoutHandler({ kambusNotifyConfirm, windowConfirm }) {
     const adminJs = fs.readFileSync(
-        path.join(__dirname, 'app/src/main/assets/admin.js'),
+        path.join(__dirname, '..', 'app/src/main/assets/admin.js'),
         'utf-8'
     );
 

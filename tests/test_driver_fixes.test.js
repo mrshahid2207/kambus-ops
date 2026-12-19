@@ -7,8 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const ASSETS = path.join(__dirname, 'app/src/main/assets');
-const JAVA = path.join(__dirname, 'app/src/main/java/com/example/kambus');
+const ASSETS = path.join(__dirname, '..', 'app/src/main/assets');
+const JAVA = path.join(__dirname, '..', 'app/src/main/java/com/example/kambus');
 const driverJs = fs.readFileSync(path.join(ASSETS, 'driver.js'), 'utf8');
 // Pages load kambus-auth.js (KambusAuth) before driver.js / admin.js.
 const authJs = fs.readFileSync(path.join(ASSETS, 'kambus-auth.js'), 'utf8');
@@ -279,14 +279,14 @@ describe('Android tracking and Back button', () => {
     });
 
     test('the tracking service is a location foreground service that only posts to KAMBUS', () => {
-        const manifest = fs.readFileSync(path.join(__dirname, 'app/src/main/AndroidManifest.xml'), 'utf8');
+        const manifest = fs.readFileSync(path.join(__dirname, '..', 'app/src/main/AndroidManifest.xml'), 'utf8');
         assert.match(manifest, /android\.permission\.FOREGROUND_SERVICE_LOCATION/);
         assert.match(manifest, /android:name="\.TripLocationService"[\s\S]*?android:foregroundServiceType="location"/);
         const svc = fs.readFileSync(path.join(JAVA, 'TripLocationService.kt'), 'utf8');
         assert.match(svc, /const val API_BASE = "https:\/\/kambus-backend\.onrender\.com"/);
         assert.match(svc, /if \(appVisible\) return/);
         assert.match(svc, /401, 403, 409 ->/);
-        assert.ok(fs.existsSync(path.join(__dirname, 'app/src/main/res/drawable/ic_stat_bus.xml')));
+        assert.ok(fs.existsSync(path.join(__dirname, '..', 'app/src/main/res/drawable/ic_stat_bus.xml')));
     });
 });
 

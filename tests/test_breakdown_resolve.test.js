@@ -5,11 +5,11 @@ const path = require('path');
 const vm = require('node:vm');
 
 function loadAdminJs() {
-    return fs.readFileSync(path.join(__dirname, 'app/src/main/assets/admin.js'), 'utf-8');
+    return fs.readFileSync(path.join(__dirname, '..', 'app/src/main/assets/admin.js'), 'utf-8');
 }
 
 function loadAdminHtml() {
-    return fs.readFileSync(path.join(__dirname, 'app/src/main/assets/admin.html'), 'utf-8');
+    return fs.readFileSync(path.join(__dirname, '..', 'app/src/main/assets/admin.html'), 'utf-8');
 }
 
 function extractFunction(src, name) {

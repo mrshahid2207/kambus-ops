@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const assets = path.join(__dirname, 'app/src/main/assets');
+const assets = path.join(__dirname, '..', 'app/src/main/assets');
 const admin = fs.readFileSync(path.join(assets, 'admin.js'), 'utf8');
 const driver = fs.readFileSync(path.join(assets, 'driver.js'), 'utf8');
 

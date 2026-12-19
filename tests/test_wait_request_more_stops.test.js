@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const driverJs = fs.readFileSync(path.join(__dirname, 'app/src/main/assets/driver.js'), 'utf8');
+const driverJs = fs.readFileSync(path.join(__dirname, '..', 'app/src/main/assets/driver.js'), 'utf8');
 
 test('driver wait card mentions other stops that also have requests', () => {
     assert.ok(driverJs.includes('activeWaitOtherGroups = requests.length - 1;'),

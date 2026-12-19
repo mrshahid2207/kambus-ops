@@ -77,7 +77,7 @@ describe('Driver Live-Trip Stop Progression & Directional Order', () => {
             }
         };
 
-        const driverJsPath = path.join(__dirname, 'app/src/main/assets/driver.js');
+        const driverJsPath = path.join(__dirname, '..', 'app/src/main/assets/driver.js');
         const driverJsContent = fs.readFileSync(driverJsPath, 'utf8');
         const harness = `
 ;module.exports = {

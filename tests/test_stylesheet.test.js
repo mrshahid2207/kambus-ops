@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ASSETS = path.join(__dirname, 'app/src/main/assets');
+const ASSETS = path.join(__dirname, '..', 'app/src/main/assets');
 const files = fs.readdirSync(ASSETS).filter(f => /\.(html|js)$/.test(f));
 const read = f => fs.readFileSync(path.join(ASSETS, f), 'utf8');
 

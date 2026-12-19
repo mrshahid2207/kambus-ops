@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const ASSETS = path.join(__dirname, 'app/src/main/assets');
+const ASSETS = path.join(__dirname, '..', 'app/src/main/assets');
 const driverJs = fs.readFileSync(path.join(ASSETS, 'driver.js'), 'utf8');
 // Pages load kambus-auth.js (KambusAuth) before driver.js / admin.js.
 const authJs = fs.readFileSync(path.join(ASSETS, 'kambus-auth.js'), 'utf8');

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const driverJs = fs.readFileSync(path.join(__dirname, 'app/src/main/assets/driver.js'), 'utf8');
+const driverJs = fs.readFileSync(path.join(__dirname, '..', 'app/src/main/assets/driver.js'), 'utf8');
 
 test('bus_roster_changed reloads the driver bus and stop list', () => {
     const start = driverJs.indexOf('driverSocket.onmessage');
