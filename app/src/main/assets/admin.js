@@ -43,13 +43,9 @@
     // AUTHENTICATION & API REQUEST HELPERS
     // =========================================================================
 
+    // Token access lives in kambus-auth.js (KambusAuth).
     function getToken() {
-        let token = localStorage.getItem("kambus_token") || localStorage.getItem("token") || "";
-        if (!token && window.AndroidSession && typeof window.AndroidSession.getToken === "function") {
-            token = window.AndroidSession.getToken() || "";
-            if (token) localStorage.setItem("kambus_token", token);
-        }
-        return token;
+        return window.KambusAuth.getToken() || "";
     }
 
     function isSuperAdmin() {
@@ -245,7 +241,7 @@
 
             if (!res.ok) {
                 if (res.status === 401) {
-                    localStorage.removeItem("kambus_token");
+                    window.KambusAuth.clearToken();
                     localStorage.removeItem("kambus_role");
                     localStorage.removeItem("kambus_ops_dashboard");
                     if (window.AndroidSession && typeof window.AndroidSession.clearSession === "function") {
@@ -3235,7 +3231,7 @@
         const confirmed = await confirm("Are you sure you want to log out?");
         if (!confirmed) return;
 
-        localStorage.removeItem("kambus_token");
+        window.KambusAuth.clearToken();
         localStorage.removeItem("kambus_role");
         localStorage.removeItem("kambus_user_id");
         localStorage.removeItem("kambus_active_campus_id");
@@ -5041,7 +5037,7 @@
         }
 
         try {
-            const socket = new WebSocket(`${WS_BASE}/ws/notifications?token=${encodeURIComponent(token)}`);
+            const socket = new WebSocket(window.KambusAuth.notificationSocketUrl(WS_BASE, token));
             adminSocket = socket;
 
             socket.onopen = () => {

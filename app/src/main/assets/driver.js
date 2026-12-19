@@ -26,7 +26,7 @@ function escapeHtml(value) {
             const url = typeof input === "string" ? input : (input && (input.url || input.href)) || "";
             if (response.status === 401 && url.startsWith(API_BASE) && !window.__kambusSigningOut) {
                 window.__kambusSigningOut = true;
-                localStorage.removeItem("kambus_token");
+                window.KambusAuth.clearToken();
                 localStorage.removeItem("kambus_role");
                 localStorage.removeItem("kambus_user_id");
                 localStorage.removeItem("kambus_driver_dashboard");
@@ -1223,13 +1223,9 @@ document.addEventListener("visibilitychange", async () => {
 // AUTHENTICATION HELPER
 // ========================================================================
 
+// Token access lives in kambus-auth.js (KambusAuth).
 function getToken() {
-    let token = localStorage.getItem("kambus_token");
-    if (!token && window.AndroidSession && typeof window.AndroidSession.getToken === "function") {
-        token = window.AndroidSession.getToken();
-        if (token) localStorage.setItem("kambus_token", token);
-    }
-    return token;
+    return window.KambusAuth.getToken();
 }
 
 // ========================================================================
@@ -1399,7 +1395,7 @@ async function handleDriverLogout(event) {
     stopBusAssignmentPolling();
 
     // Clear session tokens
-    localStorage.removeItem("kambus_token");
+    window.KambusAuth.clearToken();
     localStorage.removeItem("kambus_role");
     localStorage.removeItem("kambus_user_id");
     localStorage.removeItem("kambus_driver_dashboard");
@@ -2514,7 +2510,7 @@ function initDriverWebSocket() {
     }
 
     try {
-        const wsUrl = `${API_BASE.replace(/^http/, "ws")}/ws/notifications?token=${encodeURIComponent(token)}`;
+        const wsUrl = window.KambusAuth.notificationSocketUrl(API_BASE.replace(/^http/, "ws"), token);
         driverSocket = new WebSocket(wsUrl);
 
         driverSocket.onopen = () => {

@@ -10,6 +10,8 @@ const vm = require('node:vm');
 const ASSETS = path.join(__dirname, 'app/src/main/assets');
 const JAVA = path.join(__dirname, 'app/src/main/java/com/example/kambus');
 const driverJs = fs.readFileSync(path.join(ASSETS, 'driver.js'), 'utf8');
+// Pages load kambus-auth.js (KambusAuth) before driver.js / admin.js.
+const authJs = fs.readFileSync(path.join(ASSETS, 'kambus-auth.js'), 'utf8');
 const driverHtml = fs.readFileSync(path.join(ASSETS, 'driver.html'), 'utf8');
 
 function createDriver({ storage = {}, fetchRoutes = {} } = {}) {
@@ -82,6 +84,7 @@ function createDriver({ storage = {}, fetchRoutes = {} } = {}) {
     set: (k, v) => { eval(k + ' = v'); },
     get: (k) => eval(k),
 };`;
+    vm.runInContext(authJs, context);
     vm.runInContext(driverJs + harness, context);
     return { driver: context.module.exports, window, elements, notifications, native, requests, storage };
 }

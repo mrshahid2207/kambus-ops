@@ -25,6 +25,7 @@
     <main id="splashContent" class="splash-fade flex flex-col items-center justify-center">
         <img src="kambus-logo.svg" alt="KAMBUS" class="w-16 h-16" width="64" height="64">
     </main>
+    <script src="kambus-auth.js"></script>
     <script>
         (function () {
             "use strict";
@@ -48,7 +49,7 @@
                             }
                         } else {
                             window.AndroidSession.clearSession();
-                            localStorage.removeItem("kambus_token");
+                            window.KambusAuth.clearToken();
                             localStorage.removeItem("kambus_role");
                             localStorage.removeItem("kambus_user_id");
                             localStorage.removeItem("kambus_driver_dashboard");
@@ -61,7 +62,7 @@
 
                 // 2. Fall back to localStorage (browser / PWA fallback)
                 if (!token || !role) {
-                    token = localStorage.getItem("kambus_token") || localStorage.getItem("token");
+                    token = window.KambusAuth.getToken();
                     role = localStorage.getItem("kambus_role") || localStorage.getItem("role");
                     userId = localStorage.getItem("kambus_user_id");
                 }
@@ -96,7 +97,7 @@
                 }
 
                 if (token && role) {
-                    localStorage.setItem("kambus_token", token);
+                    window.KambusAuth.setToken(token);
                     localStorage.setItem("kambus_role", role);
                     if (userId) localStorage.setItem("kambus_user_id", userId);
                     if (metadata) {

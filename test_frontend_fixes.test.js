@@ -9,6 +9,8 @@ const vm = require('node:vm');
 
 const ASSETS = path.join(__dirname, 'app/src/main/assets');
 const driverJs = fs.readFileSync(path.join(ASSETS, 'driver.js'), 'utf8');
+// Pages load kambus-auth.js (KambusAuth) before driver.js / admin.js.
+const authJs = fs.readFileSync(path.join(ASSETS, 'kambus-auth.js'), 'utf8');
 const adminJs = fs.readFileSync(path.join(ASSETS, 'admin.js'), 'utf8');
 
 // ---------------------------------------------------------------- driver
@@ -70,6 +72,7 @@ function createDriver({ storage = {}, fetchRoutes = {} } = {}) {
     });
     const harness = `
 ;module.exports = { restoreDriverDashboardState, get: (k) => eval(k) };`;
+    vm.runInContext(authJs, context);
     vm.runInContext(driverJs + harness, context);
     return { driver: context.module.exports, notifications, native, requests };
 }
@@ -159,6 +162,7 @@ function createAdmin({ confirmAnswer = false } = {}) {
     const src = adminJs.replace(/\}\)\(\);\s*$/, `
     window.__test = { initAdminWebSocket, unlinkChild };
 })();`);
+    vm.runInContext(authJs, context);
     vm.runInContext(src, context);
     const runTimers = () => {
         const due = timers.filter(t => !t.cleared && !t.ran);
