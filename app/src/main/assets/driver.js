@@ -5,6 +5,17 @@
 const API_BASE = "https://kambus-backend.onrender.com";
 const OSRM_BASE = "https://kambus-orsm.onrender.com";
 
+// Every server-provided string put into innerHTML / popup HTML goes through this.
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[c]);
+}
+
 // Sign out and return to the login screen when the server rejects the saved token
 (function () {
     const nativeFetch = window.fetch.bind(window);
@@ -1895,12 +1906,12 @@ function applyRouteStopsPayload(data, overrideTripType = null) {
         const firstStop = driverRouteStops[0];
         if (firstStopName && firstStop) {
             if (firstStop.is_extra_pickup) {
-                const src = firstStop.source_bus_number ? ` • Bus ${firstStop.source_bus_number}` : "";
-                firstStopName.innerHTML = `${firstStop.name} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-700 border border-amber-500/30" style="vertical-align: middle;">⚡ Extra${src}</span>`;
+                const src = firstStop.source_bus_number ? ` • Bus ${escapeHtml(firstStop.source_bus_number)}` : "";
+                firstStopName.innerHTML = `${escapeHtml(firstStop.name)} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-700 border border-amber-500/30" style="vertical-align: middle;">⚡ Extra${src}</span>`;
             } else if (firstStop.is_custom) {
-                firstStopName.innerHTML = `${firstStop.name} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-warn/10 text-warn border border-warn/20" style="vertical-align: middle;">Temp</span>`;
+                firstStopName.innerHTML = `${escapeHtml(firstStop.name)} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-warn/10 text-warn border border-warn/20" style="vertical-align: middle;">Temp</span>`;
             } else if (firstStop.is_no_pickups) {
-                firstStopName.innerHTML = `${firstStop.name} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-300" style="vertical-align: middle;">${t("no_pickups_badge")}</span>`;
+                firstStopName.innerHTML = `${escapeHtml(firstStop.name)} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-300" style="vertical-align: middle;">${t("no_pickups_badge")}</span>`;
             } else {
                 firstStopName.textContent = firstStop.name;
             }
@@ -1994,12 +2005,12 @@ function updatePreTripOverview() {
     const firstStopName = document.getElementById("preTripFirstStopName");
     if (firstStopName) {
         if (firstStop?.is_extra_pickup) {
-            const src = firstStop.source_bus_number ? ` • Bus ${firstStop.source_bus_number}` : "";
-            firstStopName.innerHTML = `${firstStop.name || t("route_stops_ready")} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-700 border border-amber-500/30" style="vertical-align: middle;">⚡ Extra${src}</span>`;
+            const src = firstStop.source_bus_number ? ` • Bus ${escapeHtml(firstStop.source_bus_number)}` : "";
+            firstStopName.innerHTML = `${escapeHtml(firstStop.name || t("route_stops_ready"))} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-700 border border-amber-500/30" style="vertical-align: middle;">⚡ Extra${src}</span>`;
         } else if (firstStop?.is_custom) {
-            firstStopName.innerHTML = `${firstStop.name || t("route_stops_ready")} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-warn/10 text-warn border border-warn/20" style="vertical-align: middle;">Temp</span>`;
+            firstStopName.innerHTML = `${escapeHtml(firstStop.name || t("route_stops_ready"))} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-warn/10 text-warn border border-warn/20" style="vertical-align: middle;">Temp</span>`;
         } else if (firstStop?.is_no_pickups) {
-            firstStopName.innerHTML = `${firstStop.name || t("route_stops_ready")} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-300" style="vertical-align: middle;">${t("no_pickups_badge")}</span>`;
+            firstStopName.innerHTML = `${escapeHtml(firstStop.name || t("route_stops_ready"))} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-300" style="vertical-align: middle;">${t("no_pickups_badge")}</span>`;
         } else {
             firstStopName.textContent = firstStop?.name || t("route_stops_ready");
         }
@@ -2040,8 +2051,8 @@ function renderPreTripExtraPickupsAlert() {
             <div class="space-y-1 text-[11px] text-amber-950">
                 ${driverExtraPickups.map(p => `
                     <div class="flex items-center justify-between gap-1">
-                        <span class="truncate"><strong>${p.student_name}</strong> at ${p.stop_name}</span>
-                        <span class="shrink-0 font-semibold px-1.5 py-0.5 rounded bg-white/80 border border-amber-300 text-amber-800">Bus ${p.source_bus_number || '?'}</span>
+                        <span class="truncate"><strong>${escapeHtml(p.student_name)}</strong> at ${escapeHtml(p.stop_name)}</span>
+                        <span class="shrink-0 font-semibold px-1.5 py-0.5 rounded bg-white/80 border border-amber-300 text-amber-800">Bus ${escapeHtml(p.source_bus_number || '?')}</span>
                     </div>
                 `).join('')}
             </div>
@@ -2760,7 +2771,7 @@ function renderNextStopCard({ name, distance, orderText, studentCount, isCollege
     const badgeElem = document.getElementById("nextStopOrderBadge");
     if (badgeElem) {
         if (isExtraPickup) {
-            const busTag = sourceBusNumber ? `Bus ${sourceBusNumber}` : "Reallocated";
+            const busTag = sourceBusNumber ? `Bus ${escapeHtml(sourceBusNumber)}` : "Reallocated";
             badgeElem.innerHTML = `${orderText} <span class="ml-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-700 border border-amber-500/40" style="vertical-align: text-bottom;">⚡ ${busTag}</span>`;
             badgeElem.classList.remove("text-ink-muted", "bg-bg", "border-line", "text-warn", "bg-warn/10", "border-warn/20", "text-slate-600", "bg-slate-100", "border-slate-300");
             badgeElem.classList.add("text-amber-800", "bg-amber-50", "border-amber-300");
@@ -2914,7 +2925,7 @@ function updateActiveTripExtraPickupsBanner() {
         return;
     }
 
-    const reallocSummary = driverExtraPickups.map(p => `${p.student_name} (Bus ${p.source_bus_number || '?'})`).join(', ');
+    const reallocSummary = driverExtraPickups.map(p => `${escapeHtml(p.student_name)} (Bus ${escapeHtml(p.source_bus_number || '?')})`).join(', ');
     banner.classList.remove("hidden");
     banner.className = "p-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-center gap-2 shadow-xs";
     banner.innerHTML = `
@@ -2958,11 +2969,11 @@ function renderExtraPickupsSummary() {
             ${driverExtraPickups.map(p => `
                 <div class="flex items-center justify-between gap-2 p-1.5 rounded bg-surface border border-amber-200/70 shadow-xs">
                     <div class="min-w-0">
-                        <p class="font-semibold text-navy truncate">${p.student_name} <span class="font-normal font-mono text-ink-muted text-[11px]">(${p.roll_number})</span></p>
-                        <p class="text-[11px] text-ink-muted truncate">Stop: <strong class="text-navy">${p.stop_name}</strong></p>
+                        <p class="font-semibold text-navy truncate">${escapeHtml(p.student_name)} <span class="font-normal font-mono text-ink-muted text-[11px]">(${escapeHtml(p.roll_number)})</span></p>
+                        <p class="text-[11px] text-ink-muted truncate">Stop: <strong class="text-navy">${escapeHtml(p.stop_name)}</strong></p>
                     </div>
                     <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
-                        From Bus ${p.source_bus_number || '?'}
+                        From Bus ${escapeHtml(p.source_bus_number || '?')}
                     </span>
                 </div>
             `).join('')}
@@ -3006,7 +3017,7 @@ function renderRouteStopList() {
         if (isNoPickups) {
             badgeHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-300 shrink-0">${t("no_pickups_badge")}</span>`;
         } else if (isExtraPickup) {
-            const src = stop.source_bus_number ? ` • Bus ${stop.source_bus_number}` : "";
+            const src = stop.source_bus_number ? ` • Bus ${escapeHtml(stop.source_bus_number)}` : "";
             badgeHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-700 border border-amber-500/30 shrink-0">⚡ Extra${src}</span>`;
         } else if (isCustom) {
             badgeHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-warn/10 text-warn border border-warn/20 shrink-0">Temp</span>`;
@@ -3032,10 +3043,10 @@ function renderRouteStopList() {
         }
 
         return `
-            <div class="${rowClasses}" data-stop-id="${stopId}">
+            <div class="${rowClasses}" data-stop-id="${escapeHtml(stopId)}">
                 <div class="flex items-center gap-2 min-w-0 pr-2">
                     ${orderIndicator}
-                    <span class="truncate ${isNoPickups && !isNext ? 'text-slate-500' : ''}">${stop.name}</span>
+                    <span class="truncate ${isNoPickups && !isNext ? 'text-slate-500' : ''}">${escapeHtml(stop.name)}</span>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     ${badgeHtml}
@@ -3139,11 +3150,11 @@ function renderMapMarkers() {
             : `Stop ${index + 1}`;
 
         const tempBadgeHtml = isCustom ? ` <span style="display:inline-block; font-size:10px; font-weight:700; background:var(--warn-bg); color:var(--warn); border:1px solid rgba(138,95,10,0.3); padding:1px 5px; border-radius:4px; text-transform:uppercase; margin-left:4px;">Temp Stop</span>` : '';
-        const extraBadgeHtml = isExtraPickup ? ` <span style="display:inline-block; font-size:10px; font-weight:700; background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; padding:1px 5px; border-radius:4px; margin-left:4px;">⚡ Extra Pickup${sourceBusNumber ? ` (Bus ${sourceBusNumber})` : ''}</span>` : '';
+        const extraBadgeHtml = isExtraPickup ? ` <span style="display:inline-block; font-size:10px; font-weight:700; background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; padding:1px 5px; border-radius:4px; margin-left:4px;">⚡ Extra Pickup${sourceBusNumber ? ` (Bus ${escapeHtml(sourceBusNumber)})` : ''}</span>` : '';
         const noPickupsBadgeHtml = isNoPickups ? ` <span style="display:inline-block; font-size:10px; font-weight:700; background:#F1F5F9; color:#64748B; border:1px solid #CBD5E1; padding:1px 5px; border-radius:4px; margin-left:4px;">${t("no_pickups_badge")}</span>` : '';
 
         const studentsListHtml = (stop.students && stop.students.length > 0)
-            ? `<div style="margin-top:4px;font-size:11px;color:#374151;">${stop.students.map(st => `• ${st.name}${st.is_reallocated ? ` <strong style="color:#B45309;">(From Bus ${st.source_bus_number || '?'})</strong>` : ''}`).join('<br>')}</div>`
+            ? `<div style="margin-top:4px;font-size:11px;color:#374151;">${stop.students.map(st => `• ${escapeHtml(st.name)}${st.is_reallocated ? ` <strong style="color:#B45309;">(From Bus ${escapeHtml(st.source_bus_number || '?')})</strong>` : ''}`).join('<br>')}</div>`
             : '';
 
         const studentCountText = isNoPickups
@@ -3153,7 +3164,7 @@ function renderMapMarkers() {
         const marker = L.marker([lat, lng], {
             icon: stopIcon,
             zIndexOffset: isNext ? 500 : (isNoPickups ? 40 : (isExtraPickup ? 200 : (isCustom ? 150 : 100)))
-        }).bindPopup(`<strong>${stop.name}</strong>${tempBadgeHtml}${extraBadgeHtml}${noPickupsBadgeHtml}<br>${stopLabel}${studentCountText}${studentsListHtml}`);
+        }).bindPopup(`<strong>${escapeHtml(stop.name)}</strong>${tempBadgeHtml}${extraBadgeHtml}${noPickupsBadgeHtml}<br>${stopLabel}${studentCountText}${studentsListHtml}`);
 
         marker.stopData = stop;
         stopMarkersGroup.addLayer(marker);
@@ -3182,7 +3193,7 @@ function renderMapMarkers() {
     collegeMarker = L.marker([COLLEGE_LOCATION.latitude, COLLEGE_LOCATION.longitude], {
         icon: collegeIcon,
         zIndexOffset: 300
-    }).bindPopup(`<strong>${COLLEGE_LOCATION.name}</strong><br>${collegeRole}`);
+    }).bindPopup(`<strong>${escapeHtml(COLLEGE_LOCATION.name)}</strong><br>${collegeRole}`);
 
     stopMarkersGroup.addLayer(collegeMarker);
 
