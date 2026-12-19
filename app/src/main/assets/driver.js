@@ -2521,7 +2521,7 @@ function initDriverWebSocket() {
                     loadDriverCampusEntitlements();
                     return;
                 }
-                if (data.type === "bus_assignment_updated" || data.type === "bus_changed" || data.type === "passenger_update") {
+                if (data.type === "bus_assignment_updated" || data.type === "bus_changed" || data.type === "passenger_update" || data.type === "bus_roster_changed") {
                     loadDriverBus();
                     loadDriverRouteStops();
                     if (data.message && typeof KambusNotify !== "undefined") {
