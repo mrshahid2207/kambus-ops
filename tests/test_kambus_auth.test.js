@@ -45,10 +45,35 @@ test('setToken and clearToken', () => {
     assert.deepStrictEqual(storage, { kambus_role: 'driver' });
 });
 
-test('notificationSocketUrl keeps the current backend contract (?token=)', () => {
+test('the socket URL carries no token', () => {
     const { auth } = load({ storage: { kambus_token: 'a.b+c/d' } });
-    assert.strictEqual(auth.notificationSocketUrl('wss://x'), 'wss://x/ws/notifications?token=a.b%2Bc%2Fd');
-    assert.strictEqual(auth.notificationSocketUrl('wss://x', 't'), 'wss://x/ws/notifications?token=t');
+    assert.strictEqual(auth.notificationSocketUrl('wss://x'), 'wss://x/ws/notifications');
+});
+
+test('openNotificationSocket logs in with its first frame, not the URL', () => {
+    const { auth } = load({ storage: { kambus_token: 'stored' } });
+    const made = [];
+    class FakeSocket {
+        constructor(url) { this.url = url; this.sent = []; this.listeners = {}; made.push(this); }
+        addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+        send(data) { this.sent.push(data); }
+        fireOpen() {
+            for (const fn of this.listeners.open || []) fn();
+            if (this.onopen) this.onopen();
+        }
+    }
+    const s1 = auth.openNotificationSocket('wss://x', undefined, FakeSocket);
+    assert.strictEqual(s1.url, 'wss://x/ws/notifications');
+    assert.deepStrictEqual(s1.sent, [], 'nothing is sent before the socket opens');
+    s1.onopen = () => s1.send('ping');
+    s1.fireOpen();
+    assert.deepStrictEqual(s1.sent.map(String), [JSON.stringify({ type: 'auth', token: 'stored' }), 'ping'],
+        'the auth frame goes first, before anything the page sends on open');
+
+    const s2 = auth.openNotificationSocket('wss://x', 'given', FakeSocket);
+    s2.fireOpen();
+    assert.deepStrictEqual(JSON.parse(s2.sent[0]), { type: 'auth', token: 'given' });
+    assert.ok(made.every(s => !/token/.test(s.url)));
 });
 
 test('no other script reads the token key, the bridge token or builds the socket URL', () => {
@@ -57,7 +82,8 @@ test('no other script reads the token key, the bridge token or builds the socket
         const src = fs.readFileSync(path.join(assets, f), 'utf8');
         assert.ok(!/["']kambus_token["']/.test(src), `${f} touches "kambus_token" directly`);
         assert.ok(!/AndroidSession\.getToken\(/.test(src), `${f} reads AndroidSession.getToken() directly`);
-        assert.ok(!/\/ws\/notifications\?token=/.test(src), `${f} builds the socket URL itself`);
+        assert.ok(!/\/ws\/notifications/.test(src), `${f} builds the socket URL itself`);
+        assert.ok(!/new WebSocket\(/.test(src), `${f} opens a socket without KambusAuth.openNotificationSocket`);
     }
 });
 

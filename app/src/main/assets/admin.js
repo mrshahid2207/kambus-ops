@@ -5037,7 +5037,7 @@
         }
 
         try {
-            const socket = new WebSocket(window.KambusAuth.notificationSocketUrl(WS_BASE, token));
+            const socket = window.KambusAuth.openNotificationSocket(WS_BASE, token);
             adminSocket = socket;
 
             socket.onopen = () => {

@@ -12,7 +12,8 @@
 //                                   origin change or cleared web storage)
 // Where it is sent:
 //   - "Authorization: Bearer <token>" on API requests (built by each caller)
-//   - the notifications WebSocket URL, built only by notificationSocketUrl()
+//   - the notifications WebSocket, as its first frame, sent only by
+//     openNotificationSocket() (never in the socket URL)
 // ========================================================================
 (function (global) {
     "use strict";
@@ -70,16 +71,34 @@
         }
     }
 
-    /**
-     * URL for the notifications WebSocket. The backend currently reads the
-     * token from the "token" query parameter; this is the only place that
-     * puts it in a URL, so moving it out later is a one-line change here.
-     */
-    function notificationSocketUrl(wsBase, token = getToken()) {
-        return `${wsBase}/ws/notifications?token=${encodeURIComponent(token || "")}`;
+    /** URL for the notifications WebSocket. It carries no token. */
+    function notificationSocketUrl(wsBase) {
+        return `${wsBase}/ws/notifications`;
     }
 
-    const api = { TOKEN_KEY, getToken, setToken, clearToken, notificationSocketUrl };
+    function defaultSocketCtor() {
+        return global.WebSocket || (typeof WebSocket !== "undefined" ? WebSocket : undefined);
+    }
+
+    /** The first frame a notifications socket sends: it logs the socket in. */
+    function socketAuthFrame(token = getToken()) {
+        return JSON.stringify({ type: "auth", token: token || "" });
+    }
+
+    /**
+     * Open the notifications WebSocket and log it in with its first frame, so
+     * the token never appears in a URL (or a server access log). The caller
+     * sets onopen/onmessage/onclose as before; the auth frame is sent first.
+     */
+    function openNotificationSocket(wsBase, token = getToken(), SocketCtor = defaultSocketCtor()) {
+        const socket = new SocketCtor(notificationSocketUrl(wsBase));
+        socket.addEventListener("open", () => {
+            try { socket.send(socketAuthFrame(token)); } catch (_) {}
+        });
+        return socket;
+    }
+
+    const api = { TOKEN_KEY, getToken, setToken, clearToken, notificationSocketUrl, socketAuthFrame, openNotificationSocket };
     global.KambusAuth = api;
     if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
