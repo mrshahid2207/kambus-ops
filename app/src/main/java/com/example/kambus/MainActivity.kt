@@ -259,20 +259,39 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 view: WebView?,
                 request: WebResourceRequest?
             ): Boolean {
-                val url = request?.url ?: return false
-
-                if (url.scheme == "tel") {
-                    try {
-                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse(url.toString()))
-                        startActivity(intent)
-                    } catch (e: Exception) {
-                        if (BuildConfig.DEBUG) {
-                            Log.e(TAG, "Unable to open phone dialer: ${e.message}")
-                        }
+                val url = request?.url ?: return true
+                return when (NavigationPolicy.decide(url.scheme, url.host, url.port, request.isForMainFrame)) {
+                    NavigationPolicy.Action.IN_APP -> false
+                    NavigationPolicy.Action.DIAL -> {
+                        launchOutside(Intent(Intent.ACTION_DIAL, url), "phone dialer")
+                        true
                     }
-                    return true
+                    NavigationPolicy.Action.EXTERNAL -> {
+                        // Outside pages never load here, where they could reach
+                        // the native bridges and the stored login token.
+                        launchOutside(
+                            Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE),
+                            "link"
+                        )
+                        true
+                    }
+                    NavigationPolicy.Action.BLOCK -> {
+                        if (BuildConfig.DEBUG) {
+                            Log.w(TAG, "Blocked a ${url.scheme}: navigation")
+                        }
+                        true
+                    }
                 }
-                return false
+            }
+
+            private fun launchOutside(intent: Intent, what: String) {
+                try {
+                    startActivity(intent)
+                } catch (e: Exception) {
+                    if (BuildConfig.DEBUG) {
+                        Log.e(TAG, "Unable to open $what: ${e.message}")
+                    }
+                }
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
