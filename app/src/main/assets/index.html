@@ -4,34 +4,31 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>KAMBUS Ops</title>
-    <meta name="theme-color" content="#14283A">
+    <meta name="theme-color" content="#173541">
     <meta name="description" content="KAMBUS Ops, bus tracking and transport operations.">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="icon" href="favicon.ico" sizes="48x48">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,600;1,6..72,600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="kambus.css">
     <link rel="stylesheet" href="kambus-utilities.css">
     <script src="kambus-auth.js"></script>
     <script src="kambus-ui.js"></script>
     <style>
         :root {
-            --navy: #17333f;
-            --navy-deep: #0f232c;
-            --teal: #3fa796;
-            --teal-dark: #2d7a6d;
-            --banner-navy-top: #14283A;
-            --banner-navy-bot: #1F3345;
-            --form-bg: #FAF9F5;
-            --role-bg: #ECEAE2;
-            --input-border: #DAD7CE;
-            --prefix-bg: #F1EFE8;
-            --label-color: #3E4C58;
-            --btn-navy: #17333f;
-            --help-muted: #4A5763;
+            --navy: #173541;
+            --navy-deep: #0F2530;
+            --teal: #85ADBB;
+            --teal-dark: #4A6F79;
+            --banner-navy-top: #173541;
+            --banner-navy-bot: #173541;
+            --form-bg: #FAFAF8;
+            --role-bg: #EEF2F2;
+            --input-border: #E3E8E8;
+            --prefix-bg: #EEF2F2;
+            --label-color: #173541;
+            --btn-navy: #173541;
+            --help-muted: #52707A;
         }
 
         * {
@@ -42,10 +39,10 @@
         html, body {
             margin: 0;
             padding: 0;
-            background-color: #14283A;
+            background-color: #173541;
             min-height: 100vh;
-            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            color: #1F3345;
+            font-family: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #173541;
             -webkit-text-size-adjust: 100%;
             overflow-x: hidden;
         }
@@ -123,7 +120,7 @@
         .highlight-icon {
             width: 20px;
             height: 20px;
-            color: #7FD6C8;
+            color: #85ADBB;
             stroke: currentColor;
             display: block;
             flex-shrink: 0;
@@ -134,7 +131,7 @@
             font-size: 15px;
             line-height: 1.35;
             font-weight: 500;
-            color: #E3EAF0;
+            color: #E3E8E8;
             margin: 0;
             display: -webkit-box;
             -webkit-line-clamp: 2;
@@ -247,9 +244,8 @@
         }
 
         .banner-headline {
-            font-family: 'Newsreader', Georgia, Cambria, "Times New Roman", Times, serif;
             font-weight: 600;
-            font-size: 31px;
+            font-size: 28px;
             line-height: 1.1;
             color: #ffffff;
             margin: 0 0 10px 0;
@@ -259,19 +255,18 @@
         .banner-subline {
             font-size: 15px;
             line-height: 1.45;
-            color: #D5DEE7;
+            color: #CBD6D9;
             margin: 0;
             font-weight: 400;
         }
 
-        /* Form Panel (starts at y=312px, overlaps banner, #FAF9F5, top corners 28px radius) */
+        /* Form Panel (starts at y=312px, overlaps banner, #FAFAF8, top corners 28px radius) */
         .form-panel {
             position: relative;
             z-index: 2;
             margin-top: 0;
             background-color: var(--form-bg);
-            border-top: 3px solid var(--teal, #3fa796);
-            border-image: linear-gradient(90deg, #3fa796, rgba(63, 167, 150, 0)) 1;
+            border-top: 0;
             padding: 28px 28px;
             padding-bottom: max(32px, calc(24px + env(safe-area-inset-bottom, 0px)));
             flex: 1;
@@ -297,7 +292,7 @@
             border: 0;
             border-radius: 9px;
             background: transparent;
-            color: #4A5763;
+            color: #52707A;
             font-size: 15px;
             font-weight: 500;
             cursor: pointer;
@@ -310,7 +305,7 @@
 
         .role-btn.is-active {
             background: #ffffff;
-            color: #1F3345;
+            color: #173541;
             font-weight: 600;
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
         }
@@ -342,7 +337,7 @@
         }
 
         .input-row:focus-within {
-            border-color: #1F3345;
+            border-color: #173541;
             box-shadow: 0 0 0 3px rgba(31, 51, 69, 0.12);
         }
 
@@ -368,7 +363,7 @@
             height: 100%;
             min-height: 56px;
             font-size: 17px;
-            color: #1F3345;
+            color: #173541;
             background: #ffffff;
             border: 0;
             padding: 0 16px;
@@ -381,7 +376,7 @@
         }
 
         .text-input::placeholder {
-            color: #8C9BA5;
+            color: #7A929A;
             font-weight: 400;
         }
 
@@ -391,7 +386,7 @@
             width: 48px;
             background: transparent;
             border: 0;
-            color: #73808C;
+            color: #52707A;
             cursor: pointer;
             display: flex;
             align-items: center;
@@ -402,12 +397,12 @@
         }
 
         .pw-toggle-btn:hover {
-            color: #1F3345;
+            color: #173541;
         }
 
         .field-hint {
             font-size: 14px;
-            color: #606F7B;
+            color: #52707A;
             margin: 6px 0 0 0;
             line-height: 1.35;
         }
@@ -433,7 +428,7 @@
             height: 20px;
             min-width: 20px;
             min-height: 20px;
-            accent-color: var(--navy, #17333f);
+            accent-color: var(--navy, #173541);
             cursor: pointer;
             margin: 0;
         }
@@ -451,9 +446,9 @@
             gap: 10px;
             padding: 12px 14px;
             border-radius: 12px;
-            background: #FDE8E8;
-            border: 1px solid #F8B4B4;
-            color: #9B1C1C;
+            background: #FBE6E7;
+            border: 1px solid #F0C4C7;
+            color: #8E1F28;
             font-size: 14px;
             line-height: 1.4;
             margin-bottom: 16px;
@@ -468,7 +463,7 @@
             width: 100%;
             min-height: 56px;
             height: 56px;
-            background-color: var(--navy, #17333f);
+            background-color: var(--navy, #173541);
             color: #ffffff;
             font-size: 17px;
             font-weight: 700;
@@ -480,14 +475,14 @@
             align-items: center;
             justify-content: center;
             gap: 8px;
-            box-shadow: 0 10px 24px rgba(23, 51, 63, 0.28);
+            box-shadow: 0 10px 24px rgba(23, 53, 65, 0.28);
             transition: transform 0.1s ease, background-color 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
             font-family: inherit;
             scroll-margin-bottom: 32px;
         }
 
         .submit-btn:hover:not(:disabled) {
-            background-color: var(--navy-deep, #0f232c);
+            background-color: var(--navy-deep, #0F2530);
         }
 
         .submit-btn:active:not(:disabled) {
@@ -551,14 +546,14 @@
             align-items: center;
             justify-content: space-between;
             padding-bottom: 14px;
-            border-bottom: 1px solid #ECEAE2;
+            border-bottom: 1px solid #EEF2F2;
             margin-bottom: 14px;
         }
 
         .sheet-title {
             font-size: 18px;
             font-weight: 700;
-            color: #1F3345;
+            color: #173541;
             margin: 0;
             display: flex;
             align-items: center;
@@ -571,9 +566,9 @@
             min-width: 44px;
             min-height: 44px;
             border-radius: 50%;
-            border: 1px solid #DAD7CE;
-            background: #FAF9F5;
-            color: #4A5763;
+            border: 1px solid #E3E8E8;
+            background: #FAFAF8;
+            color: #52707A;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -582,8 +577,8 @@
         }
 
         .sheet-close-btn:hover {
-            background: #ECEAE2;
-            color: #1F3345;
+            background: #EEF2F2;
+            color: #173541;
         }
 
         .lang-sheet-row {
@@ -591,8 +586,8 @@
             min-height: 56px;
             padding: 12px 16px;
             border-radius: 12px;
-            border: 1.5px solid #DAD7CE;
-            background: #FAF9F5;
+            border: 1.5px solid #E3E8E8;
+            background: #FAFAF8;
             margin-bottom: 10px;
             display: flex;
             align-items: center;
@@ -603,14 +598,14 @@
         }
 
         .lang-sheet-row.is-active {
-            border-color: #1F3345;
+            border-color: #173541;
             background: rgba(31, 51, 69, 0.05);
         }
 
         .lang-row-name {
             font-size: 18px;
             font-weight: 600;
-            color: #1F3345;
+            color: #173541;
             line-height: 1.2;
         }
 
@@ -619,8 +614,8 @@
             padding: 2px 8px;
             border-radius: 6px;
             background: #ffffff;
-            border: 1px solid #DAD7CE;
-            color: #606F7B;
+            border: 1px solid #E3E8E8;
+            color: #52707A;
             font-weight: 500;
             margin-left: 8px;
         }
@@ -632,27 +627,29 @@
             flex-shrink: 0;
         }
             /* ===== KAMBUS flat login: keep this block LAST inside <style> ===== */
-        .login-banner { background: #14283A !important; background-image: none !important; border-radius: 0 !important; padding-bottom: 28px !important; }
+        .login-banner { background: #173541 !important; background-image: none !important; border-radius: 0 !important; padding-bottom: 28px !important; }
         .banner-highlights { display: none !important; }
         .banner-intro, .banner-bottom { margin-top: 20px; margin-bottom: 0; }
-        .form-panel { margin-top: 0 !important; border-radius: 0 !important; box-shadow: none !important; border-top: 3px solid #3fa796; padding-top: 24px; }
-        .role-btn.is-active { background: #14283A; color: #ffffff; box-shadow: none; }
-        .input-row:focus-within { border-color: #14283A; box-shadow: 0 0 0 3px rgba(63, 167, 150, 0.25); }
-        .submit-btn { background-color: #17333f; color: #ffffff; font-weight: 700; box-shadow: 0 8px 20px rgba(23, 51, 63, 0.25); }
-        .submit-btn:hover:not(:disabled) { background-color: #0f232c; }
+        .form-panel { margin-top: 0 !important; border-radius: 0 !important; box-shadow: none !important; border-top: 0; padding-top: 24px; }
+        .role-btn.is-active { background: #173541; color: #ffffff; box-shadow: none; }
+        .input-row:focus-within { border-color: #173541; box-shadow: 0 0 0 3px rgba(133, 173, 187, 0.25); }
+        .submit-btn { background-color: #173541; color: #ffffff; font-weight: 700; box-shadow: none; }
+        .submit-btn:hover:not(:disabled) { background-color: #0F2530; }
         .field-hint { font-size: 13px; }
     </style>
+    <link rel="stylesheet" href="kambus-theme.css">
 </head>
 <body>
 
 <!-- Preserved campus badge context for existing JS logic -->
 <div id="campusBadge" style="display: none;" aria-hidden="true">
-    <span id="campusName">Signing in to KITS Warangal</span>
+    <span id="campusName">Signing in to your college</span>
 </div>
 
 <div class="login-viewport">
     <!-- Top Banner (~340px high) -->
     <header class="login-banner" id="loginBanner">
+        <img class="login-scene" src="brand/login-scene.svg" alt="" aria-hidden="true">
         <!-- Top Row: Logo Tile + Wordmark on Left, Language Chip on Right -->
         <div class="banner-top-row">
             <div class="brand-cluster" aria-label="KAMBUS Operations">
@@ -670,7 +667,7 @@
         <!-- Headline & Dynamic Sub Line (Above the 3 features) -->
         <div class="banner-intro" id="bannerIntro">
             <h1 id="loginHeadline" class="banner-headline">Welcome back.</h1>
-            <p id="loginSubline" class="banner-subline">Start your trip or manage the KITS Warangal fleet.</p>
+            <p id="loginSubline" class="banner-subline">Start your trip or manage your college fleet.</p>
         </div>
 
         <!-- Highlights List (3 features) -->
@@ -728,6 +725,14 @@
 
         <!-- Login Form -->
         <form id="loginForm" onsubmit="handleLogin(event)" novalidate>
+            <!-- College, only when there is more than one (college-picker.js) -->
+            <div class="field-group" id="collegeRow" hidden>
+                <label for="collegeSelect" class="field-label" id="collegeLabel">College</label>
+                <div class="input-row">
+                    <select id="collegeSelect" name="college" class="text-input" style="border-radius: 11px;"></select>
+                </div>
+            </div>
+
             <!-- Identifier Field (Phone with +91 prefix for Driver, Admin ID for Admin) -->
             <div class="field-group">
                 <label id="identityLabel" for="username" class="field-label">Phone number</label>
@@ -822,6 +827,7 @@
     </div>
 </div>
 
+<script src="college-picker.js"></script>
 <script>
     const API_BASE = "https://kambus-backend.onrender.com";
     let currentRole = "driver";
@@ -829,8 +835,10 @@
     /* Multilingual Localization Dictionary */
     const LOGIN_TRANSLATIONS = {
         en: {
+            label_college: "College",
+            choose_college: "Choose your college",
             login_headline: "Welcome back.",
-            login_sub: "Start your trip or manage the {campus} fleet.",
+            login_sub: "Start your trip or manage your college fleet.",
             role_driver: "Driver",
             role_admin: "Admin",
             label_phone: "Phone number",
@@ -851,8 +859,10 @@
             highlight_sos_detours: "Report detours and SOS instantly"
         },
         hi: {
+            label_college: "कॉलेज",
+            choose_college: "अपना कॉलेज चुनें",
             login_headline: "वापसी पर स्वागत है।",
-            login_sub: "अपनी यात्रा शुरू करें या {campus} बेड़े का प्रबंधन करें।",
+            login_sub: "अपनी यात्रा शुरू करें या अपने कॉलेज के बेड़े का प्रबंधन करें।",
             role_driver: "ड्राइवर",
             role_admin: "एडमिन",
             label_phone: "फ़ोन नंबर",
@@ -873,8 +883,10 @@
             highlight_sos_detours: "मार्ग परिवर्तन और एसओएस तुरंत रिपोर्ट करें"
         },
         te: {
+            label_college: "కళాశాల",
+            choose_college: "మీ కళాశాలను ఎంచుకోండి",
             login_headline: "స్వాగతం.",
-            login_sub: "మీ ట్రిప్‌ను ప్రారంభించండి లేదా {campus} బస్సులను నిర్వహించండి.",
+            login_sub: "మీ ట్రిప్‌ను ప్రారంభించండి లేదా మీ కాలేజీ బస్సులను నిర్వహించండి.",
             role_driver: "డ్రైవర్",
             role_admin: "అడ్మిన్",
             label_phone: "ఫోన్ నంబర్",
@@ -929,7 +941,7 @@
     }
 
     function getCampusName() {
-        return localStorage.getItem("kambus_campus_name") || "KITS Warangal";
+        return localStorage.getItem("kambus_campus_name") || "your college";
     }
 
     function initCampusBadge() {
@@ -959,6 +971,9 @@
         if (roleDriver) roleDriver.textContent = t("role_driver");
         if (roleAdmin) roleAdmin.textContent = t("role_admin");
         if (passwordLabel) passwordLabel.textContent = t("label_password");
+        const collegeLabel = document.getElementById("collegeLabel");
+        if (collegeLabel) collegeLabel.textContent = t("label_college");
+        window.KambusCollege?.setPlaceholder(t("choose_college"));
         if (passwordInput) passwordInput.placeholder = t("placeholder_password");
         if (rememberMeText) rememberMeText.textContent = t("remember_me");
         if (btnSubmitText && !btnSubmit?.disabled) btnSubmitText.textContent = t("sign_in");
@@ -1200,6 +1215,7 @@
                 if (usernameInput) usernameInput.value = savedIdentifier;
             }
         }
+        window.KambusCollege?.init(API_BASE);
     });
 
     function showLoginError(message) {
@@ -1277,6 +1293,13 @@
             return;
         }
 
+        // The super-admin belongs to no college, so an admin may leave this empty.
+        if (currentRole === "driver" && window.KambusCollege?.missing()) {
+            showLoginError(t("choose_college"));
+            window.KambusCollege.focus();
+            return;
+        }
+
         // Clean phone number prefix if driver entered +91 or spaces
         if (currentRole === "driver") {
             const digits = identifier.replace(/\D/g, "");
@@ -1303,7 +1326,8 @@
                 body: JSON.stringify({
                     identifier: identifier,
                     password: password,
-                    device_id: deviceId
+                    device_id: deviceId,
+                    ...window.KambusCollege?.field()
                 })
             });
 
@@ -1312,14 +1336,14 @@
                 response = await fetch(`${API_BASE}/auth/login`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ identifier: identifier, password: password, role: currentRole, device_id: deviceId })
+                    body: JSON.stringify({ identifier: identifier, password: password, role: currentRole, device_id: deviceId, ...window.KambusCollege?.field() })
                 });
                 if (response.status === 401) {
                     const fallbackRole = currentRole === "driver" ? "admin" : "driver";
                     const altTry = await fetch(`${API_BASE}/auth/login`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ identifier: identifier, password: password, role: fallbackRole, device_id: deviceId })
+                        body: JSON.stringify({ identifier: identifier, password: password, role: fallbackRole, device_id: deviceId, ...window.KambusCollege?.field() })
                     });
                     if (altTry.ok) {
                         response = altTry;
@@ -1342,6 +1366,10 @@
                 } else if (response.status >= 500) {
                     errorTitle = "Server Unavailable";
                     errorMsg = "Please try again in a few moments.";
+                }
+
+                if (response.status === 401 && window.KambusCollege?.missing()) {
+                    errorMsg = `${errorMsg} ${t("choose_college")}.`;
                 }
 
                 throw new Error(errorMsg);

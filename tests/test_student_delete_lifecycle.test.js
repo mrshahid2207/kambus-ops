@@ -70,7 +70,7 @@ test('deleteStudent uses real response action for toast and surfaces errors clea
 
     let confirmAnswer = true;
     let confirmPrompt = '';
-    let apiImpl = async () => ({ action: 'deactivated', message: 'Student 21KIT001 deactivated.' });
+    let apiImpl = async () => ({ action: 'deactivated', message: 'Student B24CS001 deactivated.' });
     const apiCalls = [];
     const toasts = [];
     let reloadStudents = 0;
@@ -97,23 +97,23 @@ test('deleteStudent uses real response action for toast and surfaces errors clea
 
     // 1. Cancel aborts
     confirmAnswer = false;
-    await sandbox.deleteStudent(42, '21KIT001');
+    await sandbox.deleteStudent(42, 'B24CS001');
     assert.equal(apiCalls.length, 0);
-    assert.match(confirmPrompt, /Deactivate student 21KIT001/i);
+    assert.match(confirmPrompt, /Deactivate student B24CS001/i);
 
     // 2. Deactivated response uses deactivated toast
     confirmAnswer = true;
-    await sandbox.deleteStudent(42, '21KIT001');
+    await sandbox.deleteStudent(42, 'B24CS001');
     assert.equal(apiCalls[0].url, '/admin/students/42');
     assert.equal(apiCalls[0].opts.method, 'DELETE');
     assert.equal(toasts[0].title, 'Student Deactivated');
-    assert.equal(toasts[0].msg, 'Student 21KIT001 deactivated.');
+    assert.equal(toasts[0].msg, 'Student B24CS001 deactivated.');
     assert.equal(reloadStudents, 1);
     assert.equal(reloadDashboard, 1);
 
     // 3. Error response shows error toast
     apiImpl = async () => { throw new Error('Server failure'); };
-    await sandbox.deleteStudent(42, '21KIT001');
+    await sandbox.deleteStudent(42, 'B24CS001');
     assert.equal(toasts[1].type, 'error');
     assert.equal(toasts[1].title, 'Delete Failed');
     assert.equal(toasts[1].msg, 'Server failure');
@@ -121,14 +121,14 @@ test('deleteStudent uses real response action for toast and surfaces errors clea
     // 4. Reactivate and Permanent Delete handlers
     apiImpl = async (url) => ({
         action: url.endsWith('/permanent') ? 'deleted' : undefined,
-        message: url.endsWith('/permanent') ? 'Student 21KIT001 permanently deleted' : 'Student 21KIT001 reactivated',
+        message: url.endsWith('/permanent') ? 'Student B24CS001 permanently deleted' : 'Student B24CS001 reactivated',
     });
-    await sandbox.reactivateStudent(42, '21KIT001');
+    await sandbox.reactivateStudent(42, 'B24CS001');
     assert.equal(apiCalls[2].url, '/admin/students/42/reactivate');
     assert.equal(apiCalls[2].opts.method, 'POST');
     assert.equal(toasts[2].title, 'Student Reactivated');
 
-    await sandbox.permanentlyDeleteStudent(42, '21KIT001');
+    await sandbox.permanentlyDeleteStudent(42, 'B24CS001');
     assert.equal(apiCalls[3].url, '/admin/students/42/permanent');
     assert.equal(apiCalls[3].opts.method, 'DELETE');
     assert.equal(toasts[3].title, 'Permanently Deleted');
