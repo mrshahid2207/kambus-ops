@@ -207,7 +207,7 @@
                             const driverSuffix = p.driver_name ? ` • Driver: ${escape(p.driver_name)}` : "";
                             const busSuffix = (p.bus || p.bus_number) ? ` • Bus ${escape(p.bus || p.bus_number)}` : "";
                             const fallbackText = "Driver complaint, tap to review";
-                            const text = n.message || (isPoll ? fallbackText : "");
+                            const text = String(n.message || (isPoll ? fallbackText : "")).replace(/^(\w*\d\w*) has /, "Bus $1 has ");
                             return `
                             <button
                                 class="kambus-notification-item ${

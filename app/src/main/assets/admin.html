@@ -740,7 +740,7 @@
                 <span class="hidden md:inline font-bold text-white">Campus:</span>
             </div>
             <select id="superAdminCampusSelect" onchange="window.KambusAdmin.handleCampusContextChange(this.value)" class="flex-1 min-w-0 max-w-[170px] xl:max-w-[220px] text-xs font-semibold super-admin-select px-2.5 py-1 focus:outline-none cursor-pointer truncate">
-                <option value="">-- Select Campus --</option>
+                <option value="">Select Campus</option>
             </select>
             <span id="superAdminActiveCampusBadge" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-2xs shrink-0" style="background-color: rgba(133, 173, 187, 0.15); color: #FFFFFF; border: 1px solid rgba(133, 173, 187, 0.4);">
                 <span class="w-2 h-2 rounded-full animate-pulse" style="background-color: #85ADBB;"></span>No Campus Selected
@@ -774,7 +774,7 @@
             <span class="font-bold text-white">Campus:</span>
         </div>
         <select id="superAdminMobileCampusSelect" onchange="window.KambusAdmin.handleCampusContextChange(this.value)" class="flex-1 min-w-0 text-xs font-semibold super-admin-select px-2.5 py-1.5 focus:outline-none cursor-pointer truncate">
-            <option value="">-- Select Campus --</option>
+            <option value="">Select Campus</option>
         </select>
     </div>
 
@@ -794,10 +794,10 @@
                     <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-chart-pie"/></svg> <span>Dashboard</span>
                 </button>
                 <button type="button" data-section="today-operations" onclick="window.KambusAdmin.showSection('today-operations')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-calendar"/></svg> <span>Today's Operations</span>
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-calendar"/></svg> <span>Today</span>
                 </button>
                 <button type="button" data-section="live-map" onclick="window.KambusAdmin.showSection('live-map')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-route"/></svg> <span>Live Fleet Map</span>
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg> <span>Live map</span>
                 </button>
 
                 <p class="sidebar-section-title">Fleet & Students</p>
@@ -827,25 +827,25 @@
 
                 <p class="sidebar-section-title">Logs</p>
                 <button type="button" data-section="geofence-logs" onclick="window.KambusAdmin.showSection('geofence-logs')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-logout"/></svg> <span>Geofence Entry Log</span>
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-logout"/></svg> <span>College entry log</span>
                 </button>
                 <button type="button" data-section="temp-stop-logs" onclick="window.KambusAdmin.showSection('temp-stop-logs')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg> <span>Temporary Stop Log</span>
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg> <span>Temporary stops</span>
                 </button>
                 <button type="button" data-section="permanent-stop-requests" onclick="window.KambusAdmin.showSection('permanent-stop-requests')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg> <span>Permanent Stop Requests</span>
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg> <span>Permanent stops</span>
                     <span id="permStopNavBadge" class="hidden ml-auto px-1.5 py-0.2 rounded-full text-[10px] font-black bg-teal-600 text-white">0</span>
                 </button>
 
                 <p class="sidebar-section-title">Communications</p>
                 <button type="button" data-section="messages" onclick="window.KambusAdmin.showSection('messages')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-clipboard-question"/></svg> <span>Student Messages</span>
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-chat"/></svg> <span>Messages</span>
                 </button>
                 <button type="button" data-section="notifications" onclick="window.KambusAdmin.showSection('notifications')" class="admin-nav-btn">
                     <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-bullhorn"/></svg> <span>Announcements</span>
                 </button>
                 <button type="button" data-section="alerts" onclick="window.KambusAdmin.showSection('alerts')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg> <span>Alert Center</span>
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg> <span>Alerts</span>
                 </button>
 
                 <div id="superAdminNavGroup" class="hidden">
@@ -854,19 +854,19 @@
                         <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M9 9h1M9 13h1M9 17h1M14 9h1M14 13h1M14 17h1"/></svg> <span>Campuses</span>
                     </button>
                     <button type="button" data-section="admins" onclick="window.KambusAdmin.showSection('admins')" class="admin-nav-btn">
-                        <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Admin Accounts</span>
+                        <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Admins</span>
                     </button>
                 </div>
 
                 <p class="sidebar-section-title">System</p>
                 <button type="button" data-section="sessions" onclick="window.KambusAdmin.showSection('sessions')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Active Sessions</span>
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Signed-in devices</span>
                 </button>
                 <button type="button" data-section="search" onclick="window.KambusAdmin.showSection('search')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-search"/></svg> <span>Global Search</span>
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-search"/></svg> <span>Search</span>
                 </button>
                 <button type="button" data-section="activity-logs" onclick="window.KambusAdmin.showSection('activity-logs')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-list-check"/></svg> <span>Activity Log</span>
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-list-check"/></svg> <span>Activity log</span>
                 </button>
 
                 <p class="sidebar-section-title">Account</p>
@@ -945,7 +945,7 @@
                     <div class="kx-card p-5">
                         <div class="card-header-bar">
                             <h3 class="text-sm font-bold flex items-center gap-2" style="color: var(--text);">
-                                <span class="w-2.5 h-2.5 rounded-full animate-pulse" style="background-color: var(--success);"></span> Currently Active Trips
+                                <span class="w-2.5 h-2.5 rounded-full animate-pulse" style="background-color: var(--success);"></span> Trips now
                             </h3>
                             <button type="button" onclick="window.KambusAdmin.showSection('live-map')" class="text-xs font-semibold hover:underline flex items-center gap-1 transition" style="color: #4A6F79;">
                                 Full Map &rarr;
@@ -979,7 +979,7 @@
                     <div class="kx-card p-5">
                         <div class="card-header-bar">
                             <h3 class="text-sm font-bold flex items-center gap-2" style="color: var(--text);">
-                                <svg class="w-4 h-4 shrink-0 text-warn" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg> Operational Alerts
+                                <svg class="w-4 h-4 shrink-0 text-warn" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg> Alerts
                             </h3>
                             <button type="button" onclick="window.KambusAdmin.showSection('alerts')" class="text-xs font-semibold hover:underline flex items-center gap-1 transition" style="color: #4A6F79;">
                                 View All &rarr;
@@ -1011,8 +1011,8 @@
             <section id="section-buses" class="admin-section space-y-5">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Bus Fleet Management</h2>
-                        <p class="text-xs text-ink-muted">Manage vehicles, assigned routes, and drivers.</p>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Buses</h2>
+                        <p class="text-xs text-ink-muted">Routes, drivers and students for each bus</p>
                     </div>
                     <button type="button" onclick="window.KambusAdmin.openAddBusModal()" class="px-4 py-2 bg-brand hover:bg-brandDark text-white text-xs font-semibold rounded border border-line flex items-center gap-2">
                         <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-plus"/></svg> <span>Add Bus</span>
@@ -1035,8 +1035,8 @@
             <section id="section-drivers" class="admin-section space-y-5">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Driver Management</h2>
-                        <p class="text-xs text-ink-muted">Manage driver credentials, vehicles, and trip logs.</p>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Drivers</h2>
+                        <p class="text-xs text-ink-muted">Contact details and assigned buses</p>
                     </div>
                     <button type="button" onclick="document.getElementById('addDriverModal').classList.remove('hidden')" class="px-4 py-2 bg-brand hover:bg-brandDark text-white text-xs font-semibold rounded border border-line flex items-center gap-2">
                         <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-plus"/></svg> <span>Add Driver</span>
@@ -1055,8 +1055,8 @@
             <section id="section-students" class="admin-section space-y-5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-bold tracking-tight" style="color: var(--navy-900);">Student Directory</h2>
-                        <p class="text-xs" style="color: var(--text-muted);">Manage student profiles, bus assignments, and stops.</p>
+                        <h2 class="text-xl font-bold tracking-tight" style="color: var(--navy-900);">Students</h2>
+                        <p class="text-xs" style="color: var(--text-muted);">Profiles, buses and stops</p>
                     </div>
                     <button type="button" onclick="window.KambusAdmin.openAddStudentModal()" class="btn-navy self-start sm:self-auto">
                         <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-plus"/></svg> <span>Add Student</span>
@@ -1064,9 +1064,9 @@
                 </div>
 
                 <!-- Filters Bar -->
-                <div class="kx-card p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div class="kx-card p-4 student-filters">
                     <div>
-                        <input type="text" id="studentSearchInput" placeholder="Search by name, roll, or department..." oninput="window.KambusAdmin.loadStudents()" class="w-full text-xs">
+                        <input type="text" id="studentSearchInput" placeholder="Search name or roll number" oninput="window.KambusAdmin.loadStudents()" class="w-full text-xs">
                     </div>
                     <div>
                         <select id="studentFilterStatus" onchange="window.KambusAdmin.loadStudents()" class="w-full text-xs cursor-pointer">
@@ -1077,19 +1077,19 @@
                     </div>
                     <div>
                         <select id="studentFilterBus" onchange="window.KambusAdmin.loadStudents()" class="w-full text-xs cursor-pointer">
-                            <option value="">-- All Buses --</option>
+                            <option value="">All Buses</option>
                         </select>
                     </div>
                     <div>
                         <select id="studentFilterTravelling" onchange="window.KambusAdmin.loadStudents()" class="w-full text-xs cursor-pointer">
-                            <option value="">-- All Travel Statuses --</option>
+                            <option value="">Travelling or not</option>
                             <option value="true">Travelling Today</option>
                             <option value="false">Not Travelling Today</option>
                         </select>
                     </div>
                     <div>
                         <select id="studentFilterReallocated" onchange="window.KambusAdmin.loadStudents()" class="w-full text-xs cursor-pointer">
-                            <option value="">-- All Allocations --</option>
+                            <option value="">All pickups</option>
                             <option value="true">Extra Pickups / Reallocated</option>
                             <option value="false">Normal Route Stops</option>
                         </select>
@@ -1131,8 +1131,8 @@
             <section id="section-parents" class="admin-section space-y-5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Parent Directory</h2>
-                        <p class="text-xs text-ink-muted">Create parent accounts and manage links to students.</p>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Parents</h2>
+                        <p class="text-xs text-ink-muted">Accounts and linked children</p>
                     </div>
                     <button type="button" onclick="window.KambusAdmin.openAddParentModal()" class="px-4 py-2 bg-brand hover:bg-brandDark text-white text-xs font-semibold rounded border border-line flex items-center gap-2 self-start sm:self-auto">
                         <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-plus"/></svg> <span>Add Parent</span>
@@ -1161,8 +1161,8 @@
             <section id="section-routes" class="admin-section space-y-5">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Route Management</h2>
-                        <p class="text-xs text-ink-muted">Configure road-based transit routes to College.</p>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Routes</h2>
+                        <p class="text-xs text-ink-muted">Routes and the order of their stops</p>
                     </div>
                     <button type="button" onclick="document.getElementById('addRouteModal').classList.remove('hidden')" class="px-4 py-2 bg-brand hover:bg-brandDark text-white text-xs font-semibold rounded border border-line flex items-center gap-2">
                         <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-plus"/></svg> <span>Create Route</span>
@@ -1179,11 +1179,11 @@
             <section id="section-stops" class="admin-section space-y-5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Stop Management</h2>
-                        <p class="text-xs text-ink-muted">Manage bus stops, routes, coordinates, and sequence order.</p>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Stops</h2>
+                        <p class="text-xs text-ink-muted">Pickup points on each route</p>
                     </div>
                     <button type="button" onclick="window.KambusAdmin.openAddStopModal()" class="px-4 py-2 bg-brand hover:bg-brandDark text-white text-xs font-semibold rounded border border-line flex items-center gap-2 self-start sm:self-auto">
-                        <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg> <span>Add Stop (Map Picker)</span>
+                        <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg> <span>Add Stop</span>
                     </button>
                 </div>
 
@@ -1191,7 +1191,7 @@
                 <div class="kx-card p-3.5 flex items-center gap-3">
                     <label for="stopFilterRoute" class="text-xs font-semibold text-navy shrink-0">Filter by Route:</label>
                     <select id="stopFilterRoute" onchange="window.KambusAdmin.loadStops()" class="w-full sm:w-72 px-3 py-2 border border-line rounded text-xs focus:border-brand route-select-dropdown">
-                        <option value="">-- All Routes --</option>
+                        <option value="">All Routes</option>
                     </select>
                 </div>
 
@@ -1207,11 +1207,11 @@
             <section id="section-complaints" class="admin-section space-y-5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Driver Complaints & Feedback</h2>
-                        <p class="text-xs text-ink-muted">Student reports and peer-corroborated verification results.</p>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Complaints</h2>
+                        <p class="text-xs text-ink-muted">What students report about drivers</p>
                     </div>
                     <button type="button" onclick="window.KambusAdmin.loadComplaints()" class="px-3.5 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line flex items-center gap-2 self-start sm:self-auto transition">
-                        <svg class="w-4 h-4 shrink-0 text-xs" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh Complaints</span>
+                        <svg class="w-4 h-4 shrink-0 text-xs" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh</span>
                     </button>
                 </div>
 
@@ -1225,7 +1225,7 @@
                         </div>
                     </div>
                     <div class="kx-card p-4">
-                        <span class="text-[10px] font-semibold text-ink-muted uppercase tracking-wider">Corroborated by Peers</span>
+                        <span class="text-[10px] font-semibold text-ink-muted uppercase tracking-wider">Confirmed</span>
                         <div class="flex items-baseline justify-between mt-1">
                             <span id="complaintsStatCorroborated" class="text-2xl font-semibold text-danger">0</span>
                             <span class="text-xs font-semibold text-danger"></span>
@@ -1245,7 +1245,7 @@
                     <div class="flex items-center gap-2 flex-1">
                         <label for="complaintFilterDriver" class="text-xs font-semibold text-navy shrink-0">Filter by Driver:</label>
                         <select id="complaintFilterDriver" onchange="window.KambusAdmin.loadComplaints()" class="w-full px-3 py-2 border border-line rounded text-xs focus:border-brand driver-select-dropdown">
-                            <option value="">-- All Drivers --</option>
+                            <option value="">All Drivers</option>
                         </select>
                     </div>
                     <div class="flex items-center gap-2">
@@ -1268,11 +1268,11 @@
             <section id="section-geofence-logs" class="admin-section space-y-5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Geofence Entry Log</h2>
-                        <p class="text-xs text-ink-muted">Recorded bus-entry events with their captured location.</p>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">College entry log</h2>
+                        <p class="text-xs text-ink-muted">When each bus reached the college</p>
                     </div>
                     <button type="button" onclick="window.KambusAdmin.loadGeofenceLogs()" class="px-3.5 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line flex items-center gap-2 self-start sm:self-auto transition">
-                        <svg class="w-4 h-4 shrink-0 text-xs" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh Log</span>
+                        <svg class="w-4 h-4 shrink-0 text-xs" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh</span>
                     </button>
                 </div>
 
@@ -1297,8 +1297,8 @@
             <section id="section-temp-stop-logs" class="admin-section space-y-5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Temporary Stop Changes</h2>
-                        <p class="text-xs text-ink-muted">Log of student temporary stop selections & alternative bus allotments. Use the bin icon to delete a change.</p>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Temporary stop changes</h2>
+                        <p class="text-xs text-ink-muted">Stops students changed for a few days</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <select id="tempStopFilterStatus" onchange="window.KambusAdmin.filterTempStopLogs()" class="p-2 border border-line rounded text-xs font-semibold bg-surface text-navy">
@@ -1312,7 +1312,7 @@
                             <option value="expired">Expired</option>
                         </select>
                         <button type="button" onclick="window.KambusAdmin.loadTemporaryStopLogs()" class="px-3.5 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line flex items-center gap-2 transition">
-                            <svg class="w-4 h-4 shrink-0 text-xs" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh Log</span>
+                            <svg class="w-4 h-4 shrink-0 text-xs" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh</span>
                         </button>
                     </div>
                 </div>
@@ -1343,8 +1343,8 @@
              <section id="section-permanent-stop-requests" class="admin-section space-y-5">
                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                      <div>
-                         <h2 class="text-xl font-semibold text-navy tracking-tight">Permanent Stop Change Requests</h2>
-                         <p class="text-xs text-ink-muted">Review, approve, or reject student requests to permanently change their assigned pickup stop and bus route.</p>
+                         <h2 class="text-xl font-semibold text-navy tracking-tight">Permanent stop requests</h2>
+                         <p class="text-xs text-ink-muted">Approve or reject new regular stops</p>
                      </div>
                      <div class="flex items-center gap-2">
                          <select id="permStopFilterStatus" onchange="window.KambusAdmin.filterPermanentStopRequests()" class="p-2 border border-line rounded text-xs font-semibold bg-surface text-navy">
@@ -1355,7 +1355,7 @@
                              <option value="cancelled">Cancelled</option>
                          </select>
                          <button type="button" onclick="window.KambusAdmin.loadPermanentStopRequests()" class="px-3.5 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line flex items-center gap-2 transition">
-                             <svg class="w-4 h-4 shrink-0 text-xs" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh Requests</span>
+                             <svg class="w-4 h-4 shrink-0 text-xs" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh</span>
                          </button>
                      </div>
                  </div>
@@ -1385,8 +1385,8 @@
             <section id="section-live-map" class="admin-section space-y-4">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Live Fleet Monitoring</h2>
-                        <p class="text-xs text-ink-muted">Live GPS tracking of campus buses in transit to College.</p>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Live map</h2>
+                        <p class="text-xs text-ink-muted">Where every bus is right now</p>
                     </div>
                     <span class="px-3 py-1 bg-ok/10 text-ok rounded-full border border-ok/20 text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap">
                         <span class="w-2 h-2 rounded-full bg-ok shrink-0"></span> Live
@@ -1403,8 +1403,8 @@
             <section id="section-messages" class="admin-section space-y-5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Student Messages & Inquiries</h2>
-                        <p class="text-xs text-ink-muted">Direct inbox for student feedback and transport messages.</p>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Student messages</h2>
+                        <p class="text-xs text-ink-muted">Questions from students</p>
                     </div>
                     <button type="button" onclick="window.KambusAdmin.loadMessages()" class="px-3.5 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line flex items-center gap-2 self-start sm:self-auto transition">
                         <svg class="w-4 h-4 shrink-0 text-xs" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh</span>
@@ -1462,14 +1462,14 @@
             <!-- SECTION 8:  ANNOUNCEMENTS & NOTIFICATIONS -->
             <section id="section-notifications" class="admin-section space-y-6">
                 <div>
-                    <h2 class="text-xl font-semibold text-navy tracking-tight">Updates Hub</h2>
-                    <p class="text-xs text-ink-muted">Keep riders in the loop with one clean send.</p>
+                    <h2 class="text-xl font-semibold text-navy tracking-tight">Announcements</h2>
+                    <p class="text-xs text-ink-muted">Send a message to students</p>
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     <!-- Composer Form -->
                     <form onsubmit="window.KambusAdmin.submitBroadcastAnnouncement(event)" class="lg:col-span-7 kx-card p-5 space-y-4">
-                        <h3 class="text-sm font-semibold text-navy">Drop an update</h3>
+                        <h3 class="text-sm font-semibold text-navy">New announcement</h3>
 
                         <div>
                             <label class="block text-xs font-semibold text-navy mb-1">Start with a template</label>
@@ -1504,19 +1504,19 @@
                             <div id="targetBusCol" class="hidden">
                                 <label class="block text-xs font-semibold text-navy mb-1">Select Bus</label>
                                 <select id="announcementTargetBus" onchange="window.KambusAdmin.calculateAffectedStudents()" class="w-full p-2.5 border border-line rounded text-xs bus-select-dropdown">
-                                    <option value="">-- Select Bus --</option>
+                                    <option value="">Select Bus</option>
                                 </select>
                             </div>
                             <div id="targetRouteCol" class="hidden">
                                 <label class="block text-xs font-semibold text-navy mb-1">Select Route</label>
                                 <select id="announcementTargetRoute" onchange="window.KambusAdmin.calculateAffectedStudents()" class="w-full p-2.5 border border-line rounded text-xs route-select-dropdown">
-                                    <option value="">-- Select Route --</option>
+                                    <option value="">Select Route</option>
                                 </select>
                             </div>
                             <div id="targetStudentCol" class="hidden">
                                 <label class="block text-xs font-semibold text-navy mb-1">Select Student</label>
                                 <select id="announcementTargetStudent" onchange="window.KambusAdmin.calculateAffectedStudents()" class="w-full p-2.5 border border-line rounded text-xs">
-                                    <option value="">-- Select Student --</option>
+                                    <option value="">Select Student</option>
                                 </select>
                             </div>
                         </div>
@@ -1563,8 +1563,8 @@
             <!-- SECTION 9:  ALERT CENTER -->
             <section id="section-alerts" class="admin-section space-y-5">
                 <div>
-                    <h2 class="text-xl font-semibold text-navy tracking-tight">Operational Alerts & SOS</h2>
-                    <p class="text-xs text-ink-muted">Live operational alerts, breakdown reports, and driver emergency signals.</p>
+                    <h2 class="text-xl font-semibold text-navy tracking-tight">Alerts</h2>
+                    <p class="text-xs text-ink-muted">SOS, breakdowns and trip updates</p>
                 </div>
 
                 <div id="alertsList" class="space-y-3">
@@ -1575,34 +1575,34 @@
             <!-- SECTION 10:  TODAY'S OPERATIONS -->
             <section id="section-today-operations" class="admin-section space-y-6">
                 <div>
-                    <h2 class="text-xl font-semibold text-navy tracking-tight">Today's Operations Breakdown</h2>
-                    <p class="text-xs text-ink-muted">Summary of today's active trips, student attendance, and fleet status.</p>
+                    <h2 class="text-xl font-semibold text-navy tracking-tight">Today</h2>
+                    <p class="text-xs text-ink-muted">Trips and students today</p>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="todayOpsContainer">
                     <div class="kx-card p-5">
-                        <h4 class="text-xs font-semibold text-ink-muted uppercase">Buses Breakdown</h4>
+                        <h4 class="text-xs font-semibold text-ink-muted uppercase">Buses</h4>
                         <div class="mt-3 space-y-2 text-xs">
-                            <div class="flex justify-between font-semibold text-ok"><span> Active Now:</span> <span id="opsBusesActive">0</span></div>
-                            <div class="flex justify-between text-navy"><span> Not Started:</span> <span id="opsBusesNotStarted">0</span></div>
-                            <div class="flex justify-between text-ink-muted"><span> Offline:</span> <span id="opsBusesOffline">0</span></div>
+                            <div class="flex justify-between font-semibold text-ok"><span> On a trip</span> <span id="opsBusesActive">0</span></div>
+                            <div class="flex justify-between text-navy"><span> Not started</span> <span id="opsBusesNotStarted">0</span></div>
+                            <div class="flex justify-between text-ink-muted"><span> Offline</span> <span id="opsBusesOffline">0</span></div>
                         </div>
                     </div>
 
                     <div class="kx-card p-5">
-                        <h4 class="text-xs font-semibold text-ink-muted uppercase">Student Travel Status</h4>
+                        <h4 class="text-xs font-semibold text-ink-muted uppercase">Students</h4>
                         <div class="mt-3 space-y-2 text-xs">
-                            <div class="flex justify-between font-semibold text-brand"><span> Registered:</span> <span id="opsStudentsExpected">0</span></div>
-                            <div class="flex justify-between font-semibold text-ok"><span> Travelling Today:</span> <span id="opsStudentsTravelling">0</span></div>
-                            <div class="flex justify-between text-danger"><span> Not Travelling:</span> <span id="opsStudentsNotTravelling">0</span></div>
+                            <div class="flex justify-between font-semibold text-brand"><span> Registered</span> <span id="opsStudentsExpected">0</span></div>
+                            <div class="flex justify-between font-semibold text-ok"><span> Travelling today</span> <span id="opsStudentsTravelling">0</span></div>
+                            <div class="flex justify-between text-danger"><span> Not travelling</span> <span id="opsStudentsNotTravelling">0</span></div>
                         </div>
                     </div>
 
                     <div class="kx-card p-5">
-                        <h4 class="text-xs font-semibold text-ink-muted uppercase">Trips Summary</h4>
+                        <h4 class="text-xs font-semibold text-ink-muted uppercase">Trips</h4>
                         <div class="mt-3 space-y-2 text-xs">
-                            <div class="flex justify-between font-semibold text-ok"><span> Active in Transit:</span> <span id="opsTripsActive">0</span></div>
-                            <div class="flex justify-between text-navy"><span> Completed Today:</span> <span id="opsTripsCompleted">0</span></div>
+                            <div class="flex justify-between font-semibold text-ok"><span> On the road</span> <span id="opsTripsActive">0</span></div>
+                            <div class="flex justify-between text-navy"><span> Completed</span> <span id="opsTripsCompleted">0</span></div>
                         </div>
                     </div>
                 </div>
@@ -1611,26 +1611,26 @@
             <!-- SECTION 11:  GLOBAL SEARCH -->
             <section id="section-search" class="admin-section space-y-5">
                 <div>
-                    <h2 class="text-xl font-semibold text-navy tracking-tight">Global Entity Search</h2>
-                    <p class="text-xs text-ink-muted">Instantly lookup students, drivers, buses, routes, and stops.</p>
+                    <h2 class="text-xl font-semibold text-navy tracking-tight">Search</h2>
+                    <p class="text-xs text-ink-muted">Find anyone or anything</p>
                 </div>
 
                 <div class="kx-card p-4">
                     <div class="flex items-center gap-2">
-                        <input type="text" id="globalSearchInput" placeholder="Type a bus number, student roll number, driver name, or stop..." oninput="window.KambusAdmin.executeGlobalSearch()" class="w-full px-3.5 py-2.5 border border-line rounded text-xs font-semibold focus:border-brand">
+                        <input type="text" id="globalSearchInput" placeholder="Bus, student, driver or stop" oninput="window.KambusAdmin.executeGlobalSearch()" class="w-full px-3.5 py-2.5 border border-line rounded text-xs font-semibold focus:border-brand">
                     </div>
                 </div>
 
                 <div id="globalSearchResults" class="kx-card p-4 min-h-[150px]">
-                    <div class="p-6 text-center text-xs text-ink-muted">Start typing to search records...</div>
+                    <div class="p-6 text-center text-xs text-ink-muted">Results appear here as you type.</div>
                 </div>
             </section>
 
             <!-- SECTION 12:  ACTIVITY LOG -->
             <section id="section-activity-logs" class="admin-section space-y-5">
                 <div>
-                    <h2 class="text-xl font-semibold text-navy tracking-tight">Admin Activity Log</h2>
-                    <p class="text-xs text-ink-muted">Audit trail of all administrative actions performed.</p>
+                    <h2 class="text-xl font-semibold text-navy tracking-tight">Activity log</h2>
+                    <p class="text-xs text-ink-muted">Who changed what, and when.</p>
                 </div>
 
                 <div id="activityLogsList" class="space-y-2.5">
@@ -1642,7 +1642,7 @@
             <section id="section-campuses" class="admin-section space-y-5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Campus Management</h2>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Campuses</h2>
                         <p class="text-xs text-ink-muted">Super Admin control center: multi-campus provisioning, plan tiers, and operational status.</p>
                     </div>
                     <div class="flex items-center gap-2">
@@ -1663,8 +1663,8 @@
             <section id="section-admins" class="admin-section space-y-5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Admin Accounts</h2>
-                        <p class="text-xs text-ink-muted">Create admins, reset passwords, allot to campuses, or toggle access. Admins sign in on the Admin tab with their Admin ID.</p>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Admins</h2>
+                        <p class="text-xs text-ink-muted">Who can use this admin app</p>
                     </div>
                     <button type="button" onclick="window.KambusAdmin.openAddAdminModal()" class="px-4 py-2 bg-brand hover:bg-brandDark text-white text-xs font-semibold rounded border border-line flex items-center gap-2 self-start sm:self-auto">
                         <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Add Admin</span>
@@ -1679,8 +1679,8 @@
             <section id="section-sessions" class="admin-section space-y-5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-semibold text-navy tracking-tight">Active Sessions</h2>
-                        <p class="text-xs text-ink-muted">Monitor active sessions for students, drivers, parents, and administrators across devices and immediately force-logout compromised or stale sessions.</p>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Signed-in devices</h2>
+                        <p class="text-xs text-ink-muted">See who is signed in, and sign out lost phones</p>
                     </div>
                     <button type="button" onclick="window.KambusAdmin.loadSessions()" class="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded border border-slate-300 flex items-center gap-1.5 self-start sm:self-auto transition">
                         <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh</span>
@@ -1770,7 +1770,7 @@
 
                 <!-- Editable Bus Properties (Bus Number, Reg, Status) -->
                 <div class="kx-card p-4 space-y-3">
-                    <span class="text-[10px] font-semibold uppercase text-ink-muted">Edit Bus Properties</span>
+                    <span class="text-[10px] font-semibold uppercase text-ink-muted">Bus details</span>
                     <input type="hidden" id="modalBusId">
                     <div class="grid grid-cols-2 gap-2">
                         <div>
@@ -1784,27 +1784,27 @@
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-[11px] font-semibold text-ink-muted mb-0.5">Gender Restriction</label>
+                            <label class="block text-[11px] font-semibold text-ink-muted mb-0.5">Who can ride</label>
                             <select id="modalEditBusGender" class="w-full p-2 border border-line rounded text-xs font-semibold">
-                                <option value="">Mixed / Unrestricted</option>
-                                <option value="girls_only">Girls Only (Female only)</option>
-                                <option value="boys_only">Boys Only (Male only)</option>
+                                <option value="">Everyone</option>
+                                <option value="girls_only">Girls only</option>
+                                <option value="boys_only">Boys only</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[11px] font-semibold text-ink-muted mb-0.5">Fleet Status</label>
+                            <label class="block text-[11px] font-semibold text-ink-muted mb-0.5">Status</label>
                             <select id="modalEditBusStatus" class="w-full p-2 border border-line rounded text-xs font-semibold">
-                                <option value="active">Active (Operational)</option>
-                                <option value="inactive">Inactive (Maintenance / Offline)</option>
+                                <option value="active">In service</option>
+                                <option value="inactive">Out of service</option>
                             </select>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <button type="button" onclick="window.KambusAdmin.replaceCurrentBus()" class="px-3 py-2 bg-warn text-white font-semibold rounded hover:opacity-90 transition shrink-0 flex items-center gap-1.5 text-xs" style="background-color: var(--warning, #8A5F0A); color: #ffffff;">
-                            <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> Replace Bus (Under Repair)
+                            <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> Replace bus
                         </button>
                         <button type="button" id="btnSaveBusGeneralProps" class="px-3 py-2 bg-brand hover:bg-brandDark text-white font-semibold rounded transition shrink-0 text-xs ml-auto" style="background-color: var(--brand, #234955); color: #ffffff;">
-                            Update Info
+                            Save details
                         </button>
                     </div>
                 </div>
@@ -1894,11 +1894,11 @@
                     <input type="text" name="registration_number" placeholder="e.g. TS03-EA-1234" class="w-full p-2.5 border border-line rounded">
                 </div>
                 <div>
-                    <label class="block font-semibold text-navy mb-1">Gender Restriction</label>
+                    <label class="block font-semibold text-navy mb-1">Who can ride</label>
                     <select name="gender_restriction" class="w-full p-2.5 border border-line rounded text-navy font-semibold">
-                        <option value="">Mixed / Unrestricted (All Students)</option>
-                        <option value="girls_only">Girls Only (Strictly Female)</option>
-                        <option value="boys_only">Boys Only (Strictly Male)</option>
+                        <option value="">Everyone</option>
+                        <option value="girls_only">Girls only</option>
+                        <option value="boys_only">Boys only</option>
                     </select>
                 </div>
                 <div>
@@ -2510,7 +2510,7 @@
                 <div id="addParentCampusRow" class="hidden">
                     <label class="block font-semibold text-navy mb-1">Campus *</label>
                     <select id="addParentCampusSelect" class="w-full p-2.5 border border-line rounded font-semibold bg-white cursor-pointer">
-                        <option value="">-- Select Campus --</option>
+                        <option value="">Select Campus</option>
                     </select>
                     <p class="text-[11px] text-ink-muted mt-1">Super-admin: select which campus this parent account belongs to.</p>
                 </div>
@@ -2837,8 +2837,8 @@
             <span>Home</span>
         </button>
         <button type="button" onclick="window.KambusAdmin.showSection('live-map')" data-tab="live-map" class="admin-tab">
-            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-route"/></svg>
-            <span>Live Map</span>
+            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg>
+            <span>Live map</span>
         </button>
         <button type="button" onclick="window.KambusAdmin.showSection('buses')" data-tab="buses" class="admin-tab">
             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-bus"/></svg>

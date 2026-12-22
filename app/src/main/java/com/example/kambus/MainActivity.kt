@@ -147,6 +147,16 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kambus_tts")
         }
 
+        /** Speaks in the driver's language ("hi-IN", "te-IN"), or in English if the phone has no such voice. */
+        @JavascriptInterface
+        fun speakIn(text: String, languageTag: String) {
+            val engine = tts ?: return
+            val wanted = Locale.forLanguageTag(languageTag)
+            engine.language =
+                if (engine.isLanguageAvailable(wanted) >= TextToSpeech.LANG_AVAILABLE) wanted else Locale.US
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kambus_tts")
+        }
+
         @JavascriptInterface
         fun isSpeaking(): Boolean {
             return tts?.isSpeaking ?: false

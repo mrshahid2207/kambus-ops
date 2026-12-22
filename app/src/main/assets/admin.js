@@ -214,6 +214,8 @@
 
     async function apiRequest(endpoint, options = {}) {
         endpoint = applyCampusScope(endpoint, options);
+        const changesData = (options.method || "GET").toUpperCase() !== "GET" && !READ_ONLY_POSTS.test(endpoint);
+        if (changesData) clearResponseCache();
         const token = getToken();
         const headers = {
             "Content-Type": "application/json",
@@ -253,12 +255,140 @@
                 const errorMsg = data.detail || `Server responded with status ${res.status}`;
                 throw new Error(errorMsg);
             }
+            if (changesData) {
+                clearResponseCache();  // drop anything read while the edit was on its way
+                schedulePreload();
+            }
             return data;
         } catch (error) {
             console.error(`API Request Error [${endpoint}]:`, error);
             throw error;
         }
     }
+
+    // =========================================================================
+    // INSTANT SECTIONS: KEEP THE LAST ANSWER, REFRESH IT QUIETLY
+    // =========================================================================
+    // Lists are loaded in the background after the dashboard and kept in memory
+    // only. Opening a section shows what we have at once, asks the server again,
+    // and redraws only if something changed. Any edit empties the store.
+
+    const CACHE_FRESH_MS = 1500;       // just loaded: no need to ask again
+    const PRELOAD_AT_ONCE = 3;
+    const responseCache = new Map();   // scoped endpoint -> { data, text, at }
+    const pendingGets = new Map();     // scoped endpoint -> { promise, listeners }
+    let cacheEpoch = 0;                // an answer from before an edit is not kept
+    let preloadTimer = null;
+
+    function clearResponseCache() {
+        cacheEpoch += 1;
+        responseCache.clear();
+        pendingGets.clear();
+    }
+
+    function fetchAndCache(endpoint) {
+        const key = applyCampusScope(endpoint);
+        const running = pendingGets.get(key);
+        if (running) return running;
+
+        const epoch = cacheEpoch;
+        const request = { listeners: new Set() };
+        pendingGets.set(key, request);
+        request.promise = apiRequest(endpoint).then(data => {
+            if (epoch !== cacheEpoch) return data;
+            const text = JSON.stringify(data);
+            const before = responseCache.get(key);
+            responseCache.set(key, { data, text, at: Date.now() });
+            if (before && before.text !== text) request.listeners.forEach(redraw => redraw());
+            return data;
+        }).finally(() => {
+            if (pendingGets.get(key) === request) pendingGets.delete(key);
+        });
+        return request;
+    }
+
+    // Last known answer at once if there is one (then `redraw` runs only if the
+    // server's new answer differs), otherwise the server's answer.
+    function cachedGet(endpoint, redraw) {
+        const saved = responseCache.get(applyCampusScope(endpoint));
+        if (!saved) return fetchAndCache(endpoint).promise;
+        if (Date.now() - saved.at > CACHE_FRESH_MS) {
+            const request = fetchAndCache(endpoint);
+            if (redraw) request.listeners.add(redraw);
+            request.promise.catch(() => {});  // offline: keep showing what we have
+        }
+        return Promise.resolve(saved.data);
+    }
+
+    // A half-written reply must not disappear because the list was refreshed.
+    function hasUnsentText(container) {
+        return Array.from(container.querySelectorAll("textarea, input[type=text]"))
+            .some(field => field === document.activeElement || field.value !== field.defaultValue);
+    }
+
+    // For lists on screen: shows "Loading" only when there is nothing better to
+    // show, and lets the newest request win when filters change quickly.
+    const listRequests = new WeakMap();
+    async function loadList(container, endpoint, loadingHtml, redraw) {
+        const scope = String(getSelectedCampusId());
+        if (!responseCache.has(applyCampusScope(endpoint))) {
+            if (container.dataset.loadedFor === scope) container.classList.add("is-refreshing");
+            else if (loadingHtml) container.innerHTML = loadingHtml;
+        }
+        const request = cachedGet(endpoint, () => {
+            if (!hasUnsentText(container)) redraw();
+        });
+        listRequests.set(container, request);
+        try {
+            const data = await request;
+            const newest = listRequests.get(container);
+            const result = newest === request ? data : await newest;
+            container.dataset.loadedFor = scope;
+            return result;
+        } catch (error) {
+            delete container.dataset.loadedFor;
+            throw error;
+        } finally {
+            if (listRequests.get(container) === request) container.classList.remove("is-refreshing");
+        }
+    }
+
+    function preloadEndpoints() {
+        if (isPlatformSuperAdmin() && !getSelectedCampusId()) return [];
+        const list = [
+            "/admin/drivers", "/admin/buses", "/admin/students?status=active", "/admin/routes", "/admin/stops",
+            "/admin/complaints", "/admin/alerts", "/admin/today-operations", "/admin/sessions",
+            "/admin/geofence-logs", "/admin/activity-logs"
+        ];
+        if (hasAdminEntitlement("student_to_admin_query")) list.push("/admin/messages");
+        if (hasAdminEntitlement("temporary_stop_change")) list.push("/admin/temporary-stop-requests", "/admin/permanent-stop-requests");
+        if (hasAdminEntitlement("admin_broadcasts")) list.push("/admin/notifications/history", "/admin/bus-changes");
+        if (isSuperAdmin()) list.push("/admin/admins");
+        const parentsButton = document.getElementById("navBtnParents");
+        if (parentsButton && !parentsButton.classList.contains("hidden")) list.push("/admin/parents");
+        return list;
+    }
+
+    // A few at a time, so the page the admin is looking at is never held up.
+    async function preloadSections() {
+        if (document.visibilityState === "hidden" || !getToken()) return;
+        const epoch = cacheEpoch;
+        const queue = preloadEndpoints().filter(endpoint => !responseCache.has(applyCampusScope(endpoint)));
+        const worker = async () => {
+            while (queue.length && epoch === cacheEpoch) {
+                try { await fetchAndCache(queue.shift()).promise; } catch (_) {}  // the section itself reports errors
+            }
+        };
+        await Promise.all(Array.from({ length: PRELOAD_AT_ONCE }, worker));
+    }
+
+    function schedulePreload(delay = 1200) {
+        clearTimeout(preloadTimer);
+        preloadTimer = setTimeout(preloadSections, delay);
+    }
+
+    // POSTs that only calculate or mark something and change no list
+    const READ_ONLY_POSTS = /^\/admin\/notifications\/calculate-recipients/;
 
     // =========================================================================
     // CAMPUS PLAN ENTITLEMENTS & FEATURE GATING
@@ -465,7 +595,7 @@
                 loadPermanentStopRequests();
                 break;
             case "live-map":
-                setTimeout(initLiveMap, 100);
+                requestAnimationFrame(initLiveMap);
                 break;
             case "messages":
                 if (!hasAdminEntitlement("student_to_admin_query")) {
@@ -568,20 +698,20 @@
         if (isPlatformSuperAdmin() && !getSelectedCampusId()) {
             cachedBuses = [];
             document.querySelectorAll(".bus-select-dropdown").forEach(select => {
-                select.innerHTML = `<option value="">-- Select Campus First --</option>`;
+                select.innerHTML = `<option value="">Select Campus First</option>`;
             });
             return;
         }
 
         try {
-            const data = await apiRequest("/admin/buses");
+            const data = await cachedGet("/admin/buses", loadBusesDropdown);
             cachedBuses = data.buses || [];
 
             // Populate all bus select dropdowns
             const busSelects = document.querySelectorAll(".bus-select-dropdown");
             busSelects.forEach(select => {
                 const currentVal = select.value;
-                select.innerHTML = `<option value="">-- Select Bus / Unassigned --</option>` +
+                select.innerHTML = `<option value="">No bus</option>` +
                     cachedBuses.map(b => `<option value="${escapeHtml(b.bus_id)}">Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.route_name || 'No route')})</option>`).join("");
                 if (currentVal) select.value = currentVal;
             });
@@ -590,7 +720,7 @@
             const filterBus = document.getElementById("studentFilterBus");
             if (filterBus) {
                 const curFilter = filterBus.value;
-                filterBus.innerHTML = `<option value="">-- All Buses --</option>` +
+                filterBus.innerHTML = `<option value="">All Buses</option>` +
                     cachedBuses.map(b => `<option value="${escapeHtml(b.bus_id)}">Bus ${escapeHtml(b.bus_number)}</option>`).join("");
                 if (curFilter) filterBus.value = curFilter;
             }
@@ -599,7 +729,7 @@
             const annBus = document.getElementById("announcementTargetBus");
             if (annBus) {
                 const curAnnBus = annBus.value;
-                annBus.innerHTML = `<option value="">-- Select Bus --</option>` +
+                annBus.innerHTML = `<option value="">Select Bus</option>` +
                     cachedBuses.map(b => `<option value="${escapeHtml(b.bus_id)}">Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.route_name || 'No route')})</option>`).join("");
                 if (curAnnBus) annBus.value = curAnnBus;
             }
@@ -610,12 +740,12 @@
 
     async function loadDriversDropdown() {
         try {
-            const data = await apiRequest("/admin/drivers");
+            const data = await cachedGet("/admin/drivers", loadDriversDropdown);
             cachedDrivers = data.drivers || [];
             const selects = document.querySelectorAll(".driver-select-dropdown");
             selects.forEach(select => {
                 const currentVal = select.value;
-                select.innerHTML = `<option value="">-- Select Driver / Unassigned --</option>` +
+                select.innerHTML = `<option value="">${/filter/i.test(select.id) ? "All drivers" : "No driver"}</option>` +
                     cachedDrivers.map(d => `<option value="${escapeHtml(d.driver_id)}">${escapeHtml(d.name || d.driver_code)} (${escapeHtml(d.driver_code)})</option>`).join("");
                 if (currentVal) select.value = currentVal;
             });
@@ -628,18 +758,18 @@
         if (isPlatformSuperAdmin() && !getSelectedCampusId()) {
             cachedRoutes = [];
             document.querySelectorAll(".route-select-dropdown").forEach(select => {
-                select.innerHTML = `<option value="">-- Select Campus First --</option>`;
+                select.innerHTML = `<option value="">Select Campus First</option>`;
             });
             return;
         }
 
         try {
-            const data = await apiRequest("/admin/routes");
+            const data = await cachedGet("/admin/routes", loadRoutesDropdown);
             cachedRoutes = data.routes || [];
             const selects = document.querySelectorAll(".route-select-dropdown");
             selects.forEach(select => {
                 const currentVal = select.value;
-                select.innerHTML = `<option value="">-- Select Route / Unassigned --</option>` +
+                select.innerHTML = `<option value="">${/filter/i.test(select.id) ? "All routes" : "No route"}</option>` +
                     cachedRoutes.map(r => `<option value="${escapeHtml(r.route_id)}">${escapeHtml(r.name)} (${r.stops_count} stops)</option>`).join("");
                 if (currentVal) select.value = currentVal;
             });
@@ -648,7 +778,7 @@
             const annRoute = document.getElementById("announcementTargetRoute");
             if (annRoute) {
                 const curAnnRoute = annRoute.value;
-                annRoute.innerHTML = `<option value="">-- Select Route --</option>` +
+                annRoute.innerHTML = `<option value="">Select Route</option>` +
                     cachedRoutes.map(r => `<option value="${escapeHtml(r.route_id)}">${escapeHtml(r.name)}</option>`).join("");
                 if (curAnnRoute) annRoute.value = curAnnRoute;
             }
@@ -661,18 +791,18 @@
         if (isPlatformSuperAdmin() && !getSelectedCampusId()) {
             cachedStops = [];
             document.querySelectorAll(".stop-select-dropdown").forEach(select => {
-                select.innerHTML = `<option value="">-- Select Campus First --</option>`;
+                select.innerHTML = `<option value="">Select Campus First</option>`;
             });
             return;
         }
 
         try {
-            const data = await apiRequest("/admin/stops");
+            const data = await cachedGet("/admin/stops", loadStopsDropdown);
             cachedStops = data.stops || [];
             const selects = document.querySelectorAll(".stop-select-dropdown");
             selects.forEach(select => {
                 const currentVal = select.value;
-                select.innerHTML = `<option value="">-- Select Stop / Unassigned --</option>` +
+                select.innerHTML = `<option value="">No stop</option>` +
                     cachedStops.map(s => `<option value="${escapeHtml(s.stop_id)}">${escapeHtml(s.name)} (${escapeHtml(s.route_name || 'Route ' + s.route_id)})</option>`).join("");
                 if (currentVal) select.value = currentVal;
             });
@@ -882,10 +1012,9 @@
             return;
         }
 
-        container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Loading bus fleet...</div>`;
 
         try {
-            const data = await apiRequest("/admin/buses");
+            const data = await loadList(container, "/admin/buses", `<div class="p-8 text-center text-xs text-slate-400">Loading bus fleet...</div>`, loadBuses);
             cachedBuses = data.buses || [];
             renderBusesList(cachedBuses);
         } catch (error) {
@@ -909,14 +1038,14 @@
                         <div>
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <span class="text-base font-black text-slate-900">Bus ${escapeHtml(bus.bus_number)}</span>
-                                ${bus.gender_restriction === 'girls_only' ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-pink-50 text-pink-700 border border-pink-200">♀ Girls Only</span>' :
-                                  bus.gender_restriction === 'boys_only' ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200">♂ Boys Only</span>' :
+                                ${bus.gender_restriction === 'girls_only' ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-pink-50 text-pink-700 border border-pink-200">Girls only</span>' :
+                                  bus.gender_restriction === 'boys_only' ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200">Boys only</span>' :
                                   ''}
                             </div>
                             <p class="text-[11px] font-mono text-slate-400">${escapeHtml(bus.registration_number || 'No reg number')}</p>
                         </div>
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black inline-flex items-center gap-1 ${bus.trip_status === 'active' ? 'bg-ok/10 text-ok' : 'bg-surface text-ink-muted border border-line'}">
-                            ${bus.trip_status === 'active' ? '<span class="w-1.5 h-1.5 rounded-full bg-ok inline-block shrink-0"></span>IN TRANSIT' : 'IDLE'}
+                            ${bus.trip_status === 'active' ? '<span class="w-1.5 h-1.5 rounded-full bg-ok inline-block shrink-0"></span>On a trip' : 'Not running'}
                         </span>
                     </div>
 
@@ -948,97 +1077,119 @@
     async function openBusModal(busId) {
         currentViewingBusId = busId;
         try {
-            await Promise.all([loadDriversDropdown(), loadRoutesDropdown()]);
-            const bus = await apiRequest(`/admin/buses/${busId}`);
+            // The list already has everything except the students: open with that at
+            // once, then complete it when the server answers.
+            const known = cachedBuses.find(b => Number(b.bus_id) === Number(busId));
+            const quick = known && cachedDrivers.length > 0 && cachedRoutes.length > 0;
+            if (quick) renderBusModal({ ...known, students: null });
 
-            document.getElementById("modalBusId").value = bus.bus_id;
-            document.getElementById("modalBusTitle").textContent = `Bus ${bus.bus_number}`;
-            document.getElementById("modalBusReg").textContent = bus.registration_number ? `Reg: ${bus.registration_number}` : "No registration number";
-
-            // Editable general fields (BUG-008)
-            document.getElementById("modalEditBusNumber").value = bus.bus_number || "";
-            document.getElementById("modalEditBusReg").value = bus.registration_number || "";
-            document.getElementById("modalEditBusStatus").value = bus.status || "active";
-            const genderEl = document.getElementById("modalEditBusGender");
-            if (genderEl) genderEl.value = bus.gender_restriction || "";
-
-            const badge = document.getElementById("modalBusStatusBadge");
-            if (badge) {
-                badge.className = `px-2.5 py-1 rounded-full text-xs font-black inline-flex items-center gap-1.5 ${bus.trip_status === 'active' ? 'bg-ok/10 text-ok' : 'bg-surface text-ink-muted border border-line'}`;
-                badge.innerHTML = bus.trip_status === 'active' ? '<span class="w-1.5 h-1.5 rounded-full bg-ok inline-block shrink-0"></span>IN TRANSIT' : 'IDLE';
-            }
-
-            document.getElementById("modalBusStudentCount").textContent = bus.student_count || 0;
-            document.getElementById("modalBusTravellingCount").textContent = bus.travelling_today_count || 0;
-
-            document.getElementById("modalBusDriverName").textContent = bus.driver_name || "Unassigned";
-            document.getElementById("modalBusDriverPhone").textContent = bus.driver_phone ? bus.driver_phone : "";
-            document.getElementById("modalBusDriverSelect").value = bus.driver_id || "";
-
-            document.getElementById("modalBusRouteName").textContent = bus.route_name || "Unassigned";
-            document.getElementById("modalBusRouteSelect").value = bus.route_id || "";
-
-            // Render Assigned Students List
-            const studentsContainer = document.getElementById("modalBusStudentsList");
-            const students = bus.students || [];
-            if (students.length === 0) {
-                studentsContainer.innerHTML = `<div class="p-3 text-center text-slate-400">No students assigned to this bus.</div>`;
-            } else {
-                studentsContainer.innerHTML = students.map(s => `
-                    <div class="py-1.5 flex items-center justify-between gap-2">
-                        <span class="font-bold text-slate-900">${escapeHtml(s.name)} (${escapeHtml(s.roll_number)})</span>
-                        <span class="text-[11px] text-slate-500 font-semibold">${escapeHtml(s.stop_name || 'No Stop')}</span>
-                    </div>
-                `).join("");
-            }
-
-            // Hook Save General Props Button (BUG-008)
-            const btnGeneral = document.getElementById("btnSaveBusGeneralProps");
-            if (btnGeneral) {
-                btnGeneral.onclick = () => submitUpdateBusGeneralProps(bus.bus_id);
-            }
-
-            // Hook Driver and Route Save Buttons
-            const btnDriver = document.getElementById("btnSaveBusDriver");
-            if (btnDriver) {
-                btnDriver.onclick = async () => {
-                    const newDriverId = document.getElementById("modalBusDriverSelect").value;
-                    try {
-                        await apiRequest(`/admin/buses/${bus.bus_id}/assign-driver`, {
-                            method: "POST",
-                            body: { driver_id: newDriverId ? parseInt(newDriverId) : null }
-                        });
-                        showToast("success", "Driver Updated", `Assigned driver to Bus ${bus.bus_number}`);
-                        openBusModal(bus.bus_id);
-                        loadBuses();
-                    } catch (e) {
-                        showToast("error", "Failed", e.message);
-                    }
-                };
-            }
-
-            const btnRoute = document.getElementById("btnSaveBusRoute");
-            if (btnRoute) {
-                btnRoute.onclick = async () => {
-                    const newRouteId = document.getElementById("modalBusRouteSelect").value;
-                    try {
-                        await apiRequest(`/admin/buses/${bus.bus_id}/assign-route`, {
-                            method: "POST",
-                            body: { route_id: newRouteId ? parseInt(newRouteId) : null }
-                        });
-                        showToast("success", "Route Updated", `Assigned route to Bus ${bus.bus_number}`);
-                        openBusModal(bus.bus_id);
-                        loadBuses();
-                    } catch (e) {
-                        showToast("error", "Failed", e.message);
-                    }
-                };
-            }
-
-            document.getElementById("busDetailsModal")?.classList.remove("hidden");
+            const [bus] = await Promise.all([
+                apiRequest(`/admin/buses/${busId}`),
+                loadDriversDropdown(),
+                loadRoutesDropdown()
+            ]);
+            if (currentViewingBusId !== busId) return;  // another bus was opened meanwhile
+            if (quick && document.getElementById("busDetailsModal")?.classList.contains("hidden")) return;  // closed again
+            renderBusModal(bus, quick ? known : null);
         } catch (error) {
             showToast("error", "Error", "Could not load bus details: " + error.message);
         }
+    }
+
+    // `shown` is the bus the form was first filled with: a field the admin has
+    // already changed since then keeps the admin's value.
+    function renderBusModal(bus, shown = null) {
+        const setField = (id, value, before) => {
+            const field = document.getElementById(id);
+            if (field && (!shown || field.value === String(before ?? ""))) field.value = value ?? "";
+        };
+
+        document.getElementById("modalBusId").value = bus.bus_id;
+        document.getElementById("modalBusTitle").textContent = `Bus ${bus.bus_number}`;
+        document.getElementById("modalBusReg").textContent = bus.registration_number ? `Reg: ${bus.registration_number}` : "No registration number";
+
+        // Editable general fields (BUG-008)
+        setField("modalEditBusNumber", bus.bus_number, shown?.bus_number);
+        setField("modalEditBusReg", bus.registration_number, shown?.registration_number);
+        setField("modalEditBusStatus", bus.status || "active", shown?.status || "active");
+        setField("modalEditBusGender", bus.gender_restriction, shown?.gender_restriction);
+
+        const badge = document.getElementById("modalBusStatusBadge");
+        if (badge) {
+            badge.className = `px-2.5 py-1 rounded-full text-xs font-black inline-flex items-center gap-1.5 ${bus.trip_status === 'active' ? 'bg-ok/10 text-ok' : 'bg-surface text-ink-muted border border-line'}`;
+            badge.innerHTML = bus.trip_status === 'active' ? '<span class="w-1.5 h-1.5 rounded-full bg-ok inline-block shrink-0"></span>On a trip' : 'Not running';
+        }
+
+        document.getElementById("modalBusStudentCount").textContent = bus.student_count || 0;
+        document.getElementById("modalBusTravellingCount").textContent = bus.travelling_today_count || 0;
+
+        document.getElementById("modalBusDriverName").textContent = bus.driver_name || "Unassigned";
+        document.getElementById("modalBusDriverPhone").textContent = bus.driver_phone ? bus.driver_phone : "";
+        setField("modalBusDriverSelect", bus.driver_id, shown?.driver_id);
+
+        document.getElementById("modalBusRouteName").textContent = bus.route_name || "Unassigned";
+        setField("modalBusRouteSelect", bus.route_id, shown?.route_id);
+
+        // Render Assigned Students List
+        const studentsContainer = document.getElementById("modalBusStudentsList");
+        const students = bus.students || [];
+        if (bus.students === null) {
+            studentsContainer.innerHTML = `<div class="p-3 text-center text-slate-400">Loading students...</div>`;
+        } else if (students.length === 0) {
+            studentsContainer.innerHTML = `<div class="p-3 text-center text-slate-400">No students assigned to this bus.</div>`;
+        } else {
+            studentsContainer.innerHTML = students.map(s => `
+                <div class="py-1.5 flex items-center justify-between gap-2">
+                    <span class="font-bold text-slate-900">${escapeHtml(s.name)} (${escapeHtml(s.roll_number)})</span>
+                    <span class="text-[11px] text-slate-500 font-semibold">${escapeHtml(s.stop_name || 'No Stop')}</span>
+                </div>
+            `).join("");
+        }
+
+        // Hook Save General Props Button (BUG-008)
+        const btnGeneral = document.getElementById("btnSaveBusGeneralProps");
+        if (btnGeneral) {
+            btnGeneral.onclick = () => submitUpdateBusGeneralProps(bus.bus_id);
+        }
+
+        // Hook Driver and Route Save Buttons
+        const btnDriver = document.getElementById("btnSaveBusDriver");
+        if (btnDriver) {
+            btnDriver.onclick = async () => {
+                const newDriverId = document.getElementById("modalBusDriverSelect").value;
+                try {
+                    await apiRequest(`/admin/buses/${bus.bus_id}/assign-driver`, {
+                        method: "POST",
+                        body: { driver_id: newDriverId ? parseInt(newDriverId) : null }
+                    });
+                    showToast("success", "Driver Updated", `Assigned driver to Bus ${bus.bus_number}`);
+                    openBusModal(bus.bus_id);
+                    loadBuses();
+                } catch (e) {
+                    showToast("error", "Failed", e.message);
+                }
+            };
+        }
+
+        const btnRoute = document.getElementById("btnSaveBusRoute");
+        if (btnRoute) {
+            btnRoute.onclick = async () => {
+                const newRouteId = document.getElementById("modalBusRouteSelect").value;
+                try {
+                    await apiRequest(`/admin/buses/${bus.bus_id}/assign-route`, {
+                        method: "POST",
+                        body: { route_id: newRouteId ? parseInt(newRouteId) : null }
+                    });
+                    showToast("success", "Route Updated", `Assigned route to Bus ${bus.bus_number}`);
+                    openBusModal(bus.bus_id);
+                    loadBuses();
+                } catch (e) {
+                    showToast("error", "Failed", e.message);
+                }
+            };
+        }
+
+        document.getElementById("busDetailsModal")?.classList.remove("hidden");
     }
 
     async function submitUpdateBusGeneralProps(busId) {
@@ -1142,10 +1293,9 @@
     async function loadDrivers() {
         const container = document.getElementById("driversList");
         if (!container) return;
-        container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Loading drivers...</div>`;
 
         try {
-            const data = await apiRequest("/admin/drivers");
+            const data = await loadList(container, "/admin/drivers", `<div class="p-8 text-center text-xs text-slate-400">Loading drivers...</div>`, loadDrivers);
             cachedDrivers = data.drivers || [];
             renderDriversList(cachedDrivers);
         } catch (error) {
@@ -1171,7 +1321,7 @@
                             <p class="text-[11px] font-mono font-bold text-brand uppercase">${escapeHtml(d.driver_code)}</p>
                         </div>
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black inline-flex items-center gap-1 ${d.is_online ? 'bg-ok/10 text-ok' : 'bg-surface text-ink-muted border border-line'}">
-                            ${d.is_online ? '<span class="w-1.5 h-1.5 rounded-full bg-ok inline-block shrink-0"></span>ONLINE' : 'OFFLINE'}
+                            ${d.is_online ? '<span class="w-1.5 h-1.5 rounded-full bg-ok inline-block shrink-0"></span>Online' : 'Offline'}
                         </span>
                     </div>
 
@@ -1202,46 +1352,60 @@
         `).join("");
     }
 
+    let viewingDriverId = null;
+
     async function openDriverModal(driverId) {
+        viewingDriverId = driverId;
         try {
+            // Open at once with what the list knows; the trip history follows.
+            const known = cachedDrivers.find(d => Number(d.driver_id) === Number(driverId));
+            if (known) renderDriverModal(driverId, { ...known, trip_history: null });
+
             const driver = await apiRequest(`/admin/drivers/${driverId}`);
-
-            document.getElementById("modalDriverName").textContent = driver.name || "Driver Profile";
-            document.getElementById("modalDriverCode").textContent = `Code: ${driver.driver_code}`;
-            document.getElementById("modalDriverPhone").textContent = driver.phone || "No phone";
-            document.getElementById("modalDriverBus").textContent = driver.bus_number ? `Assigned to Bus ${driver.bus_number} (${driver.route_name || 'No route'})` : "No Bus Assigned";
-
-            const editBtn = document.getElementById("modalEditDriverBtn");
-            if (editBtn) {
-                editBtn.onclick = () => {
-                    document.getElementById("driverDetailsModal")?.classList.add("hidden");
-                    openEditDriverModal(driverId);
-                };
-            }
-
-            // Trip history
-            const tripsContainer = document.getElementById("modalDriverTrips");
-            const trips = driver.trip_history || [];
-            if (trips.length === 0) {
-                tripsContainer.innerHTML = `<div class="p-3 text-center text-slate-400">No recorded trips.</div>`;
-            } else {
-                tripsContainer.innerHTML = trips.map(t => `
-                    <div class="p-2.5 flex items-center justify-between gap-2">
-                        <div>
-                            <span class="font-bold text-slate-800">Trip #${escapeHtml(t.trip_id)}</span>
-                            <p class="text-[11px] text-slate-400">${formatDateTime(t.started_at)}</p>
-                        </div>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${t.status === 'completed' ? 'bg-slate-100 text-slate-700' : 'bg-ok/10 text-ok'}">
-                            ${escapeHtml(t.status.toUpperCase())}
-                        </span>
-                    </div>
-                `).join("");
-            }
-
-            document.getElementById("driverDetailsModal")?.classList.remove("hidden");
+            if (viewingDriverId !== driverId) return;
+            if (known && document.getElementById("driverDetailsModal")?.classList.contains("hidden")) return;
+            renderDriverModal(driverId, driver);
         } catch (e) {
             showToast("error", "Error", "Could not load driver details: " + e.message);
         }
+    }
+
+    function renderDriverModal(driverId, driver) {
+        document.getElementById("modalDriverName").textContent = driver.name || "Driver Profile";
+        document.getElementById("modalDriverCode").textContent = `Code: ${driver.driver_code}`;
+        document.getElementById("modalDriverPhone").textContent = driver.phone || "No phone";
+        document.getElementById("modalDriverBus").textContent = driver.bus_number ? `Assigned to Bus ${driver.bus_number} (${driver.route_name || 'No route'})` : "No Bus Assigned";
+
+        const editBtn = document.getElementById("modalEditDriverBtn");
+        if (editBtn) {
+            editBtn.onclick = () => {
+                document.getElementById("driverDetailsModal")?.classList.add("hidden");
+                openEditDriverModal(driverId);
+            };
+        }
+
+        // Trip history
+        const tripsContainer = document.getElementById("modalDriverTrips");
+        const trips = driver.trip_history || [];
+        if (driver.trip_history === null) {
+            tripsContainer.innerHTML = `<div class="p-3 text-center text-slate-400">Loading trips...</div>`;
+        } else if (trips.length === 0) {
+            tripsContainer.innerHTML = `<div class="p-3 text-center text-slate-400">No recorded trips.</div>`;
+        } else {
+            tripsContainer.innerHTML = trips.map(t => `
+                <div class="p-2.5 flex items-center justify-between gap-2">
+                    <div>
+                        <span class="font-bold text-slate-800">Trip #${escapeHtml(t.trip_id)}</span>
+                        <p class="text-[11px] text-slate-400">${formatDateTime(t.started_at)}</p>
+                    </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold ${t.status === 'completed' ? 'bg-slate-100 text-slate-700' : 'bg-ok/10 text-ok'}">
+                        ${escapeHtml(t.status.toUpperCase())}
+                    </span>
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("driverDetailsModal")?.classList.remove("hidden");
     }
 
     async function openEditDriverModal(driverId) {
@@ -1373,12 +1537,12 @@
         query += params.join("&");
 
         try {
-            const data = await apiRequest(query);
+            const data = await loadList(container, query, null, loadStudents);
             const students = data.students || [];
             cachedStudents = students;
 
             if (students.length === 0) {
-                container.innerHTML = `<div class="kx-empty-card text-xs text-slate-400">No students matching criteria.</div>`;
+                container.innerHTML = `<div class="kx-empty-card text-xs text-slate-400">No students match these filters</div>`;
                 return;
             }
 
@@ -1561,14 +1725,14 @@
             busSelect.innerHTML = `<option value="">Loading buses...</option>`;
             try {
                 if (cachedBuses.length === 0) {
-                    const data = await apiRequest("/admin/buses");
+                    const data = await cachedGet("/admin/buses");
                     cachedBuses = data.buses || [];
                 }
                 const activeBuses = cachedBuses.filter(b => b.is_active !== false && b.status !== "inactive");
                 if (activeBuses.length === 0) {
                     busSelect.innerHTML = `<option value="">No active buses available</option>`;
                 } else {
-                    busSelect.innerHTML = `<option value="">-- Choose Target Bus --</option>` + activeBuses.map(b => {
+                    busSelect.innerHTML = `<option value="">Choose Target Bus</option>` + activeBuses.map(b => {
                         let restrLabel = "Mixed / Unrestricted";
                         if (b.gender_restriction === "girls_only") restrLabel = "Girls Only";
                         else if (b.gender_restriction === "boys_only") restrLabel = "Boys Only";
@@ -1685,7 +1849,7 @@
         if (selectedBus && selectedBus.route_id) {
             filteredStops = (cachedStops || []).filter(s => s.route_id === selectedBus.route_id);
         }
-        stopSelect.innerHTML = `<option value="">-- Select Stop / Unassigned --</option>` +
+        stopSelect.innerHTML = `<option value="">No stop</option>` +
             filteredStops.map(s => `<option value="${escapeHtml(s.stop_id)}">${escapeHtml(s.name)} (${escapeHtml(s.route_name || 'Route ' + s.route_id)})</option>`).join("");
         if (currentVal && filteredStops.some(s => String(s.stop_id) === String(currentVal))) {
             stopSelect.value = currentVal;
@@ -1981,7 +2145,7 @@
         }
 
         try {
-            const data = await apiRequest(query);
+            const data = await loadList(container, query, null, loadParents);
             const parents = data.parents || [];
             cachedParents = parents;
 
@@ -2154,7 +2318,7 @@
         if (isPlatformSuperAdmin()) {
             if (campusRow) campusRow.classList.remove("hidden");
             if (campusSelect) {
-                campusSelect.innerHTML = `<option value="">-- Select Campus --</option>` +
+                campusSelect.innerHTML = `<option value="">Select Campus</option>` +
                     (cachedCampuses || []).filter(c => c.is_active !== false).map(c =>
                         `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (ID: ${escapeHtml(c.id)})</option>`
                     ).join("");
@@ -2506,14 +2670,13 @@
             return;
         }
 
-        container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Loading stops...</div>`;
 
         try {
             const filterRouteSelect = document.getElementById("stopFilterRoute");
             const filterRouteId = filterRouteSelect && filterRouteSelect.value ? filterRouteSelect.value : "";
             const endpoint = filterRouteId ? `/admin/stops?route_id=${filterRouteId}` : "/admin/stops";
 
-            const data = await apiRequest(endpoint);
+            const data = await loadList(container, endpoint, `<div class="p-8 text-center text-xs text-slate-400">Loading stops...</div>`, loadStops);
             const stops = data.stops || [];
             cachedStops = stops;
 
@@ -2526,12 +2689,11 @@
                 <div class="kx-card p-4 flex items-center justify-between gap-3 text-xs">
                     <div class="flex items-center gap-3">
                         <span class="w-8 h-8 rounded bg-brand/10 text-brand font-black flex items-center justify-center text-xs shrink-0">
-                            #${s.stop_order}
+                            ${s.stop_order}
                         </span>
                         <div>
                             <h4 class="font-black text-slate-900 text-sm">${escapeHtml(s.name)}</h4>
-                            <p class="text-slate-500 font-semibold">Route: <strong>${escapeHtml(s.route_name || 'Unassigned')}</strong> &bull; Students: <strong>${s.student_count}</strong> students assigned</p>
-                            <p class="text-[10px] font-mono text-slate-400 mt-0.5">Lat: ${Number(s.latitude).toFixed(5)}, Lng: ${Number(s.longitude).toFixed(5)}</p>
+                            <p class="text-slate-500 mt-0.5">${escapeHtml(s.route_name || 'No route')} &bull; ${s.student_count}&nbsp;${Number(s.student_count) === 1 ? 'student' : 'students'}</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-1">
@@ -3168,6 +3330,8 @@
             }
 
             const data = await response.json();
+            clearResponseCache();
+            schedulePreload();
             const resultMsg = data.message || "Action confirmed successfully.";
 
             // Replace proposal card with verified success state
@@ -3480,10 +3644,9 @@
             return;
         }
 
-        container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Loading routes...</div>`;
 
         try {
-            const data = await apiRequest("/admin/routes");
+            const data = await loadList(container, "/admin/routes", `<div class="p-8 text-center text-xs text-slate-400">Loading routes...</div>`, loadRoutes);
             cachedRoutes = data.routes || [];
 
             if (cachedRoutes.length === 0) {
@@ -3491,6 +3654,8 @@
                 return;
             }
 
+            // Open lists stay open when the page is redrawn
+            const openRoutes = new Set(Array.from(container.querySelectorAll("details[open]"), d => d.dataset.routeId));
             container.innerHTML = cachedRoutes.map(r => `
                 <div class="kx-card p-5">
                     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -3506,7 +3671,7 @@
                                 <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="icons.svg#icon-pen"/></svg> Edit
                             </button>
                             <button type="button" onclick="window.KambusAdmin.previewRouteRoadMap(${idArg(r.route_id)})" class="px-3 py-1.5 bg-brand hover:bg-brandDark text-white font-bold rounded text-xs flex items-center gap-1.5 shadow-2xs">
-                                <svg class="w-4 h-4 shrink-0 inline mr-1" aria-hidden="true"><use href="icons.svg#icon-route"/></svg> View Road Map
+                                <svg class="w-4 h-4 shrink-0 inline mr-1" aria-hidden="true"><use href="icons.svg#icon-route"/></svg> View map
                             </button>
                             <button type="button" onclick="window.KambusAdmin.deleteRoute(${idArg(r.route_id)}, ${jsArg(r.name)})" class="text-slate-500 hover:text-danger p-1.5 transition" title="Delete Route" aria-label="Delete route">
                                 <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
@@ -3514,24 +3679,21 @@
                         </div>
                     </div>
 
-                    <!-- Stops Timeline List with Reorder Controls (BUG-009) -->
-                    <div class="mt-4 pt-3 border-t border-slate-100">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-[11px] font-black uppercase text-slate-400">Route Sequence (Transit stops to College)</span>
-                        </div>
-                        <div class="flex items-center gap-2 overflow-x-auto pb-2">
-                            ${(r.stops || []).map((stop, idx, arr) => `
-                                <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded px-2.5 py-1.5 shrink-0 text-xs">
-                                    <span class="font-black text-brand">#${stop.stop_order}</span>
-                                    <span class="font-bold text-slate-800">${escapeHtml(stop.name)}</span>
-                                    <div class="flex items-center gap-0.5 ml-1">
-                                        ${idx > 0 ? `<button onclick="window.KambusAdmin.reorderRouteStop(${idArg(r.route_id)}, ${idArg(stop.stop_id)}, 'up')" class="px-1 text-slate-400 hover:text-brand font-bold" title="Move earlier">&larr;</button>` : ''}
-                                        ${idx < arr.length - 1 ? `<button onclick="window.KambusAdmin.reorderRouteStop(${idArg(r.route_id)}, ${idArg(stop.stop_id)}, 'down')" class="px-1 text-slate-400 hover:text-brand font-bold" title="Move later">&rarr;</button>` : ''}
-                                    </div>
-                                </div>
-                            `).join("<span class='text-slate-300 font-bold'>&rarr;</span>") || '<span class="text-slate-400 text-xs">No stops created for this route yet.</span>'}
-                        </div>
-                    </div>
+                    <!-- Stops in driving order, each with buttons to move it (BUG-009) -->
+                    ${(r.stops || []).length === 0 ? '<p class="mt-3 text-slate-400 text-xs">No stops on this route yet.</p>' : `
+                    <details class="route-stops" data-route-id="${escapeHtml(r.route_id)}" ${openRoutes.has(String(r.route_id)) ? 'open' : ''}>
+                        <summary>Stops in order</summary>
+                        <ol>
+                            ${r.stops.map((stop, idx, arr) => `
+                                <li>
+                                    <b>${idx + 1}</b>
+                                    <span>${escapeHtml(stop.name)}</span>
+                                    <button type="button" ${idx === 0 ? 'disabled' : ''} onclick="window.KambusAdmin.reorderRouteStop(${idArg(r.route_id)}, ${idArg(stop.stop_id)}, 'up')" aria-label="Move ${escapeHtml(stop.name)} earlier" title="Move earlier">&uarr;</button>
+                                    <button type="button" ${idx === arr.length - 1 ? 'disabled' : ''} onclick="window.KambusAdmin.reorderRouteStop(${idArg(r.route_id)}, ${idArg(stop.stop_id)}, 'down')" aria-label="Move ${escapeHtml(stop.name)} later" title="Move later">&darr;</button>
+                                </li>
+                            `).join("")}
+                        </ol>
+                    </details>`}
                 </div>
             `).join("");
         } catch (e) {
@@ -3768,16 +3930,15 @@
     async function loadComplaints() {
         const container = document.getElementById("complaintsList");
         if (!container) return;
-        container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Loading complaints...</div>`;
 
-        await loadDriversDropdown();
+        loadDriversDropdown();
 
         try {
             const filterDriverSelect = document.getElementById("complaintFilterDriver");
             const filterDriverId = filterDriverSelect && filterDriverSelect.value ? filterDriverSelect.value : "";
             const endpoint = filterDriverId ? `/admin/complaints?driver_id=${filterDriverId}` : "/admin/complaints";
 
-            const data = await apiRequest(endpoint);
+            const data = await loadList(container, endpoint, `<div class="p-8 text-center text-xs text-slate-400">Loading complaints...</div>`, loadComplaints);
             cachedComplaints = data.complaints || [];
 
             // Update KPI Stats
@@ -3813,7 +3974,7 @@
         }
 
         if (complaints.length === 0) {
-            container.innerHTML = `<div class="kx-empty-card text-xs text-slate-400">No complaints found matching the criteria.</div>`;
+            container.innerHTML = `<div class="kx-empty-card text-xs text-slate-400">No complaints</div>`;
             return;
         }
 
@@ -3966,10 +4127,9 @@
         const container = document.getElementById("tempStopLogsList");
         if (!container) return;
 
-        container.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-xs text-slate-400">Loading temporary stop logs...</td></tr>`;
 
         try {
-            const data = await apiRequest("/admin/temporary-stop-requests");
+            const data = await loadList(container, "/admin/temporary-stop-requests", `<tr><td colspan="8" class="p-8 text-center text-xs text-slate-400">Loading temporary stop logs...</td></tr>`, loadTemporaryStopLogs);
             cachedTempStopLogs = Array.isArray(data) ? data : [];
             filterTempStopLogs();
         } catch (e) {
@@ -4098,12 +4258,12 @@
     async function loadPermanentStopRequests() {
         const container = document.getElementById("permStopRequestsList");
         const badge = document.getElementById("permStopNavBadge");
-        if (container) {
-            container.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-xs text-slate-400">Loading permanent stop change requests...</td></tr>`;
-        }
+        const loadingHtml = `<tr><td colspan="8" class="p-8 text-center text-xs text-slate-400">Loading permanent stop change requests...</td></tr>`;
 
         try {
-            const data = await apiRequest("/admin/permanent-stop-requests");
+            const data = await (container
+                ? loadList(container, "/admin/permanent-stop-requests", loadingHtml, loadPermanentStopRequests)
+                : cachedGet("/admin/permanent-stop-requests", loadPermanentStopRequests));
             cachedPermanentStopRequests = Array.isArray(data) ? data : [];
             const pendingCount = cachedPermanentStopRequests.filter(r => r.status === "pending_admin_approval").length;
             if (badge) {
@@ -4240,10 +4400,9 @@
         const container = document.getElementById("geofenceLogsList");
         if (!container) return;
 
-        container.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-xs text-slate-400">Loading geofence entry logs...</td></tr>`;
 
         try {
-            const data = await apiRequest("/admin/geofence-logs");
+            const data = await loadList(container, "/admin/geofence-logs", `<tr><td colspan="4" class="p-8 text-center text-xs text-slate-400">Loading geofence entry logs...</td></tr>`, loadGeofenceLogs);
             const logs = data.logs || [];
 
             if (logs.length === 0) {
@@ -4420,7 +4579,7 @@
         try {
             const data = await apiRequest("/admin/students");
             const students = data.students || [];
-            studentSelect.innerHTML = '<option value="">-- Select Student --</option>' +
+            studentSelect.innerHTML = '<option value="">Select Student</option>' +
                 students.map(s => `<option value="${s.id || s.student_id}">${escapeHtml(s.name || s.student_name)} (${escapeHtml(s.roll_number)})</option>`).join("");
         } catch (e) {
             console.warn("Failed to load students for announcement target:", e);
@@ -4478,13 +4637,13 @@
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Source Bus</label>
                             <select id="annFieldSourceBus" class="bus-select-dropdown w-full p-2.5 border border-slate-300 rounded text-xs" onchange="window.KambusAdmin.previewAnnouncementText(); window.KambusAdmin.calculateAffectedStudents()">
-                                <option value="">-- Select Source Bus --</option>
+                                <option value="">Select Source Bus</option>
                             </select>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Replacement Bus</label>
                             <select id="annFieldReplacementBusSelect" class="bus-select-dropdown w-full p-2.5 border border-slate-300 rounded text-xs" onchange="window.KambusAdmin.previewAnnouncementText()">
-                                <option value="">-- Select Replacement Bus --</option>
+                                <option value="">Select Replacement Bus</option>
                             </select>
                         </div>
                     </div>
@@ -4722,7 +4881,7 @@
         if (!container) return;
 
         try {
-            const data = await apiRequest("/admin/notifications/history");
+            const data = await loadList(container, "/admin/notifications/history", null, loadAnnouncementHistory);
             const list = data.announcements || [];
 
             if (list.length === 0) {
@@ -4763,7 +4922,7 @@
         if (!container) return;
 
         try {
-            const data = await apiRequest("/admin/bus-changes");
+            const data = await loadList(container, "/admin/bus-changes", null, loadAdminBusChanges);
             const changes = data.bus_changes || [];
 
             if (changes.length === 0) {
@@ -4809,14 +4968,13 @@
     async function loadAlerts() {
         const container = document.getElementById("alertsList");
         if (!container) return;
-        container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Loading alerts...</div>`;
 
         try {
-            const data = await apiRequest("/admin/alerts");
+            const data = await loadList(container, "/admin/alerts", `<div class="p-8 text-center text-xs text-slate-400">Loading alerts...</div>`, loadAlerts);
             const alerts = data.alerts || [];
 
             if (alerts.length === 0) {
-                container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">No operational alerts logged.</div>`;
+                container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">No alerts</div>`;
                 return;
             }
 
@@ -4839,7 +4997,7 @@
                             <h4 class="text-xs font-black ${isBreakdown || isSos ? 'text-danger' : 'text-slate-900'}">${escapeHtml(a.title)}</h4>
                             ${isBreakdown ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-danger text-white">Breakdown</span>' : ''}
                         </div>
-                        <p class="text-xs text-slate-700 mt-1">${escapeHtml(a.message)}</p>
+                        <p class="text-xs text-slate-700 mt-1">${escapeHtml(withBusWord(a.message))}</p>
 
                         ${isBreakdown && (a.latitude != null && a.longitude != null) ? `
                             <div class="mt-2 text-xs">
@@ -4854,7 +5012,7 @@
                             ${a.driver_name ? `<span>Driver: <strong>${escapeHtml(a.driver_name)}</strong></span>` : ''}
                             ${isBreakdown && a.reassigned_count != null ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">Reassigned: ${a.reassigned_count}</span>` : ''}
                             ${isBreakdown && a.shortfall_count ? `<span class="px-1.5 py-0.5 rounded bg-danger/10 text-danger font-semibold border border-danger/20">Shortfall: ${a.shortfall_count}</span>` : ''}
-                            <span>Time: ${formatDateTime(a.created_at)}</span>
+                            <span>${formatDateTime(a.created_at)}</span>
                         </div>
                     </div>
                     <div class="flex flex-col items-end gap-2 shrink-0">
@@ -4930,7 +5088,7 @@
         if (!container) return;
 
         try {
-            const data = await apiRequest("/admin/today-operations");
+            const data = await loadList(container, "/admin/today-operations", null, loadTodayOperations);
 
             document.getElementById("opsBusesActive").textContent = data.buses_summary.active_now || 0;
             document.getElementById("opsBusesNotStarted").textContent = data.buses_summary.not_started || 0;
@@ -4999,12 +5157,26 @@
     // 12. ADMIN ACTIVITY LOGS
     // =========================================================================
 
+    // "UPDATE_DRIVER" -> "Updated driver"
+    function describeAction(action) {
+        const verbs = { add: "Added", create: "Added", update: "Updated", edit: "Updated", delete: "Deleted", remove: "Removed", assign: "Assigned", send: "Sent", reset: "Reset", approve: "Approved", reject: "Rejected", resolve: "Resolved" };
+        const words = String(action || "").toLowerCase().split(/[_\s]+/).filter(Boolean);
+        if (words.length === 0) return "Change";
+        const first = verbs[words[0]] || words[0].charAt(0).toUpperCase() + words[0].slice(1);
+        return [first, ...words.slice(1)].join(" ");
+    }
+
+    // The server writes "12 has started its trip."
+    function withBusWord(message) {
+        return String(message ?? "").replace(/^(\w*\d\w*) has /, "Bus $1 has ");
+    }
+
     async function loadActivityLogs() {
         const container = document.getElementById("activityLogsList");
         if (!container) return;
 
         try {
-            const data = await apiRequest("/admin/activity-logs");
+            const data = await loadList(container, "/admin/activity-logs", null, loadActivityLogs);
             const logs = data.logs || [];
 
             if (logs.length === 0) {
@@ -5013,9 +5185,9 @@
             }
 
             container.innerHTML = logs.map(l => `
-                <div class="p-3.5 kx-card-sub flex items-center justify-between text-xs">
-                    <div>
-                        <span class="font-black text-slate-900">${escapeHtml(l.action)}</span>
+                <div class="p-4 kx-card flex items-center justify-between gap-3 text-xs">
+                    <div class="min-w-0">
+                        <span class="font-black text-slate-900">${escapeHtml(describeAction(l.action))}</span>
                         <p class="text-slate-600 mt-0.5">${escapeHtml(l.details || "")}</p>
                     </div>
                     <div class="text-right text-[11px] text-slate-400 shrink-0">
@@ -5235,6 +5407,7 @@
         }
 
         // Reset operational caches so no stale data from previous campus lingers
+        clearResponseCache();
         cachedBuses = [];
         cachedRoutes = [];
         cachedStops = [];
@@ -5247,13 +5420,14 @@
             loadRoutesDropdown();
             loadStopsDropdown();
         } else {
-            document.querySelectorAll(".bus-select-dropdown").forEach(s => { s.innerHTML = `<option value="">-- Select Campus First --</option>`; });
-            document.querySelectorAll(".route-select-dropdown").forEach(s => { s.innerHTML = `<option value="">-- Select Campus First --</option>`; });
-            document.querySelectorAll(".stop-select-dropdown").forEach(s => { s.innerHTML = `<option value="">-- Select Campus First --</option>`; });
+            document.querySelectorAll(".bus-select-dropdown").forEach(s => { s.innerHTML = `<option value="">Select Campus First</option>`; });
+            document.querySelectorAll(".route-select-dropdown").forEach(s => { s.innerHTML = `<option value="">Select Campus First</option>`; });
+            document.querySelectorAll(".stop-select-dropdown").forEach(s => { s.innerHTML = `<option value="">Select Campus First</option>`; });
         }
 
         // Refresh campus entitlements for newly selected campus context
         await loadAdminCampusEntitlements(parsedId);
+        schedulePreload();
 
         // Refresh whichever section is currently active
         switch (activeSection) {
@@ -5285,7 +5459,7 @@
         if (!Array.isArray(campuses)) return;
 
         const currentSelected = getSelectedCampusId();
-        const activeCampusOptions = `<option value="">-- Select Campus --</option>` +
+        const activeCampusOptions = `<option value="">Select Campus</option>` +
             campuses.filter(c => c.is_active !== false).map(c => {
                 const typeLabel = (c.campus_type === 'school' || c.type === 'school') ? 'School' : 'College';
                 return `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${typeLabel})</option>`;
@@ -5327,7 +5501,7 @@
         if (addParentSelect) {
             const currentVal = addParentSelect.value || currentSelected;
             const schoolCampuses = campuses.filter(c => c.is_active !== false && (c.campus_type === 'school' || c.type === 'school'));
-            addParentSelect.innerHTML = `<option value="">-- Select School Campus --</option>` +
+            addParentSelect.innerHTML = `<option value="">Select School Campus</option>` +
                 schoolCampuses.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (School ID: ${escapeHtml(c.id)})</option>`).join("");
             if (currentVal && schoolCampuses.some(c => String(c.id) === String(currentVal))) {
                 addParentSelect.value = String(currentVal);
@@ -5351,7 +5525,7 @@
         if (allotSelect) {
             const currentVal = allotSelect.value;
             allotSelect.innerHTML = `
-                <option value="">-- Choose Target Campus --</option>
+                <option value="">Choose Target Campus</option>
                 ${campuses.map(c => `
                     <option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (ID: ${escapeHtml(c.id)})${!c.is_active ? ' - Inactive' : ''}</option>
                 `).join("")}
@@ -5644,7 +5818,7 @@
                 } catch (_) {}
             }
 
-            const data = await apiRequest("/admin/admins");
+            const data = await loadList(container, "/admin/admins", null, loadAdmins);
             cachedAdmins = Array.isArray(data) ? data : [];
 
             if (cachedAdmins.length === 0) {
@@ -5881,8 +6055,7 @@
         if (!container) return;
 
         try {
-            container.innerHTML = `<div class="p-8 text-center text-xs text-ink-muted">Loading active sessions...</div>`;
-            const sessions = await apiRequest("/admin/sessions");
+            const sessions = await loadList(container, "/admin/sessions", `<div class="p-8 text-center text-xs text-ink-muted">Loading active sessions...</div>`, loadSessions);
             _allSessionsData = Array.isArray(sessions) ? sessions : [];
             updateSessionCounts();
             renderSessionsList();
@@ -6014,7 +6187,7 @@
                                 }
 
                                 const campusLabel = s.campus_name || (s.campus_id ? `Campus ${s.campus_id}` : 'Platform');
-                                const formattedTime = s.last_login_at ? parseServerTime(s.last_login_at).toLocaleString() : 'Recent';
+                                const formattedTime = s.last_login_at ? parseServerTime(s.last_login_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : 'Recent';
                                 const sessionDisplay = s.session_id ? (s.session_id.substring(0, 8) + '...') : '-';
 
                                 const liveBadge = s.is_online
@@ -6049,7 +6222,7 @@
                                         <button type="button" onclick="window.KambusAdmin.forceLogoutSession('${escapeHtml(s.role)}', ${Number(s.user_id)})"
                                             class="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-[11px] rounded border border-red-200 transition flex items-center gap-1 ml-auto">
                                             <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="icons.svg#icon-logout"/></svg>
-                                            <span>Force Logout</span>
+                                            <span>Sign out</span>
                                         </button>
                                     </td>
                                 </tr>
@@ -6096,7 +6269,8 @@
         if (!checkAuth()) return;
 
         setupSuperAdminNav();
-        loadAdminCampusEntitlements();
+        // Features decide which sections exist, so preload right after them.
+        loadAdminCampusEntitlements().finally(() => schedulePreload(150));
         initSuperAdminCampusSelector();
         initAdminWebSocket();
         showSection("dashboard");
@@ -6161,8 +6335,9 @@
         // Auto refresh stats and operational screens
         setInterval(() => {
             if (activeSection === "dashboard") loadDashboard(true);
-            if (activeSection === "alerts") loadAlerts();
-            if (activeSection === "today-operations") loadTodayOperations();
+            // Ask again, but redraw only when something changed
+            if (activeSection === "alerts") cachedGet("/admin/alerts", loadAlerts).catch(() => {});
+            if (activeSection === "today-operations") cachedGet("/admin/today-operations", loadTodayOperations).catch(() => {});
         }, 3000);
     });
 
@@ -6171,7 +6346,6 @@
     async function loadMessages() {
         const container = document.getElementById("messagesList");
         if (!container) return;
-        container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Loading messages...</div>`;
 
         try {
             const catFilter = document.getElementById("messageFilterCategory")?.value || "";
@@ -6182,7 +6356,7 @@
             if (statusFilter) queryParams.push(`status=${encodeURIComponent(statusFilter)}`);
             const qs = queryParams.length ? `?${queryParams.join("&")}` : "";
 
-            const data = await apiRequest(`/admin/messages${qs}`);
+            const data = await loadList(container, `/admin/messages${qs}`, `<div class="p-8 text-center text-xs text-slate-400">Loading messages...</div>`, loadMessages);
             cachedMessages = data.messages || [];
 
             const statTotal = document.getElementById("messagesStatTotal");
@@ -6210,8 +6384,8 @@
                         ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Unread</span>`
                         : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Read</span>`);
 
-                const dateStr = m.created_at ? parseServerTime(m.created_at).toLocaleString() : "-";
-                const replyDateStr = m.replied_at ? parseServerTime(m.replied_at).toLocaleString() : "";
+                const dateStr = m.created_at ? parseServerTime(m.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "-";
+                const replyDateStr = m.replied_at ? parseServerTime(m.replied_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
 
                 return `
                     <div class="kx-card p-4 flex flex-col gap-3 ${isUnread ? 'border-amber-300' : ''}">

@@ -455,7 +455,7 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-2 mt-1.5">
                         <span id="waitCountdownBadge" class="text-xs font-semibold text-warn bg-surface border border-warn/30 px-2.5 py-1 rounded-lg">
-                            Auto-accepting in 00:10
+                            Bus will wait
                         </span>
                         <span id="waitStudentCount" class="text-xs text-navy font-medium">
                             1 student waiting
@@ -470,7 +470,7 @@
                 </button>
                 <button type="button" id="skipWaitBtn" class="flex-1 bg-surface border border-line text-navy font-semibold text-sm px-4 py-3 rounded-lg hover:bg-bg transition-colors flex items-center justify-center gap-2">
                     <svg class="w-4 h-4" aria-hidden="true"><use href="icons.svg#icon-forward-step"/></svg>
-                    <span data-i18n="skip">Skip</span>
+                    <span data-i18n="skip">Don't wait</span>
                 </button>
             </div>
         </section>
@@ -517,36 +517,41 @@
 
             <!-- 2. Big Trip Type Selector + Primary Start Trip Button -->
             <div class="space-y-2.5" role="group" aria-label="Trip type">
-                <p class="text-xs font-semibold text-ink-muted px-0.5" data-i18n="select_trip_type">Select trip type</p>
+                <p class="driver-question" data-i18n="select_trip_type">Which trip?</p>
                 <div class="grid grid-cols-2 gap-3">
-                    <button type="button" id="morningTripTypeBtn" class="trip-type-btn py-3 px-3 rounded-xl border border-line bg-surface text-navy font-semibold transition-colors shadow-xs" aria-pressed="false">
-                        <svg class="w-5 h-5 text-warn shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+                    <button type="button" id="morningTripTypeBtn" class="trip-type-btn border border-line bg-surface text-navy font-semibold" aria-pressed="false">
+                        <svg class="trip-type-icon is-sun" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
                         <span data-i18n="morning">Morning</span>
                     </button>
-                    <button type="button" id="eveningTripTypeBtn" class="trip-type-btn py-3 px-3 rounded-xl border border-line bg-surface text-navy font-semibold transition-colors shadow-xs" aria-pressed="false">
-                        <svg class="w-5 h-5 text-brand shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+                    <button type="button" id="eveningTripTypeBtn" class="trip-type-btn border border-line bg-surface text-navy font-semibold" aria-pressed="false">
+                        <svg class="trip-type-icon is-moon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
                         <span data-i18n="evening">Evening</span>
                     </button>
                 </div>
             </div>
 
-            <button type="button" id="startTripBtn" disabled class="w-full py-4 bg-navy hover:bg-brand active:bg-brand disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-2xl transition-colors flex items-center justify-center gap-2.5 shadow-sm">
+            <button type="button" id="startTripBtn" disabled class="w-full text-white font-semibold flex items-center justify-center gap-3">
                 <svg id="startTripIcon" class="w-5 h-5 shrink-0" aria-hidden="true"><use href="icons.svg#icon-play"/></svg>
-                <span id="startTripText" class="tracking-wide uppercase font-semibold" data-i18n="start_trip_select">
-                    Select Trip Type
+                <span id="startTripText" data-i18n="start_trip_select">
+                    Choose Morning or Evening
                 </span>
             </button>
 
-            <!-- 3. Simple 2-Button Utility Row (Scan Pass / Detour) -->
-            <div class="grid grid-cols-2 gap-3">
-                <button type="button" onclick="verifyStudentPass()" class="driver-pretrip-tile p-3 bg-surface hover:bg-bg border border-line rounded-xl shadow-xs flex items-center justify-center gap-2.5 text-navy transition-all">
-                    <svg class="w-5 h-5 text-navy shrink-0" aria-hidden="true"><use href="icons.svg#icon-qrcode"/></svg>
-                    <span class="text-sm font-semibold text-navy truncate" data-i18n="scan_pass_title">Scan Pass</span>
+            <!-- 3. Same three buttons, in the same place, as during a trip -->
+            <div class="grid grid-cols-3 gap-2.5">
+                <button type="button" onclick="verifyStudentPass()" class="driver-action-tile bg-surface hover:bg-bg border border-line text-navy font-semibold transition-all shadow-xs">
+                    <svg class="w-6 h-6 shrink-0 text-navy" aria-hidden="true"><use href="icons.svg#icon-qrcode"/></svg>
+                    <span class="tile-label" data-i18n="scan_pass_btn">Scan Pass</span>
                 </button>
 
-                <button type="button" onclick="reportDetour()" class="driver-pretrip-tile p-3 bg-surface hover:bg-bg border border-line rounded-xl shadow-xs flex items-center justify-center gap-2.5 text-navy transition-all">
-                    <svg class="w-5 h-5 text-warn shrink-0" aria-hidden="true"><use href="icons.svg#icon-route"/></svg>
-                    <span class="text-sm font-semibold text-navy leading-tight text-left" data-i18n="report_detour_title">Report Detour</span>
+                <button type="button" onclick="reportDetour()" class="driver-action-tile bg-surface hover:bg-bg border border-line text-navy font-semibold transition-all shadow-xs">
+                    <svg class="w-6 h-6 shrink-0 text-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.300 3h3.400l4.800 17h-13z"/><path d="M8.900 8.500h6.200M7.400 14h9.200M3 20.500h18"/></svg>
+                    <span class="tile-label" data-i18n="road_problem">Road problem</span>
+                </button>
+
+                <button type="button" onclick="triggerEmergencySOS()" class="driver-action-tile bg-danger hover:opacity-90 text-white font-semibold transition-all shadow-xs">
+                    <svg class="w-6 h-6 shrink-0 text-white" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg>
+                    <span class="tile-label" data-i18n="sos_btn">SOS</span>
                 </button>
             </div>
 
@@ -581,9 +586,14 @@
                     </span>
                 </div>
 
-                <h2 id="nextStopName" class="text-xl font-semibold text-navy truncate">
-                    <span class="kambus-skeleton inline-block w-48 h-6 align-middle"></span>
-                </h2>
+                <div class="next-stop-row">
+                    <h2 id="nextStopName" class="text-xl font-semibold text-navy">
+                        <span class="kambus-skeleton inline-block w-48 h-6 align-middle"></span>
+                    </h2>
+                    <button type="button" id="hearStopBtn" onclick="speakNextStop()" aria-label="Hear again" data-i18n-aria="hear_again">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 010 6M18.200 6.300a8 8 0 010 11.400"/></svg>
+                    </button>
+                </div>
                 <div id="tripSteps" class="trip-steps" aria-hidden="true"></div>
 
                 <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 border-t border-line font-semibold">
@@ -621,7 +631,7 @@
                         </span>
                     </div>
                     <div class="flex items-center gap-1 shrink-0 ml-2 text-ink-muted">
-                        <span class="text-xs font-semibold text-ink-muted" data-i18n="summary_stats">Stats</span>
+                        <span class="text-xs font-semibold text-ink-muted" data-i18n="summary_stats">More</span>
                         <svg id="summaryChevronIcon" class="w-4 h-4 text-ink-muted transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="6 9 12 15 18 9"></polyline>
                         </svg>
@@ -688,44 +698,28 @@
             <div class="grid grid-cols-3 gap-2.5">
                 <button type="button" onclick="verifyStudentPass()" class="driver-action-tile bg-surface hover:bg-bg border border-line text-navy font-semibold transition-all shadow-xs">
                     <svg class="w-6 h-6 shrink-0 text-navy" aria-hidden="true"><use href="icons.svg#icon-qrcode"/></svg>
-                    <span class="text-xs truncate max-w-full" data-i18n="scan_pass_btn">Scan Pass</span>
+                    <span class="tile-label" data-i18n="scan_pass_btn">Scan Pass</span>
                 </button>
 
                 <button type="button" onclick="reportDetour()" class="driver-action-tile bg-surface hover:bg-bg border border-line text-navy font-semibold transition-all shadow-xs">
-                    <svg class="w-6 h-6 shrink-0 text-warn" aria-hidden="true"><use href="icons.svg#icon-route"/></svg>
-                    <span class="text-xs truncate max-w-full" data-i18n="detour_btn">Detour</span>
+                    <svg class="w-6 h-6 shrink-0 text-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.300 3h3.400l4.800 17h-13z"/><path d="M8.900 8.500h6.200M7.400 14h9.200M3 20.500h18"/></svg>
+                    <span class="tile-label" data-i18n="road_problem">Road problem</span>
                 </button>
 
                 <button type="button" onclick="triggerEmergencySOS()" class="driver-action-tile bg-danger hover:opacity-90 text-white font-semibold transition-all shadow-xs">
                     <svg class="w-6 h-6 shrink-0 text-white" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg>
-                    <span class="text-xs truncate max-w-full" data-i18n="sos_btn">SOS</span>
+                    <span class="tile-label" data-i18n="sos_btn">SOS</span>
                 </button>
             </div>
 
-            <!-- 4. Active Trip Status & Big End Trip Bar -->
-            <div class="kx-card p-3 flex items-center justify-between gap-3 mt-auto shadow-xs">
-                <div class="flex items-center gap-2.5">
-                    <span class="w-3 h-3 bg-ok rounded-full animate-pulse shrink-0"></span>
-                    <span class="text-sm font-semibold text-ok" data-i18n="trip_active">
-                        Trip Active
-                    </span>
-                </div>
-
-                <button type="button" id="endTripBtn" class="bg-danger hover:opacity-90 text-white font-semibold px-5 py-3 rounded-xl transition-opacity flex items-center gap-2 shrink-0">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-stop"/></svg>
-                    <span data-i18n="end_trip">End Trip</span>
-                </button>
-            </div>
+            <!-- 4. Big End Trip button (asks before ending) -->
+            <button type="button" id="endTripBtn" class="w-full font-semibold flex items-center justify-center gap-3 mt-auto">
+                <svg class="w-6 h-6 shrink-0" aria-hidden="true"><use href="icons.svg#icon-stop"/></svg>
+                <span data-i18n="end_trip">End Trip</span>
+            </button>
         </div>
 
     </main>
-
-    <footer id="preTripFooter" class="p-3.5 max-w-lg mx-auto w-full pt-0 pb-6">
-        <button type="button" onclick="triggerEmergencySOS()" class="driver-sos-soft-btn w-full py-3.5 transition-colors flex items-center justify-center gap-2.5">
-            <svg class="w-5 h-5 shrink-0 text-danger" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg>
-            <span data-i18n="sos_breakdown_footer">Emergency SOS / Breakdown</span>
-        </button>
-    </footer>
 
     <div id="passScannerModal" class="kx-dialog hidden fixed inset-0 z-[2000] bg-navy/60 flex items-center justify-center p-4">
         <div class="w-full max-w-sm kx-modal-window p-5 space-y-4 max-h-[92vh] overflow-y-auto">
@@ -734,26 +728,26 @@
                     <svg class="w-5 h-5 text-navy" aria-hidden="true"><use href="icons.svg#icon-qrcode"/></svg>
                     <h3 class="text-base font-semibold text-navy" data-i18n="scan_pass_modal_title">Scan Student Pass</h3>
                 </div>
-                <button type="button" onclick="closePassScannerModal()" class="w-10 h-10 rounded-full border border-line bg-bg text-ink-muted flex items-center justify-center hover:text-navy">
-                    <svg class="w-4 h-4" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
+                <button type="button" onclick="closePassScannerModal()" class="dialog-close" aria-label="Close" data-i18n-aria="close">
+                    <svg class="w-5 h-5" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
                 </button>
             </div>
 
             <div id="passScannerTripWarning" class="hidden rounded-xl bg-warn/10 border border-warn/30 p-3 text-xs text-navy flex items-start gap-2.5 shadow-xs">
                 <svg class="w-5 h-5 text-warn shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                 <div class="flex-1 leading-snug">
-                    <span class="font-bold">Trip not started:</span> Please tap <strong>"Start Trip"</strong> on the dashboard before scanning passes so attendance can be verified.
+                    <span class="font-semibold" data-i18n="start_trip_first">Start the trip first, then scan passes.</span>
                 </div>
             </div>
 
-            <div class="relative w-full h-48 bg-navy rounded-xl overflow-hidden flex flex-col items-center justify-center text-white text-center p-3 border border-line">
+            <div class="scanner-frame relative w-full bg-navy rounded-xl overflow-hidden flex flex-col items-center justify-center text-white text-center p-3 border border-line">
                 <video id="scannerVideo" class="hidden absolute inset-0 w-full h-full object-cover" autoplay playsinline muted></video>
                 <div id="quaggaViewport" class="hidden absolute inset-0 w-full h-full overflow-hidden"></div>
                 <div class="scanner-laser hidden" id="scannerLaser"></div>
 
                 <div id="scannerPlaceholder" class="space-y-3 z-10 p-2">
                     <svg class="w-9 h-9 text-tint mx-auto" aria-hidden="true"><use href="icons.svg#icon-camera"/></svg>
-                    <p class="text-xs text-white/80" data-i18n="scanner_instruction">Position student barcode in front of camera</p>
+                    <p class="text-xs text-white/80" data-i18n="scanner_instruction">Hold the pass in front of the camera</p>
                     <div class="flex gap-2.5 justify-center pt-1">
                         <button type="button" onclick="startCameraScanner()" class="px-4 py-2 bg-brand text-white text-sm font-semibold rounded-lg transition-colors hover:bg-navy" data-i18n="start_camera">
                             Start Camera
@@ -811,38 +805,39 @@
             <div class="flex items-center justify-between border-b border-line pb-3">
                 <div class="flex items-center gap-2.5">
                     <svg class="w-5 h-5 text-warn" aria-hidden="true"><use href="icons.svg#icon-route"/></svg>
-                    <h3 class="text-base font-semibold text-navy" data-i18n="report_detour_modal_title">Report Route Detour</h3>
+                    <h3 id="detourTitle" class="dialog-title text-navy" data-i18n="report_detour_modal_title">What is the road problem?</h3>
                 </div>
-                <button type="button" onclick="closeDetourModal()" class="w-10 h-10 rounded-full border border-line bg-bg text-ink-muted flex items-center justify-center hover:text-navy">
-                    <svg class="w-4 h-4" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
+                <button type="button" onclick="closeDetourModal()" class="dialog-close" aria-label="Close" data-i18n-aria="close">
+                    <svg class="w-5 h-5" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
+                </button>
+            </div>
+
+            <div class="choice-grid" role="group" aria-labelledby="detourTitle">
+                <button type="button" class="detourReasonBtn choice-tile is-picked" aria-pressed="true" onclick="selectDetourReason(this, 'Road Construction')">
+                    <svg class="choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.300 3h3.400l4.800 17h-13z"/><path d="M8.900 8.500h6.200M7.400 14h9.200M3 20.500h18"/></svg>
+                    <span data-i18n="detour_road_work">Road Work</span>
+                </button>
+                <button type="button" class="detourReasonBtn choice-tile" aria-pressed="false" onclick="selectDetourReason(this, 'Heavy Traffic')">
+                    <svg class="choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.500" width="10" height="19" rx="3.500"/><circle cx="12" cy="7" r="1.700"/><circle cx="12" cy="12" r="1.700"/><circle cx="12" cy="17" r="1.700"/></svg>
+                    <span data-i18n="detour_traffic_jam">Traffic Jam</span>
+                </button>
+                <button type="button" class="detourReasonBtn choice-tile" aria-pressed="false" onclick="selectDetourReason(this, 'Waterlogging')">
+                    <svg class="choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 14.500a4.300 4.300 0 01-.4-8.600 5.600 5.600 0 0110.700 1.300A3.700 3.700 0 0117 14.500z"/><path d="M8 18l-1 2.500M12.500 18l-1 2.500M17 18l-1 2.500"/></svg>
+                    <span data-i18n="detour_weather">Rain / Water</span>
+                </button>
+                <button type="button" class="detourReasonBtn choice-tile" aria-pressed="false" onclick="selectDetourReason(this, 'Road Blocked')">
+                    <svg class="choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M7 12h10" stroke-width="3.200"/></svg>
+                    <span data-i18n="detour_road_closed">Road Closed</span>
                 </button>
             </div>
 
             <div class="space-y-2">
-                <label class="text-xs font-semibold text-ink-muted uppercase tracking-wider" data-i18n="reason_for_detour">Reason for Detour</label>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button type="button" class="detourReasonBtn py-2.5 px-3 rounded-lg border border-warn bg-warn/10 text-warn font-semibold text-left" onclick="selectDetourReason(this, 'Road Construction')" data-i18n="detour_road_work">
-                        Road Work
-                    </button>
-                    <button type="button" class="detourReasonBtn py-2.5 px-3 rounded-lg border border-line bg-bg text-ink-muted font-medium text-left" onclick="selectDetourReason(this, 'Heavy Traffic')" data-i18n="detour_traffic_jam">
-                        Traffic Jam
-                    </button>
-                    <button type="button" class="detourReasonBtn py-2.5 px-3 rounded-lg border border-line bg-bg text-ink-muted font-medium text-left" onclick="selectDetourReason(this, 'Waterlogging')" data-i18n="detour_weather">
-                        Weather
-                    </button>
-                    <button type="button" class="detourReasonBtn py-2.5 px-3 rounded-lg border border-line bg-bg text-ink-muted font-medium text-left" onclick="selectDetourReason(this, 'Road Blocked')" data-i18n="detour_road_closed">
-                        Road Closed
-                    </button>
-                </div>
-            </div>
-
-            <div class="space-y-2">
-                <label class="text-xs font-semibold text-ink-muted uppercase tracking-wider" data-i18n="estimated_delay">Estimated Delay</label>
-                <div class="grid grid-cols-4 gap-2 text-center font-semibold">
-                    <button type="button" class="detourDelayBtn py-2 rounded-lg border border-line bg-bg text-ink-muted" onclick="selectDetourDelay(this, 5)">+5m</button>
-                    <button type="button" class="detourDelayBtn py-2 rounded-lg border border-warn bg-warn/10 text-warn font-semibold" onclick="selectDetourDelay(this, 10)">+10m</button>
-                    <button type="button" class="detourDelayBtn py-2 rounded-lg border border-line bg-bg text-ink-muted" onclick="selectDetourDelay(this, 15)">+15m</button>
-                    <button type="button" class="detourDelayBtn py-2 rounded-lg border border-line bg-bg text-ink-muted" onclick="selectDetourDelay(this, 20)">+20m</button>
+                <p class="driver-question" data-i18n="estimated_delay">How late?</p>
+                <div class="grid grid-cols-4 gap-2">
+                    <button type="button" class="detourDelayBtn" aria-pressed="false" onclick="selectDetourDelay(this, 5)"><b>5</b><span data-i18n="min_short">min</span></button>
+                    <button type="button" class="detourDelayBtn is-picked" aria-pressed="true" onclick="selectDetourDelay(this, 10)"><b>10</b><span data-i18n="min_short">min</span></button>
+                    <button type="button" class="detourDelayBtn" aria-pressed="false" onclick="selectDetourDelay(this, 15)"><b>15</b><span data-i18n="min_short">min</span></button>
+                    <button type="button" class="detourDelayBtn" aria-pressed="false" onclick="selectDetourDelay(this, 20)"><b>20</b><span data-i18n="min_short">min</span></button>
                 </div>
             </div>
 
@@ -851,13 +846,14 @@
                     <svg class="w-4 h-4 shrink-0 text-danger" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg>
                     <span id="detourErrorText">Failed to broadcast detour.</span>
                 </div>
-                <button type="button" onclick="submitDetourReport()" class="w-full py-2 bg-danger text-white text-xs font-semibold rounded hover:opacity-90 transition-opacity">
-                    Retry Broadcast
+                <button type="button" onclick="submitDetourReport()" class="w-full py-2 bg-danger text-white text-xs font-semibold rounded hover:opacity-90 transition-opacity" data-i18n="try_again">
+                    Try again
                 </button>
             </div>
 
-            <button type="button" id="submitDetourBtn" onclick="submitDetourReport()" class="w-full px-4 py-3.5 leading-snug bg-navy hover:bg-brand text-white text-sm font-semibold rounded-xl transition-colors shadow-xs" data-i18n="broadcast_detour_btn">
-                Broadcast Detour to Students & Admin
+            <button type="button" id="submitDetourBtn" onclick="submitDetourReport()" class="dialog-send bg-navy text-white">
+                <svg class="w-6 h-6 shrink-0" aria-hidden="true"><use href="icons.svg#icon-paper-plane"/></svg>
+                <span data-i18n="broadcast_detour_btn">Tell everyone</span>
             </button>
         </div>
     </div>
@@ -867,44 +863,30 @@
             <div class="flex items-center justify-between border-b border-line pb-3">
                 <div class="flex items-center gap-2.5 text-danger">
                     <svg class="w-5 h-5" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg>
-                    <h3 class="text-base font-semibold" data-i18n="sos_modal_title">Emergency SOS / Breakdown</h3>
+                    <h3 id="sosTitle" class="dialog-title" data-i18n="sos_modal_title">What happened?</h3>
                 </div>
-                <button type="button" onclick="closeSosModal()" class="w-10 h-10 rounded-full border border-line bg-bg text-ink-muted flex items-center justify-center hover:text-navy">
-                    <svg class="w-4 h-4" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
+                <button type="button" onclick="closeSosModal()" class="dialog-close" aria-label="Close" data-i18n-aria="close">
+                    <svg class="w-5 h-5" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
                 </button>
             </div>
 
-            <div class="space-y-2">
-                <label class="text-xs font-semibold text-ink-muted uppercase tracking-wider" data-i18n="select_incident_type">Select Incident Type</label>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button type="button" class="sosTypeBtn py-2.5 px-3 rounded-lg border border-danger bg-danger/10 text-danger font-semibold text-left" onclick="selectSosType(this, 'Vehicle Breakdown')" data-i18n="sos_breakdown">
-                        Breakdown
-                    </button>
-                    <button type="button" class="sosTypeBtn py-2.5 px-3 rounded-lg border border-line bg-bg text-ink-muted font-medium text-left" onclick="selectSosType(this, 'Medical Emergency')" data-i18n="sos_medical">
-                        Medical
-                    </button>
-                    <button type="button" class="sosTypeBtn py-2.5 px-3 rounded-lg border border-line bg-bg text-ink-muted font-medium text-left" onclick="selectSosType(this, 'Accident')" data-i18n="sos_accident">
-                        Accident
-                    </button>
-                    <button type="button" class="sosTypeBtn py-2.5 px-3 rounded-lg border border-line bg-bg text-ink-muted font-medium text-left" onclick="selectSosType(this, 'Security Alert')" data-i18n="sos_security">
-                        Security
-                    </button>
-                </div>
-            </div>
-
-            <div class="kx-card-sub p-3 space-y-2.5 text-xs">
-                <div class="flex items-center justify-between">
-                    <span class="text-ink-muted" data-i18n="college_transport_cell">College Transport Cell</span>
-                    <a href="tel:08702564888" class="font-semibold text-navy flex items-center gap-1.5">
-                        <svg class="w-4 h-4" aria-hidden="true"><use href="icons.svg#icon-phone"/></svg> 0870-2564888
-                    </a>
-                </div>
-                <div class="flex items-center justify-between border-t border-line pt-2.5">
-                    <span class="text-ink-muted" data-i18n="police_emergency">Police / Emergency</span>
-                    <a href="tel:112" class="font-semibold text-danger flex items-center gap-1.5">
-                        <svg class="w-4 h-4" aria-hidden="true"><use href="icons.svg#icon-phone"/></svg> 112
-                    </a>
-                </div>
+            <div class="choice-grid is-danger" role="group" aria-labelledby="sosTitle">
+                <button type="button" class="sosTypeBtn choice-tile is-picked" aria-pressed="true" onclick="selectSosType(this, 'Vehicle Breakdown')">
+                    <svg class="choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="13" height="13" rx="2.5"/><path d="M3 11h13"/><circle cx="6.5" cy="19" r="1.6"/><circle cx="12.5" cy="19" r="1.6"/><path d="M20 5v7"/><path d="M20 16v.01"/></svg>
+                    <span data-i18n="sos_breakdown">Bus broke down</span>
+                </button>
+                <button type="button" class="sosTypeBtn choice-tile" aria-pressed="false" onclick="selectSosType(this, 'Medical Emergency')">
+                    <svg class="choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 7.5v9M7.5 12h9"/></svg>
+                    <span data-i18n="sos_medical">Someone is sick</span>
+                </button>
+                <button type="button" class="sosTypeBtn choice-tile" aria-pressed="false" onclick="selectSosType(this, 'Accident')">
+                    <svg class="choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.2 4.6 4.7-2-1.6 4.8 4.7 2.1-4.7 2.1 1.6 4.8-4.7-2-2.2 4.6-2.2-4.6-4.7 2 1.6-4.8L2 12l4.7-2.1-1.6-4.8 4.7 2z"/><path d="M12 9v3.6M12 15.4v.01"/></svg>
+                    <span data-i18n="sos_accident">Accident</span>
+                </button>
+                <button type="button" class="sosTypeBtn choice-tile" aria-pressed="false" onclick="selectSosType(this, 'Security Alert')">
+                    <svg class="choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v5.5c0 4.7-3.3 8-8 9.5-4.7-1.500-8-4.800-8-9.500V6z"/><path d="M12 8.500v4M12 15.700v.01"/></svg>
+                    <span data-i18n="sos_security">Danger</span>
+                </button>
             </div>
 
             <div id="sosErrorContainer" class="hidden p-3 rounded-lg bg-danger/10 border border-danger/20 text-xs text-danger space-y-2">
@@ -912,15 +894,26 @@
                     <svg class="w-4 h-4 shrink-0 text-danger" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg>
                     <span id="sosErrorText">Failed to dispatch SOS.</span>
                 </div>
-                <button type="button" onclick="submitEmergencySos()" class="w-full py-2 bg-danger text-white text-xs font-semibold rounded hover:opacity-90 transition-opacity">
-                    Retry Transmission
+                <button type="button" onclick="submitEmergencySos()" class="w-full py-2 bg-danger text-white text-xs font-semibold rounded hover:opacity-90 transition-opacity" data-i18n="try_again">
+                    Try again
                 </button>
             </div>
 
-            <button type="button" id="submitSosBtn" onclick="submitEmergencySos()" class="w-full py-3.5 bg-danger hover:opacity-90 text-white text-sm font-semibold rounded-xl transition-opacity flex items-center justify-center gap-2 shadow-xs">
-                <svg class="w-5 h-5" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg>
-                <span data-i18n="transmit_sos_btn">Transmit Emergency SOS</span>
+            <button type="button" id="submitSosBtn" onclick="submitEmergencySos()" class="dialog-send bg-danger text-white">
+                <svg class="w-6 h-6 shrink-0" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg>
+                <span data-i18n="transmit_sos_btn">Call for help</span>
             </button>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <a href="tel:112" class="call-tile is-urgent">
+                    <span class="call-number"><svg class="w-5 h-5" aria-hidden="true"><use href="icons.svg#icon-phone"/></svg> 112</span>
+                    <span data-i18n="police_emergency">Police / Ambulance</span>
+                </a>
+                <a href="tel:08702564888" class="call-tile">
+                    <span class="call-number"><svg class="w-5 h-5" aria-hidden="true"><use href="icons.svg#icon-phone"/></svg></span>
+                    <span data-i18n="college_transport_cell">College office</span>
+                </a>
+            </div>
         </div>
     </div>
 

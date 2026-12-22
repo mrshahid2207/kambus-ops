@@ -43,12 +43,9 @@ body.trip-active #mapContainer, body:has(#activeTripView:not(.hidden)) #mapConta
 /* Actions */
 .driver-action-tile { border: 0 !important; border-radius: 20px !important; box-shadow: 0 1px 2px rgba(15, 37, 48, .05), 0 6px 18px rgba(15, 37, 48, .05) !important; min-height: 84px !important; }
 .driver-action-tile:not(.bg-danger) svg { color: var(--pop-deep) !important; }
-.driver-pretrip-tile { border: 0 !important; box-shadow: 0 1px 2px rgba(15, 37, 48, .05), 0 6px 18px rgba(15, 37, 48, .05) !important; border-radius: 18px !important; }
-.driver-pretrip-tile svg { color: var(--pop-deep) !important; }
 .trip-type-btn { border-width: 2px !important; border-radius: 18px !important; min-height: 66px !important; }
 #startTripBtn, #endTripBtn { border-radius: 16px !important; font-weight: 600; }
 #startTripText { text-transform: none; letter-spacing: 0; }
-.driver-sos-soft-btn { border: 0; border-radius: 18px !important; }
 .kx-card-sub { border: 0 !important; background: #f3f6f6 !important; border-radius: 14px !important; }
 
 /* Dialogs */
@@ -63,3 +60,96 @@ main .uppercase { text-transform: none; letter-spacing: 0; }
 #summaryDetailsContent section > .flex { gap: 12px; align-items: flex-start; }
 #summaryDetailsContent section > .flex > span { min-width: 0; }
 #progressPassedText, #progressRemainingText { flex: none; white-space: nowrap; }
+
+/* Made for drivers who read little: a picture on every choice, large words,
+   one main button per screen, green = go, red = stop or help. */
+button, a, label { touch-action: manipulation; }
+button:active:not(:disabled), .call-tile:active { filter: brightness(.94); }
+.bus-pulse-ring, .animate-pulse { animation: none !important; }
+#routeStatusBadge { display: none !important; }
+body:not(.trip-active) .driver-status-pill { display: none; }
+#cameraModeToggleBtn, #recenterBtn { width: 48px; height: 48px; padding: 0; justify-content: center; }
+#cameraModeToggleBtn span, #recenterBtn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#cameraModeToggleBtn svg, #recenterBtn svg { width: 22px; height: 22px; }
+.driver-question { font-size: 18px; font-weight: 600; color: var(--navy); margin: 0; }
+
+body:not(.trip-active) #mapContainer { height: 24dvh; min-height: 150px; }
+.trip-type-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 104px !important; padding: 12px; font-size: 19px; position: relative; }
+.trip-type-icon { width: 38px; height: 38px; }
+.trip-type-icon.is-sun { color: #c98a12; }
+.trip-type-icon.is-moon { color: #3f6fa8; }
+.trip-type-btn[aria-pressed="true"] .trip-type-icon { color: #ffd98a; }
+.trip-type-btn[aria-pressed="true"]::after, .choice-tile.is-picked::after {
+  content: "\2713"; position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%;
+  background: #fff; color: #173541; font-size: 15px; font-weight: 700; line-height: 24px; text-align: center;
+}
+#startTripBtn { min-height: 72px; padding: 14px 18px; font-size: 20px; line-height: 1.25; background: #1f7a4d; border-radius: 20px !important; }
+#startTripBtn:disabled { background: #dfe7e7; color: #4d646c; font-size: 17px; }
+#startTripBtn:disabled #startTripIcon { display: none; }
+#startTripBtn.is-starting, #startTripBtn.is-starting:disabled { background: #1f7a4d; color: #fff; font-size: 20px; }
+#startTripBtn.is-starting #startTripIcon { display: block; }
+#startTripIcon { width: 26px; height: 26px; }
+
+.next-stop-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#nextStopName { font-size: 27px !important; min-width: 0; overflow-wrap: anywhere; }
+#hearStopBtn { flex: none; width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; display: flex; align-items: center; justify-content: center; }
+#nextStopDistance, #nextStopEta { font-size: 21px !important; font-weight: 600; }
+#nextStopStudentsContainer { font-size: 16px; white-space: normal; flex-shrink: 1; }
+#nextStopStudentsContainer:not(.is-empty-stop) { color: #fff !important; }
+#nextStopStudentsContainer svg { width: 22px; height: 22px; }
+.driver-action-tile { min-height: 92px !important; }
+.driver-action-tile svg { width: 32px !important; height: 32px !important; }
+.tile-label { font-size: 15px; line-height: 1.2; text-align: center; max-width: 100%; }
+#endTripBtn { min-height: 62px; padding: 12px 18px; font-size: 19px; background: #fff; color: #b02a34; border: 2px solid #b02a34; border-radius: 20px !important; }
+#waitStopTitle { font-size: 21px; white-space: normal; }
+#waitCountdownBadge, #waitStudentCount { font-size: 16px; }
+#skipWaitBtn, #completeWaitBtn { min-height: 60px; font-size: 18px; border-radius: 16px; }
+
+/* Picture choices */
+.dialog-title { font-size: 20px; font-weight: 600; line-height: 1.25; margin: 0; }
+.dialog-close { flex: none; width: 48px; height: 48px; border-radius: 50%; background: #f0f5f5; color: #173541; display: flex; align-items: center; justify-content: center; }
+.choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choice-tile { position: relative; min-height: 104px; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  background: #f3f6f6; color: #173541; border: 2px solid transparent; font-size: 16px; font-weight: 600; line-height: 1.2; text-align: center; }
+.choice-icon { width: 42px; height: 42px; color: #8a5f0a; }
+.is-danger .choice-icon { color: #b02a34; }
+.choice-tile.is-picked { background: #8a5f0a; color: #fff; }
+.is-danger .choice-tile.is-picked { background: #b02a34; }
+.choice-tile.is-picked .choice-icon { color: #fff; }
+.detourDelayBtn { min-height: 60px; background: #f3f6f6; color: #173541; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; line-height: 1.15; }
+.detourDelayBtn b { font-size: 21px; font-weight: 600; }
+.detourDelayBtn.is-picked { background: #173541; color: #fff; }
+.dialog-send { width: 100%; min-height: 64px; border-radius: 18px; font-size: 19px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.call-tile { min-height: 68px; padding: 8px; border-radius: 16px; background: #f3f6f6; color: #173541; font-size: 14px; font-weight: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; text-decoration: none; }
+.call-tile.is-urgent { background: #fbeced; color: #b02a34; }
+.call-number { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 600; }
+.scanner-frame { height: 46dvh; max-height: 380px; min-height: 220px; }
+
+/* A tapped button spins until the server has answered */
+.is-busy > svg { display: none; }
+.is-busy::before { content: ""; width: 22px; height: 22px; flex: none; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; animation: driver-spin .8s linear infinite; }
+@keyframes driver-spin { to { transform: rotate(360deg); } }
+
+/* Yes / no questions */
+#kambusSheet h3 { font-size: 21px !important; }
+#kambusSheet p { font-size: 16px !important; line-height: 1.4 !important; }
+#kambusConfirmOk, #kambusConfirmCancel { height: auto !important; min-height: 60px; font-size: 18px; border-radius: 16px !important; }
+
+@media (max-height: 780px) {
+  .trip-type-btn { min-height: 88px !important; }
+  .choice-tile { min-height: 88px; gap: 5px; }
+  .choice-icon { width: 34px; height: 34px; }
+  .driver-action-tile { min-height: 80px !important; }
+  #nextStopName { font-size: 23px !important; }
+}
+#preTripStopCount { display: none; }  /* the stop list below shows it */
+#preTripView > .kx-card:first-of-type .flex > span { flex-shrink: 0; }
+main { padding-bottom: 24px; }
+.trip-type-btn[aria-pressed="true"] { background: #173541 !important; color: #fff !important; border-color: #173541 !important; }
+/* Messages appear over the map, never over End Trip or SOS */
+#kambusToastRegion { bottom: auto !important; top: 78px; }
+#kambusToastRegion strong { font-size: 17px !important; }
+#kambusToastRegion span { font-size: 15px !important; }
+#scannerPlaceholder p { font-size: 16px; }
+@media (min-height: 781px) { body:not(.trip-active) #mapContainer { height: 31dvh; } }
+body:has(#waitRequestCard:not(.hidden)) #kambusToastRegion { top: 270px; }

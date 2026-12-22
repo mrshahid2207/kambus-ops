@@ -383,7 +383,7 @@ describe('Driver Live-Trip Stop Progression & Directional Order', () => {
         assert.match(elements['nextStopOrderBadge'].innerHTML, /No pickups/, 'Next stop card badge must display "No pickups" badge');
         assert.equal(elements['nextStopOrderBadge'].classList.contains('text-slate-600'), true);
         assert.equal(elements['nextStopOrderBadge'].classList.contains('bg-slate-100'), true);
-        assert.match(elements['nextStopStudents'].textContent, /No pickups expected \(All not travelling\)/, 'Students container must clarify all students marked not travelling');
+        assert.match(elements['nextStopStudents'].textContent, /No students here\. No need to stop\./, 'Students container must clarify all students marked not travelling');
         assert.match(elements['progressNextText'].textContent, /\(No pickups\)/, 'Stop progression strip must annotate next stop with (No pickups)');
 
         // --- Case 2: Stop 302 (1 active rider) ---
