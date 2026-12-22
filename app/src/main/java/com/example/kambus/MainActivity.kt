@@ -259,10 +259,14 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
         webView = findViewById(R.id.webView)
         val root = findViewById<View>(R.id.mainRoot)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            // The page ends where the keyboard starts. WebView is told that space is
+            // already taken: newer versions would otherwise move the page up again.
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            if (view.paddingBottom != keyboard) view.setPadding(0, 0, 0, keyboard)
             lastWindowInsets = insets
             pushWindowInsetsToPage(insets)
-            insets
+            if (keyboard > 0) insets.inset(0, 0, 0, keyboard) else insets
         }
         ViewCompat.requestApplyInsets(root)
         tts = TextToSpeech(this, this)
@@ -530,7 +534,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
         )
         val systemBars = activeInsets?.getInsets(WindowInsetsCompat.Type.systemBars())
-        val ime = activeInsets?.getInsets(WindowInsetsCompat.Type.ime())
+        val keyboardOpen = (activeInsets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0) > 0
 
         val left = maxOf(statusBars?.left ?: 0, systemBars?.left ?: 0, activeInsets?.displayCutout?.safeInsetLeft ?: 0)
         val statusBarFallback = resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -547,11 +551,11 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val top = if (rawTop > 0) rawTop else (32 * density).toInt()
 
         val right = maxOf(statusBars?.right ?: 0, systemBars?.right ?: 0, activeInsets?.displayCutout?.safeInsetRight ?: 0)
-        val bottom = maxOf(
+        // With the keyboard open the page already stops above it (see onCreate).
+        val bottom = if (keyboardOpen) 0 else maxOf(
             statusBars?.bottom ?: 0,
             systemBars?.bottom ?: 0,
-            activeInsets?.displayCutout?.safeInsetBottom ?: 0,
-            ime?.bottom ?: 0
+            activeInsets?.displayCutout?.safeInsetBottom ?: 0
         )
         fun cssPx(value: Int) = "${value / density}px"
         webView.evaluateJavascript(
@@ -562,6 +566,14 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 root.style.setProperty('--safe-bottom','${cssPx(bottom)}');
                 root.style.setProperty('--safe-left','${cssPx(left)}');
                 root.classList.add('kambus-native-app');
+                var wasOpen = root.classList.contains('kambus-keyboard');
+                root.classList.toggle('kambus-keyboard', $keyboardOpen);
+                if (wasOpen === $keyboardOpen) return;
+                window.dispatchEvent(new Event('kambus-keyboard'));
+                if ($keyboardOpen) setTimeout(function(){
+                    var field = document.activeElement;
+                    if (field && field.matches('input, textarea, select')) field.scrollIntoView({ block: 'center' });
+                }, 150);
             })();""".trimIndent(),
             null
         )

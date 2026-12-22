@@ -1132,7 +1132,7 @@
     function setupKeyboardListener() {
         function checkKeyboard() {
             if (window.visualViewport) {
-                const isKeyboard = window.visualViewport.height < window.innerHeight - 120 || window.visualViewport.height < 550;
+                const isKeyboard = document.documentElement.classList.contains("kambus-keyboard") || window.visualViewport.height < window.innerHeight - 120 || window.visualViewport.height < 550;
                 if (isKeyboard) {
                     document.body.classList.add("keyboard-open");
                 } else {
@@ -1145,6 +1145,7 @@
             window.visualViewport.addEventListener("resize", checkKeyboard);
             window.visualViewport.addEventListener("scroll", checkKeyboard);
         }
+        window.addEventListener("kambus-keyboard", checkKeyboard);
         window.addEventListener("resize", () => {
             if (!window.visualViewport) {
                 if (window.innerHeight < 550) {
