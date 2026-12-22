@@ -2865,79 +2865,91 @@
         }
     }
 
-    function getAnnouncementStyle(templateType) {
-        const type = String(templateType || "").toUpperCase();
-        if (type === "CUSTOM") {
-            
     // =========================================================================
-    // SECTION 20: FLEET AI VOICE ASSISTANT (WEBSPEECH STT + TTS + PROPOSE/CONFIRM)
+    // SECTION 20: FLEET AI VOICE ASSISTANT (PHONE SPEECH + TTS + PROPOSE/CONFIRM)
     // =========================================================================
 
     let aiSpeechRecognition = null;
     let isAiListening = false;
     let isAiSpeechMuted = localStorage.getItem("kambus_ai_speech_muted") === "true";
-    let pendingActionMap = new Map(); // token -> proposal object
+    let aiLang = ["en", "te", "hi"].includes(localStorage.getItem("kambus_ai_lang")) ? localStorage.getItem("kambus_ai_lang") : "en";
+    let aiVoiceTurn = false; // the current request came from the microphone
+
+    const AI_LANG_TAGS = { en: "en-IN", te: "te-IN", hi: "hi-IN" };
+    const AI_UI_TEXT = {
+        listening: { en: "Listening... Speak your request", te: "వింటున్నాను... మీ అభ్యర్థన చెప్పండి", hi: "सुन रहा हूँ... अपना अनुरोध बोलिए" },
+        placeholder: { en: "Ask a question or give an order...", te: "ప్రశ్న అడగండి లేదా ఆదేశం ఇవ్వండి...", hi: "सवाल पूछिए या आदेश दीजिए..." },
+        sayYes: { en: "Say \u201cyes\u201d or tap Confirm. Expires in 5 minutes.", te: "\u201cఅవును\u201d అనండి లేదా Confirm నొక్కండి. 5 నిమిషాల్లో గడువు ముగుస్తుంది.", hi: "\u201cहाँ\u201d कहिए या Confirm दबाइए। 5 मिनट में समाप्त।" },
+        noMic: { en: "Voice input is not available here. Please type your request.", te: "ఇక్కడ వాయిస్ అందుబాటులో లేదు. దయచేసి టైప్ చేయండి.", hi: "यहाँ आवाज़ उपलब्ध नहीं है। कृपया टाइप कीजिए।" },
+    };
+    const aiText = (key) => (AI_UI_TEXT[key][aiLang] || AI_UI_TEXT[key].en);
+
+    // The phone's own recognizer through the native bridge (the WebView has no
+    // Web Speech API); in a desktop browser, the Web Speech API if present.
+    function nativeSpeech() {
+        const s = window.AndroidSpeech;
+        try {
+            return s && typeof s.start === "function" && s.isAvailable() ? s : null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    window.KambusSpeech = {
+        _event(ev) {
+            if (!ev || !ev.type) return;
+            const input = document.getElementById("aiTextInput");
+            const statusText = document.getElementById("aiVoiceStatusText");
+            if (ev.type === "start") {
+                isAiListening = true;
+                updateAiListeningUI(true);
+            } else if (ev.type === "partial") {
+                if (input) input.value = ev.text || "";
+                if (statusText && ev.text) statusText.textContent = "\u201c" + ev.text + "\u201d";
+            } else if (ev.type === "result") {
+                isAiListening = false;
+                updateAiListeningUI(false);
+                const text = (ev.text || "").trim();
+                if (text) {
+                    if (input) input.value = "";
+                    handleAiQuerySubmission(text, true);
+                }
+            } else if (ev.type === "error") {
+                isAiListening = false;
+                updateAiListeningUI(false);
+                if (ev.message) renderAiSystemMessage(ev.message);
+            } else if (ev.type === "end") {
+                isAiListening = false;
+                updateAiListeningUI(false);
+            }
+        },
+    };
 
     function initAiSpeechRecognition() {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) {
-            console.warn("[Admin AI] Web Speech Recognition is not supported in this browser.");
-            return null;
-        }
+        if (!SpeechRecognition) return null;
 
         const recognizer = new SpeechRecognition();
         recognizer.continuous = false;
         recognizer.interimResults = true;
-        recognizer.lang = "en-IN"; // English (India / Global fallback)
 
-        recognizer.onstart = () => {
-            isAiListening = true;
-            updateAiListeningUI(true);
-        };
-
+        recognizer.onstart = () => window.KambusSpeech._event({ type: "start" });
         recognizer.onresult = (event) => {
-            let interimTranscript = "";
-            let finalTranscript = "";
-
+            let interim = "";
+            let final = "";
             for (let i = event.resultIndex; i < event.results.length; ++i) {
                 const item = event.results[i];
-                if (item.isFinal) {
-                    finalTranscript += item[0].transcript;
-                } else {
-                    interimTranscript += item[0].transcript;
-                }
+                if (item.isFinal) final += item[0].transcript;
+                else interim += item[0].transcript;
             }
-
-            const input = document.getElementById("aiTextInput");
-            const statusText = document.getElementById("aiVoiceStatusText");
-            const currentText = (finalTranscript || interimTranscript).trim();
-
-            if (input && currentText) {
-                input.value = currentText;
-            }
-            if (statusText && currentText) {
-                statusText.textContent = '"' + currentText + '"';
-            }
-
-            if (finalTranscript.trim()) {
-                handleAiQuerySubmission(finalTranscript.trim(), true);
-            }
+            if (final.trim()) window.KambusSpeech._event({ type: "result", text: final.trim() });
+            else if (interim.trim()) window.KambusSpeech._event({ type: "partial", text: interim.trim() });
         };
-
         recognizer.onerror = (event) => {
-            console.warn("[Admin AI] Speech Recognition error:", event.error);
-            isAiListening = false;
-            updateAiListeningUI(false);
-            if (event.error !== "no-speech" && event.error !== "aborted") {
-                renderAiSystemMessage("Microphone error: " + (event.error || "Unable to capture audio."));
-            }
+            const quiet = event.error === "no-speech" || event.error === "aborted";
+            window.KambusSpeech._event({ type: "error", message: quiet ? "" : "Microphone error: " + (event.error || "unable to capture audio.") });
         };
-
-        recognizer.onend = () => {
-            isAiListening = false;
-            updateAiListeningUI(false);
-        };
-
+        recognizer.onend = () => window.KambusSpeech._event({ type: "end" });
         return recognizer;
     }
 
@@ -2948,51 +2960,75 @@
 
         if (listening) {
             if (statusBar) statusBar.classList.remove("hidden");
-            if (statusText) statusText.textContent = "Listening... Speak your request";
+            if (statusText) statusText.textContent = aiText("listening");
             if (micBtn) {
                 micBtn.classList.remove("text-teal-300", "bg-navy");
                 micBtn.classList.add("bg-red-600", "text-white", "animate-pulse");
+                micBtn.setAttribute("aria-pressed", "true");
             }
         } else {
             if (statusBar) statusBar.classList.add("hidden");
             if (micBtn) {
                 micBtn.classList.remove("bg-red-600", "text-white", "animate-pulse");
                 micBtn.classList.add("bg-navy", "text-teal-300");
+                micBtn.setAttribute("aria-pressed", "false");
             }
         }
     }
 
     function toggleListeningAi() {
-        if (!aiSpeechRecognition) {
-            aiSpeechRecognition = initAiSpeechRecognition();
-        }
-
-        if (!aiSpeechRecognition) {
-            alert("Speech recognition is not supported in this browser. Please type your query.");
-            return;
-        }
-
         if (isAiListening) {
             stopListeningAi();
-        } else {
-            // Cancel any ongoing speech synthesis before listening
-            cancelAiSpeech();
-            try {
-                aiSpeechRecognition.start();
-            } catch (err) {
-                console.warn("[Admin AI] Could not start speech recognition:", err);
-            }
+            return;
+        }
+        cancelAiSpeech();
+        const native = nativeSpeech();
+        if (native) {
+            native.start(aiLang);
+            return;
+        }
+        if (!aiSpeechRecognition) aiSpeechRecognition = initAiSpeechRecognition();
+        if (!aiSpeechRecognition) {
+            renderAiSystemMessage(aiText("noMic"));
+            return;
+        }
+        aiSpeechRecognition.lang = AI_LANG_TAGS[aiLang];
+        try {
+            aiSpeechRecognition.start();
+        } catch (err) {
+            console.warn("[Admin AI] Could not start speech recognition:", err);
         }
     }
 
     function stopListeningAi() {
+        const native = nativeSpeech();
+        if (native && isAiListening) {
+            try { native.cancel(); } catch (_) {}
+        }
         if (aiSpeechRecognition && isAiListening) {
-            try {
-                aiSpeechRecognition.stop();
-            } catch (_) {}
+            try { aiSpeechRecognition.stop(); } catch (_) {}
         }
         isAiListening = false;
         updateAiListeningUI(false);
+    }
+
+    function setAiLanguage(lang) {
+        if (!AI_LANG_TAGS[lang]) return;
+        aiLang = lang;
+        localStorage.setItem("kambus_ai_lang", lang);
+        updateAiLanguageUI();
+    }
+
+    function updateAiLanguageUI() {
+        document.querySelectorAll("[data-ai-lang]").forEach((btn) => {
+            const on = btn.getAttribute("data-ai-lang") === aiLang;
+            btn.setAttribute("aria-pressed", on ? "true" : "false");
+            btn.classList.toggle("bg-white", on);
+            btn.classList.toggle("text-navy", on);
+            btn.classList.toggle("text-slate-300", !on);
+        });
+        const input = document.getElementById("aiTextInput");
+        if (input) input.placeholder = aiText("placeholder");
     }
 
     function toggleAiSpeechMute() {
@@ -3022,29 +3058,37 @@
         }
     }
 
-    function speakAiAnswer(text) {
-        if (isAiSpeechMuted) return;
-        if (!("speechSynthesis" in window)) return;
+    function speakableText(text) {
+        return String(text || "")
+            .replace(/confirmation token [A-Za-z0-9_-]+/gi, "")
+            .replace(/[#*_`]/g, "")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
 
+    function speakAiAnswer(text, lang = aiLang) {
+        if (isAiSpeechMuted) return;
+        const speakable = speakableText(text);
+        if (!speakable) return;
         cancelAiSpeech();
 
-        // Clean up markdown/token artifacts for smooth speech readout
-        let speakable = text.replace(/confirmation token [A-Za-z0-9_-]+/gi, "")
-            .replace(/[#*_`]/g, "")
-            .replace(/s+/g, " ")
-            .trim();
-
-        if (!speakable) return;
-
+        // Phone voice first (it has Telugu and Hindi on most Android phones).
+        const tts = window.AndroidTTS;
+        if (tts && typeof tts.speakIn === "function") {
+            try {
+                if (tts.speakIn(speakable, lang)) return;
+            } catch (_) {}
+        }
+        if (!("speechSynthesis" in window)) return;
         const utterance = new SpeechSynthesisUtterance(speakable);
-        utterance.lang = "en-IN";
-        utterance.rate = 1.0;
-        utterance.pitch = 1.0;
-
+        utterance.lang = AI_LANG_TAGS[lang] || "en-IN";
         window.speechSynthesis.speak(utterance);
     }
 
     function cancelAiSpeech() {
+        try {
+            if (window.AndroidTTS && typeof window.AndroidTTS.stop === "function") window.AndroidTTS.stop();
+        } catch (_) {}
         if ("speechSynthesis" in window && window.speechSynthesis.speaking) {
             window.speechSynthesis.cancel();
         }
@@ -3063,6 +3107,7 @@
         });
 
         updateAiMuteIcon();
+        updateAiLanguageUI();
         const input = document.getElementById("aiTextInput");
         if (input && window.innerWidth >= 640) {
             input.focus();
@@ -3114,52 +3159,67 @@
     async function handleAiQuerySubmission(questionText, isVoiceInitiated = false) {
         if (!questionText || !questionText.trim()) return;
         const cleanQuestion = questionText.trim();
+        aiVoiceTurn = isVoiceInitiated;
 
-        // Stop active listening once query is submitted
         stopListeningAi();
-
-        // Render user question bubble
         renderAiUserMessage(cleanQuestion);
-
-        // Show typing indicator in feed
         const loadingBubbleId = renderAiLoadingIndicator();
 
         try {
-            const token = getToken();
             const response = await fetch(applyCampusScope(API_BASE + "/admin/ai/query"), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    "Authorization": "Bearer " + token
+                    "Authorization": "Bearer " + getToken()
                 },
-                body: JSON.stringify({ question: cleanQuestion })
+                body: JSON.stringify({ question: cleanQuestion, lang: aiLang })
             });
 
             removeAiElement(loadingBubbleId);
 
             if (!response.ok) {
                 const errData = await response.json().catch(() => ({}));
-                const errMsg = errData.detail || "Unable to process AI query.";
-                renderAiSystemMessage("Error: " + errMsg);
+                renderAiSystemMessage("Error: " + (errData.detail || "Unable to process the request."));
                 return;
             }
 
             const data = await response.json();
-            const answer = data.answer || "No response received.";
-
-            // Render AI Response Card
-            renderAiResponseCard(answer);
-
-            // Audio readout: ONLY if voice initiated and not muted
-            if (isVoiceInitiated && !isAiSpeechMuted) {
-                speakAiAnswer(answer);
+            // A spoken "yes"/"no" settles the proposal card that is on screen.
+            // The card then shows the outcome itself, so no second reply bubble.
+            const settled = (data.intent === "confirm" || data.intent === "cancel") && settleOpenProposalCards(data);
+            if (!settled) renderAiResponseCard(data);
+            if (data.intent === "confirm" && /^Done/.test(data.answer || "")) {
+                refreshRelevantDatasetsAfterAiAction();
             }
-
+            if (isVoiceInitiated && !isAiSpeechMuted) {
+                speakAiAnswer(data.speech || data.reply || data.answer, data.lang || aiLang);
+            }
         } catch (err) {
             removeAiElement(loadingBubbleId);
             console.error("[Admin AI] Query failed:", err);
             renderAiSystemMessage("Network connection error. Please try again.");
         }
+    }
+
+    function settleOpenProposalCards(data) {
+        const open = document.querySelectorAll("[data-ai-pending]");
+        if (!open.length) return false;
+        const ok = data.intent === "confirm" && /^Done/.test(data.answer || "");
+        // Voice confirms the latest proposal; older open cards stay as they are.
+        const card = open[open.length - 1];
+        card.removeAttribute("data-ai-pending");
+        if (ok) {
+            card.className = "mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center gap-2";
+            card.innerHTML = `<span class="font-bold text-emerald-900">${escapeHtml(data.reply || "Done.")}</span>`;
+        } else if (data.intent === "cancel") {
+            card.className = "mt-2 p-2 rounded-lg bg-slate-100 text-slate-500 text-[11px] italic";
+            card.textContent = data.reply || "Cancelled.";
+        } else {
+            // e.g. the run failed: keep the card and show the reason as a reply.
+            card.setAttribute("data-ai-pending", "");
+            return false;
+        }
+        return true;
     }
 
     function renderAiUserMessage(text) {
@@ -3207,42 +3267,27 @@
         scrollAiFeedToBottom();
     }
 
-    function renderAiResponseCard(answerText) {
+    function renderAiResponseCard(data) {
         const feed = document.getElementById("aiTranscriptFeed");
         if (!feed) return;
+        if (typeof data === "string") data = { answer: data, reply: data };
 
-        // Check if this response contains a pending action proposal with a token
-        // Regex matches standard tokens generated by AIPendingAction (alphanumeric/dash/underscore >= 16 chars)
-        const tokenMatch = answerText.match(/confirmation token\s+([A-Za-z0-9_-]{16,})/i);
-        const token = tokenMatch ? tokenMatch[1] : null;
-
-        let displayBody = answerText;
-        let proposalSummary = "";
-
-        if (token) {
-            // Extract the proposed summary before the confirmation sentence
-            const proposedMatch = answerText.match(/Proposed:\s*([^.]+)/i);
-            proposalSummary = proposedMatch ? proposedMatch[1].trim() : "Operational database change proposed";
-            // Strip out raw token from prose body so card stays clean
-            displayBody = answerText.replace(/To confirm,.*confirmation token\s+[A-Za-z0-9_-]+[.]?/i, "").trim();
-        }
-
+        const pending = data.pending_action || null;
+        const token = pending ? pending.token : null;
+        const displayBody = data.reply || data.answer || "";
         const card = document.createElement("div");
         card.className = "flex justify-start";
 
         let confirmActionCardHtml = "";
         if (token) {
             confirmActionCardHtml = `
-                <div class="mt-2.5 p-3 rounded-xl bg-amber-50/80 border border-amber-300 text-amber-950 space-y-2">
+                <div data-ai-pending="${escapeHtml(token)}" class="mt-2.5 p-3 rounded-xl bg-amber-50/80 border border-amber-300 text-amber-950 space-y-2">
                     <div class="flex items-center gap-1.5 font-bold text-[11px] text-amber-900 uppercase tracking-wider">
                         <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                         Confirmation Required
                     </div>
-                    <p class="text-[12px] font-semibold text-amber-950 leading-snug">
-                        ${escapeHtml(proposalSummary)}
-                    </p>
                     <p class="text-[10px] text-amber-800 leading-tight">
-                        Requires physical tap to execute. Expires in 5 minutes.
+                        ${escapeHtml(aiText("sayYes"))}
                     </p>
                     <div class="pt-1 flex items-center gap-2">
                         <button type="button" onclick="window.KambusAdmin.confirmAiAction(${jsArg(token)}, this)" class="flex-1 py-2 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
@@ -3264,11 +3309,11 @@
                         <svg class="w-3 h-3 text-teal-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                         KAMBUS Fleet Intelligence
                     </span>
-                    <button type="button" onclick="window.KambusAdmin.repeatAiSpeech(this)" data-speech="${escapeHtml(displayBody)}" class="hover:text-teal-600 transition" title="Listen again">
+                    <button type="button" onclick="window.KambusAdmin.repeatAiSpeech(this)" data-speech="${escapeHtml(data.speech || displayBody)}" data-lang="${escapeHtml(data.lang || aiLang)}" class="hover:text-teal-600 transition" title="Listen again">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
                     </button>
                 </div>
-                <div class="text-[12px] leading-relaxed text-ink space-y-1">
+                <div class="text-[12px] leading-relaxed text-ink space-y-1${token ? " font-semibold" : ""}">
                     ${formatAiResponseMarkdown(displayBody)}
                 </div>
                 ${confirmActionCardHtml}
@@ -3297,8 +3342,25 @@
         if (!btn) return;
         const speechText = btn.getAttribute("data-speech");
         if (speechText) {
-            speakAiAnswer(speechText);
+            speakAiAnswer(speechText, btn.getAttribute("data-lang") || aiLang);
         }
+    }
+
+    function aiProposalCard(buttonElem) {
+        return (buttonElem && (buttonElem.closest("[data-ai-pending]") || buttonElem.parentElement)) || null;
+    }
+
+    async function postAiDecision(path, token) {
+        const response = await fetch(applyCampusScope(API_BASE + path), {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + getToken()
+            },
+            body: JSON.stringify({ token: token, lang: aiLang })
+        });
+        const data = await response.json().catch(() => ({}));
+        return { ok: response.ok, data };
     }
 
     async function confirmAiAction(token, buttonElem) {
@@ -3310,45 +3372,27 @@
         }
 
         try {
-            const apiToken = getToken();
-            // Call dedicated deterministic endpoint POST /admin/ai/confirm-action
-            // Bypasses Gemini completely to guarantee exact execution without LLM-dependency
-            const response = await fetch(applyCampusScope(API_BASE + "/admin/ai/confirm-action"), {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": "Bearer " + apiToken
-                },
-                body: JSON.stringify({ token: token })
-            });
-
-            if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                renderAiSystemMessage("Execution failed: " + (errData.detail || "Unable to confirm action."));
+            // Runs exactly the stored proposal; no language model is involved.
+            const { ok, data } = await postAiDecision("/admin/ai/confirm-action", token);
+            if (!ok) {
+                renderAiSystemMessage("Execution failed: " + (data.detail || "Unable to confirm action."));
                 if (buttonElem) buttonElem.disabled = false;
                 return;
             }
-
-            const data = await response.json();
             clearResponseCache();
             schedulePreload();
             const resultMsg = data.message || "Action confirmed successfully.";
-
-            // Replace proposal card with verified success state
-            if (buttonElem) {
-                const container = buttonElem.closest(".bg-amber-50\/80") || buttonElem.parentElement;
-                if (container) {
-                    container.className = "mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center gap-2";
-                    container.innerHTML = `
-                        <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                        <span class="font-bold text-emerald-900">${escapeHtml(resultMsg)}</span>
-                    `;
-                }
+            const container = aiProposalCard(buttonElem);
+            if (container) {
+                container.removeAttribute("data-ai-pending");
+                container.className = "mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center gap-2";
+                container.innerHTML = `
+                    <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    <span class="font-bold text-emerald-900">${escapeHtml(resultMsg)}</span>
+                `;
             }
-
-            // Refresh background operational datasets to reflect the executed change
+            if (aiVoiceTurn) speakAiAnswer(data.speech || resultMsg, data.lang || aiLang);
             refreshRelevantDatasetsAfterAiAction();
-
         } catch (err) {
             console.error("[Admin AI] Action confirmation failed:", err);
             renderAiSystemMessage("Network error during action execution.");
@@ -3356,13 +3400,19 @@
         }
     }
 
-    function cancelAiAction(token, buttonElem) {
-        if (buttonElem) {
-            const container = buttonElem.closest(".bg-amber-50\/80") || buttonElem.parentElement;
-            if (container) {
-                container.className = "mt-2 p-2 rounded-lg bg-slate-100 text-slate-500 text-[11px] italic";
-                container.innerHTML = "Action proposal dismissed by operator.";
-            }
+    async function cancelAiAction(token, buttonElem) {
+        const container = aiProposalCard(buttonElem);
+        if (container) {
+            container.removeAttribute("data-ai-pending");
+            container.className = "mt-2 p-2 rounded-lg bg-slate-100 text-slate-500 text-[11px] italic";
+            container.textContent = "Action proposal dismissed by operator.";
+        }
+        if (!token) return;
+        try {
+            // Tell the server too, so a later "yes" cannot run it.
+            await postAiDecision("/admin/ai/cancel-action", token);
+        } catch (err) {
+            console.warn("[Admin AI] Could not cancel on the server:", err);
         }
     }
 
@@ -3387,7 +3437,10 @@
         }
     }
 
-    return { className: "announcement-card--general", icon: "bullhorn", label: "Custom" };
+    function getAnnouncementStyle(templateType) {
+        const type = String(templateType || "").toUpperCase();
+        if (type === "CUSTOM") {
+            return { className: "announcement-card--general", icon: "bullhorn", label: "Custom" };
         }
         if (["TEMPLATE_C", "TEMPLATE_H"].includes(type)) {
             return { className: "announcement-card--urgent", icon: "alert", label: "Heads up" };
@@ -6650,7 +6703,20 @@
         loadSessions,
         forceLogoutSession,
         filterSessionsByRole,
-        filterSessionsSearch
+        filterSessionsSearch,
+        // Voice assistant drawer
+        openAiAssistantDrawer,
+        closeAiAssistantDrawer,
+        toggleAiAssistantDrawer,
+        askAiPreset,
+        handleAiTextSubmit,
+        toggleListeningAi,
+        stopListeningAi,
+        toggleAiSpeechMute,
+        setAiLanguage,
+        repeatAiSpeech,
+        confirmAiAction,
+        cancelAiAction
     };
 
 })();

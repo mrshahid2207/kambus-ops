@@ -246,3 +246,12 @@ describe('admin wording', () => {
         assert.equal(withBusWord('Ramesh has reported a problem'), 'Ramesh has reported a problem');
     });
 });
+
+test('every KambusAdmin function used by a button is available to the page', () => {
+    const js = read('admin.js'), html = read('admin.html');
+    const start = js.indexOf('window.KambusAdmin = {');
+    const shared = new Set(js.slice(start + 22, js.indexOf('};', start)).match(/\w+/g));
+    for (const [, name] of js.matchAll(/window\.KambusAdmin\.(\w+)\s*=[^=]/g)) shared.add(name);
+    const used = new Set([...(html + js).matchAll(/KambusAdmin\??\.(\w+)/g)].map(m => m[1]));
+    assert.deepEqual([...used].filter(name => !shared.has(name)), []);
+});

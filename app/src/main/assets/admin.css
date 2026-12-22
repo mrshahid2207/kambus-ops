@@ -125,3 +125,16 @@ button, a, label { touch-action: manipulation; }
 [data-modal="true"] .uppercase:not(input) { text-transform: none !important; letter-spacing: 0 !important; }
 [data-modal="true"] span.uppercase { font-size: 13px !important; }
 @media (max-width: 700px) { .kx-stack-table tbody td.kx-pick { top: 4px; right: 8px; } }
+
+/* AI assistant */
+#aiAssistantBackdrop, #aiAssistantDrawer { z-index: 1200; }
+#aiAssistantDrawer { padding-top: var(--safe-top, 0px); padding-bottom: var(--safe-bottom, 0px); background: linear-gradient(#173541 calc(var(--safe-top, 0px) + 40px), #fff 0); }
+#aiAssistantDrawer .uppercase { text-transform: none !important; letter-spacing: 0 !important; }
+#aiTranscriptFeed { background: #f4f7f7; font-size: 14px; }
+#aiTranscriptFeed p, #aiTranscriptFeed div { font-size: 14px !important; }
+#aiTranscriptFeed button { min-height: 40px; padding: 8px 12px; font-size: 13.5px !important; border-radius: 12px; }
+#aiMuteToggleBtn, #aiAssistantDrawer [aria-label="Close Assistant"] { width: 42px; height: 42px; }
+#aiAssistantDrawer [data-ai-lang] { min-height: 38px; padding: 0 12px; font-size: 13.5px; }
+#aiMicBtn, #aiSendBtn { width: 48px; height: 48px; border-radius: 50%; }
+#aiMicBtn svg, #aiSendBtn svg { width: 21px; height: 21px; }
+#aiTextInput { min-width: 0; min-height: 48px; }

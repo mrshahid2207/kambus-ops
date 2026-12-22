@@ -1036,8 +1036,10 @@ function speakVoiceAnnouncement(text, priority = 1) {
         try {
             if (priority === 1 && typeof window.AndroidTTS.isSpeaking === "function" && window.AndroidTTS.isSpeaking()) return;
             // speakIn picks the Hindi/Telugu voice; older app builds only have speak.
-            if (typeof window.AndroidTTS.speakIn === "function") window.AndroidTTS.speakIn(text, getVoiceLangCode());
-            else window.AndroidTTS.speak(text);
+            // speakIn answers false when the phone has no voice for that language.
+            const spoken = typeof window.AndroidTTS.speakIn === "function"
+                && window.AndroidTTS.speakIn(text, getVoiceLangCode().split("-")[0]) !== false;
+            if (!spoken) window.AndroidTTS.speak(text);
         } catch (_) {}
     }
 }
