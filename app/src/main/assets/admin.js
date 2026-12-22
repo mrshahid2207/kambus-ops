@@ -2084,7 +2084,7 @@
 
     async function permanentlyDeleteStudent(studentId, rollNumber) {
         const confirmed = await confirm(
-            `Permanently delete student ${rollNumber}? This cannot be undone and will release their roll number, phone, and email.`
+            `Permanently delete student ${rollNumber}? This also deletes their complaints, messages and requests, and frees their roll number, phone and email. It cannot be undone.`
         );
         if (!confirmed) return;
         try {
