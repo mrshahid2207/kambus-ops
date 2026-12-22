@@ -47,7 +47,7 @@ class TripLocationService : Service(), LocationListener {
         private const val NOTIFICATION_ID = 4101
         private const val MIN_SEND_INTERVAL_MS = 5_000L
         private const val MIN_UPDATE_INTERVAL_MS = 4_000L
-        private const val MIN_UPDATE_DISTANCE_M = 5f
+        private const val MIN_UPDATE_DISTANCE_M = 0f
 
         /** Set by MainActivity in onStart/onStop; false when no screen is showing. */
         @Volatile

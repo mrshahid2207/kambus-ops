@@ -15,6 +15,8 @@
     let activeSection = "dashboard";
     let liveMap = null;
     let liveBusMarkers = {};
+    let liveTrafficLayer = null;
+    let liveMapFitted = false;
     let liveTrackingInterval = null;
     let stopPickerMap = null;
     let stopPickerMarker = null;
@@ -4523,6 +4525,7 @@
 
             // Track which bus IDs are still active this poll cycle
             const activeBusIds = new Set();
+            const jams = [];
 
             buses.forEach(bus => {
                 const isActive = bus.trip_status === "active" &&
@@ -4535,6 +4538,10 @@
 
                     const lat = bus.latest_location.latitude;
                     const lng = bus.latest_location.longitude;
+
+                    const traffic = bus.traffic || null;
+                    const delay = window.KambusTraffic?.delayMinutes(traffic) || 0;
+                    if (traffic?.status === "ready") jams.push(...(traffic.jams || []));
 
                     const busIcon = L.divIcon({
                         className: "",
@@ -4552,9 +4559,10 @@
                                 box-shadow: 0 3px 8px rgba(0,0,0,0.35);
                             ">
                                 <span>Bus ${escapeHtml(bus.bus_number)}</span>
+                                ${delay ? `<span style="background:#fdf0d9;color:#7a4a06;border-radius:7px;padding:1px 6px;">${delay} min delay</span>` : ""}
                             </div>
                         `,
-                        iconSize: [90, 28]
+                        iconSize: [delay ? 160 : 90, 28]
                     });
 
                     if (liveBusMarkers[bus.bus_id]) {
@@ -4567,6 +4575,18 @@
                     }
                 }
             });
+
+            // Open on the running buses once; after that the admin moves the map.
+            const points = Object.values(liveBusMarkers).map(m => m.getLatLng());
+            if (!liveMapFitted && points.length) {
+                liveMapFitted = true;
+                liveMap.fitBounds(L.latLngBounds([...points, COLLEGE_COORDS]), { padding: [60, 60], maxZoom: 15 });
+            }
+
+            if (window.KambusTraffic) {
+                if (!liveTrafficLayer) liveTrafficLayer = L.layerGroup().addTo(liveMap);
+                window.KambusTraffic.draw(L, liveTrafficLayer, { status: "ready", jams });
+            }
 
             // Remove markers for buses that are no longer active
             Object.keys(liveBusMarkers).forEach(busId => {
@@ -5034,7 +5054,7 @@
             container.innerHTML = alerts.map(a => {
                 const isBreakdown = a.type === "bus_breakdown";
                 const isSos = a.type === "emergency_sos";
-                const isDetour = a.type === "detour_alert";
+                const isDetour = a.type === "detour_alert" || a.type === "delay_alert";
                 const cardStyle = isBreakdown
                     ? "bg-danger/10 border-danger/40 ring-1 ring-danger/20"
                     : (isSos ? "bg-danger/10 border-danger/30" : (isDetour ? "bg-warn/10 border-warn/30" : ""));
@@ -5328,6 +5348,9 @@
                     } else if (data.type === "detour_alert") {
                         showToast("warning", data.title || "Route Detour Reported", data.message);
                         loadDashboard();
+                        loadAlerts();
+                    } else if (data.type === "delay_alert") {
+                        showToast("warning", data.title || "Bus delayed", data.message);
                         loadAlerts();
                     } else if (data.title || data.message) {
                         showToast("info", data.title || "KAMBUS Update", data.message);

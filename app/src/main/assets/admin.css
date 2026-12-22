@@ -138,3 +138,7 @@ button, a, label { touch-action: manipulation; }
 #aiMicBtn, #aiSendBtn { width: 48px; height: 48px; border-radius: 50%; }
 #aiMicBtn svg, #aiSendBtn svg { width: 21px; height: 21px; }
 #aiTextInput { min-width: 0; min-height: 48px; }
+
+.map-legend { display: flex; gap: 18px; font-size: 13px; color: #52707a; }
+.map-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.map-legend i { width: 22px; height: 6px; border-radius: 3px; }
