@@ -9,7 +9,8 @@
 
     const API_BASE = "https://kambus-backend.onrender.com";
     const WS_BASE = "wss://kambus-backend.onrender.com";
-    const COLLEGE_COORDS = [18.054145359568437, 79.53558731724873];
+    // Only where a map opens when it has nothing better to show.
+    const DEFAULT_MAP_CENTER = [18.054145359568437, 79.53558731724873];
 
     // State Variables
     let activeSection = "dashboard";
@@ -850,7 +851,7 @@
         };
         updateAddStopModeButtons();
         document.getElementById("addStopModal")?.classList.remove("hidden");
-        setTimeout(() => initStopMapPicker(17.985, 79.595), 150);
+        setTimeout(() => initStopMapPicker(), 150);
     }
 
     // =========================================================================
@@ -2813,8 +2814,8 @@
         const container = document.getElementById("editStopPickerMapContainer");
         if (!container) return;
 
-        const lat = Number.isFinite(defaultLat) ? defaultLat : COLLEGE_COORDS[0];
-        const lng = Number.isFinite(defaultLng) ? defaultLng : COLLEGE_COORDS[1];
+        const lat = Number.isFinite(defaultLat) ? defaultLat : (collegeCoords() || DEFAULT_MAP_CENTER)[0];
+        const lng = Number.isFinite(defaultLng) ? defaultLng : (collegeCoords() || DEFAULT_MAP_CENTER)[1];
 
         if (!editStopPickerMap) {
             editStopPickerMap = L.map("editStopPickerMapContainer").setView([lat, lng], 14);
@@ -3556,8 +3557,8 @@
         const container = document.getElementById("stopPickerMapContainer");
         if (!container) return;
 
-        const lat = defaultLat || COLLEGE_COORDS[0];
-        const lng = defaultLng || COLLEGE_COORDS[1];
+        const lat = defaultLat || (collegeCoords() || DEFAULT_MAP_CENTER)[0];
+        const lng = defaultLng || (collegeCoords() || DEFAULT_MAP_CENTER)[1];
 
         if (!stopPickerMap) {
             stopPickerMap = L.map("stopPickerMapContainer").setView([lat, lng], 13);
@@ -3885,7 +3886,7 @@
             if (!container) return;
 
             if (!routeMap) {
-                routeMap = L.map("routePreviewMap").setView(COLLEGE_COORDS, 13);
+                routeMap = L.map("routePreviewMap").setView(collegeCoords() || DEFAULT_MAP_CENTER, 13);
                 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
                     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
                     maxZoom: 19
@@ -3899,13 +3900,8 @@
             routeMapLayers = [];
 
             // Add College Pin
-            const collegeIcon = L.divIcon({
-                className: "",
-                html: `<div style="background:var(--navy);color:#fff;border-radius:4px;padding:4px 8px;font-size:11px;font-weight:700;border:1px solid var(--line);display:flex;align-items:center;gap:4px;"><svg style="width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;"><use href="icons.svg#icon-kambus"/></svg> College</div>`,
-                iconSize: [110, 24]
-            });
-            const collegeMarker = L.marker(COLLEGE_COORDS, { icon: collegeIcon }).addTo(routeMap);
-            routeMapLayers.push(collegeMarker);
+            const collegeAt = collegeCoords();
+            if (collegeAt) routeMapLayers.push(L.marker(collegeAt, { icon: collegePinIcon() }).addTo(routeMap));
 
             const stops = route.stops || [];
             const latLngs = [];
@@ -3924,7 +3920,7 @@
             });
 
             if (latLngs.length > 0) {
-                latLngs.push(COLLEGE_COORDS);
+                if (collegeAt) latLngs.push(collegeAt);
                 drawOsrmRoadPolyline(routeMap, latLngs, routeMapLayers);
                 routeMap.fitBounds(L.latLngBounds(latLngs).pad(0.15));
             }
@@ -4487,6 +4483,182 @@
     }
 
     // =========================================================================
+    // COLLEGE LOCATION (each college's own admin, or the super-admin for any)
+    // =========================================================================
+
+    let collegeMap = null;
+    let collegeMapMarker = null;
+    let collegeBeingPlaced = null;
+    let liveCollegeMarker = null;
+
+    function activeCollege() {
+        const id = isPlatformSuperAdmin() ? getSelectedCampusId() : getJwtPayload()?.campus_id;
+        return (cachedCampuses || []).find(c => c.id === id) || null;
+    }
+
+    /** [lat, lng] of a college, or null while nobody has placed it. */
+    function collegeCoords(college = activeCollege()) {
+        if (college && college.location === undefined) return DEFAULT_MAP_CENTER;  // older server
+        const place = college?.location;
+        return place ? [Number(place.latitude), Number(place.longitude)] : null;
+    }
+
+    function collegePinIcon() {
+        return L.divIcon({
+            className: "",
+            html: `<div style="background:var(--navy);color:#fff;border-radius:4px;padding:4px 8px;font-size:11px;font-weight:700;border:1px solid var(--line);display:flex;align-items:center;gap:4px;"><svg style="width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;"><use href="icons.svg#icon-kambus"/></svg> College</div>`,
+            iconSize: [110, 24]
+        });
+    }
+
+    function drawLiveCollege() {
+        if (!liveMap) return;
+        const at = collegeCoords();
+        if (liveCollegeMarker) liveMap.removeLayer(liveCollegeMarker);
+        liveCollegeMarker = at ? L.marker(at, { icon: collegePinIcon() }).addTo(liveMap) : null;
+    }
+
+    /** Called whenever the college list or the chosen college changes. */
+    function refreshCollegeLocation() {
+        const college = activeCollege();
+        document.getElementById("collegeLocationNotice")?.classList.toggle("hidden", !college || Boolean(collegeCoords(college)));
+        document.getElementById("btnCollegeLocation")?.classList.toggle("hidden", !college);
+        drawLiveCollege();
+    }
+
+    function setCollegePin(lat, lng, move = false) {
+        if (!collegeMap) return;
+        if (collegeMapMarker) {
+            collegeMapMarker.setLatLng([lat, lng]);
+        } else {
+            collegeMapMarker = L.marker([lat, lng], { draggable: true, icon: createStopPickerIcon("#173541") }).addTo(collegeMap);
+            collegeMapMarker.on("dragend", e => {
+                const at = e.target.getLatLng();
+                setCollegePin(at.lat, at.lng);
+            });
+        }
+        if (move) collegeMap.setView([lat, lng], 16);
+        document.getElementById("collegeLocationText").textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        document.getElementById("btnSaveCollegeLocation").disabled = false;
+    }
+
+    function openCollegeLocationModal(campusId = null) {
+        const college = campusId ? cachedCampuses.find(c => c.id === campusId) : activeCollege();
+        if (!college) {
+            showToast("error", "Choose a college", "Select a college at the top first.");
+            return;
+        }
+        collegeBeingPlaced = college;
+        document.getElementById("collegeLocationName").textContent = college.name;
+        document.getElementById("collegeLocationText").textContent = "Not set yet";
+        document.getElementById("collegeSearch").value = "";
+        document.getElementById("collegeSearchResults").replaceChildren();
+        document.getElementById("collegeLocationError").classList.add("hidden");
+        document.getElementById("btnSaveCollegeLocation").disabled = true;
+        document.getElementById("collegeLocationModal").classList.remove("hidden");
+
+        setTimeout(() => {
+            const at = collegeCoords(college);
+            if (!collegeMap) {
+                collegeMap = L.map("collegeLocationMap");
+                L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                    maxZoom: 19
+                }).addTo(collegeMap);
+                collegeMap.on("click", e => setCollegePin(e.latlng.lat, e.latlng.lng));
+            }
+            collegeMap.invalidateSize();
+            if (collegeMapMarker) {
+                collegeMap.removeLayer(collegeMapMarker);
+                collegeMapMarker = null;
+            }
+            collegeMap.setView(at || DEFAULT_MAP_CENTER, at ? 16 : 6);
+            if (at) setCollegePin(at[0], at[1]);
+        }, 150);
+    }
+
+    function closeCollegeLocationModal() {
+        document.getElementById("collegeLocationModal")?.classList.add("hidden");
+        collegeBeingPlaced = null;
+    }
+
+    function showCollegeLocationError(text) {
+        const box = document.getElementById("collegeLocationError");
+        box.textContent = text;
+        box.classList.toggle("hidden", !text);
+    }
+
+    /** "17.98, 79.53" as copied from Google Maps, or null. */
+    function parseCoordinates(text) {
+        const match = String(text).trim().match(/^\(?\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*\)?$/);
+        if (!match) return null;
+        const lat = Number(match[1]);
+        const lng = Number(match[2]);
+        return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? [lat, lng] : null;
+    }
+
+    async function searchCollegePlace(event) {
+        event.preventDefault();
+        const text = document.getElementById("collegeSearch").value.trim();
+        const results = document.getElementById("collegeSearchResults");
+        results.replaceChildren();
+        showCollegeLocationError("");
+        if (!text) return;
+        const typed = parseCoordinates(text);
+        if (typed) {
+            setCollegePin(typed[0], typed[1], true);
+            return;
+        }
+        try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(text)}`);
+            if (!res.ok) throw new Error();
+            const places = await res.json();
+            if (!places.length) {
+                showCollegeLocationError("Nothing found. Try the town name, then move the map and tap the gate.");
+                return;
+            }
+            places.forEach(place => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "w-full text-left px-3 py-2.5 border-b border-line text-xs text-navy";
+                button.textContent = place.display_name;
+                button.onclick = () => {
+                    results.replaceChildren();
+                    setCollegePin(Number(place.lat), Number(place.lon), true);
+                };
+                results.appendChild(button);
+            });
+        } catch (_) {
+            showCollegeLocationError("Search is not available right now. Move the map and tap the gate.");
+        }
+    }
+
+    async function saveCollegeLocation() {
+        const college = collegeBeingPlaced;
+        if (!college || !collegeMapMarker) return;
+        const at = collegeMapMarker.getLatLng().wrap();
+        const button = document.getElementById("btnSaveCollegeLocation");
+        button.disabled = true;
+        showCollegeLocationError("");
+        try {
+            const saved = await apiRequest(`/admin/campus-location?campus_id=${college.id}`, {
+                method: "PUT",
+                body: { latitude: at.lat, longitude: at.lng }
+            });
+            college.location = saved.location;
+            const cached = cachedCampuses.find(c => c.id === college.id);
+            if (cached) cached.location = saved.location;
+            closeCollegeLocationModal();
+            refreshCollegeLocation();
+            showToast("success", "Location saved", `Maps and routes of ${college.name} now use this place.`);
+            if (activeSection === "campuses") loadCampuses();
+        } catch (error) {
+            showCollegeLocationError(typeof error.message === "string" ? error.message : "Could not save. Please try again.");
+            button.disabled = false;
+        }
+    }
+
+    // =========================================================================
     // 7. LIVE FLEET MONITORING MAP
     // =========================================================================
 
@@ -4495,18 +4667,13 @@
         if (!container) return;
 
         if (!liveMap) {
-            liveMap = L.map("adminLiveMap").setView(COLLEGE_COORDS, 13);
+            liveMap = L.map("adminLiveMap").setView(collegeCoords() || DEFAULT_MAP_CENTER, 13);
             L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
                 attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
                 maxZoom: 19
             }).addTo(liveMap);
 
-            const collegeIcon = L.divIcon({
-                className: "",
-                html: `<div style="background:var(--navy);color:#fff;border-radius:4px;padding:4px 8px;font-size:11px;font-weight:700;border:1px solid var(--line);display:flex;align-items:center;gap:4px;"><svg style="width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;"><use href="icons.svg#icon-kambus"/></svg> College</div>`,
-                iconSize: [110, 24]
-            });
-            L.marker(COLLEGE_COORDS, { icon: collegeIcon }).addTo(liveMap);
+            drawLiveCollege();
         } else {
             liveMap.invalidateSize();
         }
@@ -4580,7 +4747,7 @@
             const points = Object.values(liveBusMarkers).map(m => m.getLatLng());
             if (!liveMapFitted && points.length) {
                 liveMapFitted = true;
-                liveMap.fitBounds(L.latLngBounds([...points, COLLEGE_COORDS]), { padding: [60, 60], maxZoom: 15 });
+                liveMap.fitBounds(L.latLngBounds([...points, ...(collegeCoords() ? [collegeCoords()] : [])]), { padding: [60, 60], maxZoom: 15 });
             }
 
             if (window.KambusTraffic) {
@@ -5460,6 +5627,7 @@
                 cachedCampuses = Array.isArray(data) ? data : [];
             }
             updateCampusDropdowns(cachedCampuses);
+            refreshCollegeLocation();
         } catch (e) {
             console.warn("Could not load campuses for context switcher:", e);
         }
@@ -5471,6 +5639,7 @@
         const parsedId = newCampusId ? parseInt(newCampusId, 10) : null;
         setSelectedCampusId(parsedId);
         updateCampusHeaderDisplay(parsedId);
+        refreshCollegeLocation();
 
         // Synchronize desktop & mobile dropdowns
         const superAdminSelect = document.getElementById("superAdminCampusSelect");
@@ -5620,6 +5789,7 @@
             const data = await apiRequest("/super-admin/campuses");
             cachedCampuses = Array.isArray(data) ? data : [];
             updateCampusDropdowns(cachedCampuses);
+            refreshCollegeLocation();
 
             if (cachedCampuses.length === 0) {
                 container.innerHTML = `<div class="kx-empty-card text-xs text-slate-400">No campuses provisioned yet. Use Create Campus to add one.</div>`;
@@ -5670,6 +5840,7 @@
                                         <td class="p-3.5 text-slate-500">${formatDateTime(c.created_at)}</td>
                                         <td class="p-3.5 text-right space-x-1">
                                             <button type="button" onclick="window.KambusAdmin.openEditCampusModal(${Number(c.id)})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[11px] font-bold text-slate-700 transition" title="Edit Campus Settings">Edit</button>
+                                            <button type="button" onclick="window.KambusAdmin.openCollegeLocationModal(${Number(c.id)})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${collegeCoords(c) ? "bg-slate-100 hover:bg-slate-200 text-slate-700" : "bg-amber-50 text-amber-800 border border-amber-200"}" title="Place this campus on the map">${collegeCoords(c) ? "Location" : "Set location"}</button>
                                             <button type="button" onclick="window.KambusAdmin.openAddAdminForCampus(${Number(c.id)})" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white rounded-lg text-[11px] font-bold border border-emerald-200 transition" title="Add Admin for this campus">+ Admin</button>
                                             <button type="button" onclick="window.KambusAdmin.toggleCampusStatus(${Number(c.id)}, ${Boolean(c.is_active)})" class="px-2.5 py-1 bg-slate-100 hover:bg-danger hover:text-white rounded-lg text-[11px] font-bold text-slate-700 transition">${c.is_active ? "Deactivate" : "Activate"}</button>
                                         </td>
@@ -6373,6 +6544,7 @@
             apiRequest("/admin/campuses").then(campuses => {
                 if (Array.isArray(campuses)) {
                     cachedCampuses = campuses;
+                    refreshCollegeLocation();
                     const payload = getJwtPayload();
                     const adminCampusId = payload ? payload.campus_id : 1;
                     const myCampus = campuses.find(c => c.id === adminCampusId);
@@ -6612,6 +6784,10 @@
     });
 
     window.KambusAdmin = {
+        openCollegeLocationModal,
+        closeCollegeLocationModal,
+        searchCollegePlace,
+        saveCollegeLocation,
         lockScroll,
         unlockScroll,
         showSection,

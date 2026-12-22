@@ -1265,6 +1265,11 @@ const COLLEGE_LOCATION = {
     name: "College"
 };
 
+/** The college as a list of map points: empty while nobody has placed it. */
+function collegePoints() {
+    return COLLEGE_LOCATION.unknown ? [] : [[COLLEGE_LOCATION.latitude, COLLEGE_LOCATION.longitude]];
+}
+
 // OSRM Road Routing Cache & Throttle State
 let lastRouteFetchAt = 0;
 let lastRouteFetchPos = null;
@@ -1875,7 +1880,7 @@ function switchToPreTripView() {
             routeMap.invalidateSize();
             if (driverRouteStops.length > 0) {
                 const boundsCoords = driverRouteStops.map(s => [s.latitude, s.longitude]);
-                boundsCoords.push([COLLEGE_LOCATION.latitude, COLLEGE_LOCATION.longitude]);
+                boundsCoords.push(...collegePoints());
                 routeMap.fitBounds(L.latLngBounds(boundsCoords), { padding: [35, 35] });
             }
         }
@@ -2054,6 +2059,7 @@ function applyRouteStopsPayload(data, overrideTripType = null) {
     }
 
     // Dynamic College Coordinates from Backend if provided
+    if (data.college_location !== undefined) COLLEGE_LOCATION.unknown = !data.college_location;
     if (data.college_location?.latitude && data.college_location?.longitude) {
         COLLEGE_LOCATION.latitude = Number(data.college_location.latitude);
         COLLEGE_LOCATION.longitude = Number(data.college_location.longitude);
@@ -2871,7 +2877,7 @@ function updateNextStopAndEta(driverPos) {
         }
 
         // All stops completed; route destination is College
-        const distToCollege = calculateDistance(
+        const distToCollege = COLLEGE_LOCATION.unknown ? null : calculateDistance(
             driverPos.latitude,
             driverPos.longitude,
             COLLEGE_LOCATION.latitude,
@@ -3059,6 +3065,12 @@ function updateCollegeEta(driverPos) {
     const summaryLabelElem = document.getElementById("summaryCollegeLabel");
     if (summaryLabelElem) {
         setText(summaryLabelElem, finalStop ? t("final_stop_label") : t("college_label"));
+    }
+
+    if (destination.unknown) {
+        setText(durationElem, "--");
+        setText(clockElem, "--");
+        return;
     }
 
     const distanceMeters = calculateDistance(
@@ -3406,17 +3418,17 @@ function renderMapMarkers() {
     });
 
     const collegeRole = activeTripType === "evening" ? "Trip Starting Point" : "Final Destination";
-    collegeMarker = L.marker([COLLEGE_LOCATION.latitude, COLLEGE_LOCATION.longitude], {
+    collegeMarker = COLLEGE_LOCATION.unknown ? null : L.marker([COLLEGE_LOCATION.latitude, COLLEGE_LOCATION.longitude], {
         icon: collegeIcon,
         zIndexOffset: 300
     }).bindPopup(`<strong>${escapeHtml(COLLEGE_LOCATION.name)}</strong><br>${collegeRole}`);
 
-    stopMarkersGroup.addLayer(collegeMarker);
+    if (collegeMarker) stopMarkersGroup.addLayer(collegeMarker);
 
     // Initial bounds fitting if no GPS fix yet
     if (!lastPosition && driverRouteStops.length > 0) {
         const boundsCoords = driverRouteStops.map(s => [s.latitude, s.longitude]);
-        boundsCoords.push([COLLEGE_LOCATION.latitude, COLLEGE_LOCATION.longitude]);
+        boundsCoords.push(...collegePoints());
         routeMap.fitBounds(L.latLngBounds(boundsCoords), { padding: [35, 35] });
     }
 }
@@ -3654,7 +3666,7 @@ function recenterRouteMap() {
 
     if (driverRouteStops.length > 0) {
         const boundsCoords = driverRouteStops.map(s => [s.latitude, s.longitude]);
-        boundsCoords.push([COLLEGE_LOCATION.latitude, COLLEGE_LOCATION.longitude]);
+        boundsCoords.push(...collegePoints());
         if (lastPosition) {
             boundsCoords.push([lastPosition.latitude, lastPosition.longitude]);
         }
@@ -3921,7 +3933,7 @@ async function fetchAndDrawRoadRoute(driverPos, nextId) {
             waypoints.push({ latitude: Number(stop.latitude), longitude: Number(stop.longitude) });
         });
 
-        if (activeTripType !== "evening") {
+        if (activeTripType !== "evening" && !COLLEGE_LOCATION.unknown) {
             waypoints.push({ latitude: COLLEGE_LOCATION.latitude, longitude: COLLEGE_LOCATION.longitude });
         }
 

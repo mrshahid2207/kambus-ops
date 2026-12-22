@@ -1164,9 +1164,17 @@
                         <h2 class="text-xl font-semibold text-navy tracking-tight">Routes</h2>
                         <p class="text-xs text-ink-muted">Routes and the order of their stops</p>
                     </div>
+                    <div class="flex flex-wrap justify-end gap-2">
+                    <button type="button" id="btnCollegeLocation" onclick="window.KambusAdmin.openCollegeLocationModal()" class="hidden px-4 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line">College location</button>
                     <button type="button" onclick="document.getElementById('addRouteModal').classList.remove('hidden')" class="px-4 py-2 bg-brand hover:bg-brandDark text-white text-xs font-semibold rounded border border-line flex items-center gap-2">
                         <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-plus"/></svg> <span>Create Route</span>
                     </button>
+                    </div>
+                </div>
+
+                <div id="collegeLocationNotice" class="hidden p-3.5 rounded border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold flex items-center justify-between gap-3" role="status">
+                    <span>This college is not on the map yet. Set its place so routes and arrival times are right.</span>
+                    <button type="button" onclick="window.KambusAdmin.openCollegeLocationModal()" class="px-3 py-2 rounded bg-brand text-white shrink-0">Set location</button>
                 </div>
 
                 <div id="routesList" class="space-y-4">
@@ -2338,6 +2346,34 @@
                     <button type="submit" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow">Save Stop</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- COLLEGE LOCATION MODAL -->
+    <div id="collegeLocationModal" data-modal="true" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="kx-modal-window max-w-lg w-full p-6 flex flex-col max-h-[90vh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="collegeLocationTitle">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h3 id="collegeLocationTitle" class="text-base font-semibold text-navy">College location</h3>
+                    <p id="collegeLocationName" class="text-xs text-ink-muted"></p>
+                </div>
+                <button type="button" onclick="window.KambusAdmin.closeCollegeLocationModal()" aria-label="Close" class="text-ink-muted hover:text-ink">
+                    <svg class="w-5 h-5" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
+                </button>
+            </div>
+            <form onsubmit="window.KambusAdmin.searchCollegePlace(event)" class="flex gap-2 text-xs">
+                <input type="text" id="collegeSearch" aria-label="Search for the college" placeholder="Search a place, or paste 17.98, 79.53" class="flex-1 min-w-0 p-2.5 border border-line rounded">
+                <button type="submit" class="px-4 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded border border-line">Search</button>
+            </form>
+            <div id="collegeSearchResults" class="max-h-40 overflow-y-auto"></div>
+            <p class="text-xs text-ink-muted mt-3 mb-2">Tap the gate where the buses arrive. You can drag the pin.</p>
+            <div id="collegeLocationMap" style="height: 300px; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid #E3E8E8;"></div>
+            <p class="text-xs text-navy font-semibold mt-2">Pin: <span id="collegeLocationText">Not set yet</span></p>
+            <div id="collegeLocationError" class="hidden mt-2 p-2.5 bg-danger/10 text-danger border border-danger/20 rounded text-xs font-semibold" role="alert"></div>
+            <div class="pt-3 flex gap-2 text-xs">
+                <button type="button" onclick="window.KambusAdmin.closeCollegeLocationModal()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Cancel</button>
+                <button type="button" id="btnSaveCollegeLocation" onclick="window.KambusAdmin.saveCollegeLocation()" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow disabled:opacity-60" disabled>Save location</button>
+            </div>
         </div>
     </div>
 
