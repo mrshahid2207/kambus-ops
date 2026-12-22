@@ -5,11 +5,11 @@ const path = require('path');
 const vm = require('node:vm');
 
 function loadAdminJs() {
-    return fs.readFileSync(path.join(__dirname, 'app/src/main/assets/admin.js'), 'utf-8');
+    return fs.readFileSync(path.join(__dirname, '..', 'app/src/main/assets/admin.js'), 'utf-8');
 }
 
 function loadAdminHtml() {
-    return fs.readFileSync(path.join(__dirname, 'app/src/main/assets/admin.html'), 'utf-8');
+    return fs.readFileSync(path.join(__dirname, '..', 'app/src/main/assets/admin.html'), 'utf-8');
 }
 
 function extractFunction(src, name) {
@@ -70,7 +70,7 @@ test('Alert Center renders Mark Bus Back in Service button for unresolved breakd
     const html = loadAdminHtml();
     assert.ok(html.includes('id="section-alerts"'), 'Alert Center section missing in admin.html');
     assert.ok(html.includes('id="alertsList"'), 'alertsList container missing in admin.html');
-    assert.ok(js.includes('window.KambusAdmin.resolveBreakdownIncident(${a.incident_id})'));
+    assert.ok(js.includes('window.KambusAdmin.resolveBreakdownIncident(${idArg(a.incident_id)})'));
     assert.ok(js.includes('Mark Bus Back in Service'));
     assert.ok(js.includes('Back in Service'));
 });

@@ -166,3 +166,20 @@ button, [role="button"], a.button, .btn, .action-btn, .admin-nav-btn, .trip-type
 .shadow-xl {
   box-shadow: 0 20px 40px -10px rgba(23, 53, 65, 0.18) !important;
 }
+/* Checkboxes and radio buttons: the 44px minimum above is for buttons and
+   text fields; on these it drew 44px boxes. The tap area comes from a
+   surrounding label instead (.kx-check-hit). */
+input:where([type="checkbox"], [type="radio"]) {
+  min-height: 0;
+  min-width: 0;
+  width: 18px;
+  height: 18px;
+}
+.kx-check-hit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}

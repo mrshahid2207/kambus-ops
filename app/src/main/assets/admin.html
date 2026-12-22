@@ -11,6 +11,7 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
     <link rel="stylesheet" href="kambus.css">
+    <link rel="stylesheet" href="kambus-utilities.css">
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
     <script src="vendor/leaflet/leaflet.js"></script>
 
@@ -1383,6 +1384,7 @@
                              <option value="pending_admin_approval" selected>Pending Approval</option>
                              <option value="approved">Approved</option>
                              <option value="rejected">Rejected</option>
+                             <option value="cancelled">Cancelled</option>
                          </select>
                          <button type="button" onclick="window.KambusAdmin.loadPermanentStopRequests()" class="px-3.5 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line flex items-center gap-2 transition">
                              <svg class="w-4 h-4 shrink-0 text-xs" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh Requests</span>
@@ -2884,6 +2886,7 @@
     </nav>
 
     <!-- Scripts -->
+    <script src="kambus-auth.js"></script>
     <script src="kambus-ui.js"></script>
     <script src="notification-center.js"></script>
     <script src="admin.js"></script>

@@ -4,15 +4,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 describe('Wait Request UI & WebSocket Fixes', () => {
-    const driverHtmlPath = path.join(__dirname, 'app/src/main/assets/driver.html');
-    const driverJsPath = path.join(__dirname, 'app/src/main/assets/driver.js');
-    const studentHtmlPath = path.join(__dirname, '../kambus-rider/app/src/main/assets/student.html');
-    const studentJsPath = path.join(__dirname, '../kambus-rider/app/src/main/assets/student.js');
+    const driverHtmlPath = path.join(__dirname, '..', 'app/src/main/assets/driver.html');
+    const driverJsPath = path.join(__dirname, '..', 'app/src/main/assets/driver.js');
+    const studentHtmlPath = path.join(__dirname, '..', '../kambus-rider/app/src/main/assets/student.html');
+    const studentJsPath = path.join(__dirname, '..', '../kambus-rider/app/src/main/assets/student.js');
 
     const driverHtml = fs.readFileSync(driverHtmlPath, 'utf8');
     const driverJs = fs.readFileSync(driverJsPath, 'utf8');
-    const studentHtml = fs.readFileSync(studentHtmlPath, 'utf8');
-    const studentJs = fs.readFileSync(studentJsPath, 'utf8');
+    // The student checks need the rider app next to this one (monorepo or
+    // sibling checkout); a standalone ops checkout skips them.
+    const riderPresent = fs.existsSync(studentHtmlPath) && fs.existsSync(studentJsPath);
+    const studentHtml = riderPresent ? fs.readFileSync(studentHtmlPath, 'utf8') : '';
+    const studentJs = riderPresent ? fs.readFileSync(studentJsPath, 'utf8') : '';
+    const needsRider = { skip: riderPresent ? false : 'rider app not checked out next to ops' };
 
     test('Fix 1: driver.js handles wait_request_boarded in WebSocket onmessage handler', () => {
         assert.ok(
@@ -65,7 +69,7 @@ describe('Wait Request UI & WebSocket Fixes', () => {
         );
     });
 
-    test('Fix 3: student.html differentiates boarding_confirmed true vs false/unset', () => {
+    test('Fix 3: student.html differentiates boarding_confirmed true vs false/unset', needsRider, () => {
         assert.ok(
             studentHtml.includes('data.boarding_confirmed'),
             'student.html must inspect data.boarding_confirmed'
@@ -80,7 +84,7 @@ describe('Wait Request UI & WebSocket Fixes', () => {
         );
     });
 
-    test('Fix 4: student.html contains waitCancelBtn and cancelStudentWaitRequest function', () => {
+    test('Fix 4: student.html contains waitCancelBtn and cancelStudentWaitRequest function', needsRider, () => {
         assert.ok(
             studentHtml.includes('id="waitCancelBtn"'),
             'student.html must have #waitCancelBtn'
@@ -95,7 +99,7 @@ describe('Wait Request UI & WebSocket Fixes', () => {
         );
     });
 
-    test('Fix 1 & 2 integration: student.js handles wait_request_boarded notification', () => {
+    test('Fix 1 & 2 integration: student.js handles wait_request_boarded notification', needsRider, () => {
         assert.ok(
             studentJs.includes('data.type === "wait_request_boarded"'),
             'student.js must handle incoming wait_request_boarded notification'

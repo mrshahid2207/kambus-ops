@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 test('Super Admin feature gating bypass in admin.js', () => {
-    const adminJs = fs.readFileSync(path.join(__dirname, 'app/src/main/assets/admin.js'), 'utf-8');
+    const adminJs = fs.readFileSync(path.join(__dirname, '..', 'app/src/main/assets/admin.js'), 'utf-8');
 
     // 1. Verify hasAdminEntitlement starts with isSuperAdmin check
     assert.match(

@@ -27,7 +27,7 @@
 
     async function request(path, options = {}) {
 
-        const token = localStorage.getItem("kambus_token");
+        const token = window.KambusAuth.getToken();
 
         if (!token) {
             throw Error("Session expired. Please login again.");

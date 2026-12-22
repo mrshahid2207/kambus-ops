@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.view.View
+import android.view.WindowManager
 import android.webkit.ConsoleMessage
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
@@ -108,6 +109,38 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    /**
+     * Trip tracking for the driver page: keeps the screen on and starts the
+     * background location service, so the bus keeps showing on students' maps
+     * when the screen turns off or the driver opens another app.
+     */
+    inner class AndroidTripBridge {
+        @JavascriptInterface
+        fun startTracking(busId: Int): Boolean {
+            if (busId <= 0 || !TripLocationService.hasLocationPermission(this@MainActivity)) return false
+            runOnUiThread {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                try {
+                    TripLocationService.start(this@MainActivity, busId)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Could not start trip tracking service", e)
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface
+        fun stopTracking() {
+            runOnUiThread {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                TripLocationService.stop(this@MainActivity)
+            }
+        }
+
+        @JavascriptInterface
+        fun isTracking(): Boolean = TripLocationService.isRunning
+    }
+
     inner class AndroidTTSBridge {
         @JavascriptInterface
         fun speak(text: String) {
@@ -184,11 +217,12 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             javaScriptEnabled = true
             mediaPlaybackRequiresUserGesture = false
             domStorageEnabled = true
-            allowFileAccess = true
-            allowContentAccess = true
-            allowFileAccessFromFileURLs = true
-            allowUniversalAccessFromFileURLs = true
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            // Pages are served by WebViewAssetLoader from
+            // https://appassets.androidplatform.net/assets/, so no file:// or
+            // content:// access is needed, and plain-http subresources are refused.
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             useWideViewPort = false
             loadWithOverviewMode = false
             builtInZoomControls = false
@@ -203,6 +237,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
         webView.addJavascriptInterface(AndroidTTSBridge(), "AndroidTTS")
         webView.addJavascriptInterface(AndroidSessionBridge(), "AndroidSession")
+        webView.addJavascriptInterface(AndroidTripBridge(), "AndroidTrip")
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
@@ -341,7 +376,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             }
         }
 
-        webView.loadUrl("file:///android_asset/splash.html")
+        webView.loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/splash.html")
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -355,6 +390,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     webView.evaluateJavascript(
                         """
                         (function () {
+                          // The driver page decides: close a pop-up, keep a live trip running, or exit.
+                          if (typeof window.kambusHandleBack === 'function') {
+                            try { return window.kambusHandleBack(); } catch (e) {}
+                          }
                           var ids = ['waitModal', 'notTravellingModal', 'passModal'];
                           for (var i = 0; i < ids.length; i++) {
                             var element = document.getElementById(ids[i]);
@@ -367,13 +406,26 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         })();
                         """.trimIndent()
                     ) { result ->
-                        if (result != "\"closed\"") {
-                            finish()
+                        when (result) {
+                            "\"closed\"" -> Unit
+                            // A trip is live: go to the home screen but keep tracking.
+                            "\"background\"" -> moveTaskToBack(true)
+                            else -> finish()
                         }
                     }
                 }
             }
         )
+    }
+
+    override fun onStart() {
+        super.onStart()
+        TripLocationService.appVisible = true
+    }
+
+    override fun onStop() {
+        TripLocationService.appVisible = false
+        super.onStop()
     }
 
     override fun onResume() {

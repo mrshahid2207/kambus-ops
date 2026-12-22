@@ -5,6 +5,17 @@
 const API_BASE = "https://kambus-backend.onrender.com";
 const OSRM_BASE = "https://kambus-orsm.onrender.com";
 
+// Every server-provided string put into innerHTML / popup HTML goes through this.
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[c]);
+}
+
 // Sign out and return to the login screen when the server rejects the saved token
 (function () {
     const nativeFetch = window.fetch.bind(window);
@@ -15,7 +26,7 @@ const OSRM_BASE = "https://kambus-orsm.onrender.com";
             const url = typeof input === "string" ? input : (input && (input.url || input.href)) || "";
             if (response.status === 401 && url.startsWith(API_BASE) && !window.__kambusSigningOut) {
                 window.__kambusSigningOut = true;
-                localStorage.removeItem("kambus_token");
+                window.KambusAuth.clearToken();
                 localStorage.removeItem("kambus_role");
                 localStorage.removeItem("kambus_user_id");
                 localStorage.removeItem("kambus_driver_dashboard");
@@ -57,6 +68,10 @@ const TRANSLATIONS = {
         status_live: "LIVE",
         status_sending_elapsed: "Sending • {s}s ago",
         status_slow_gps: "Slow GPS",
+        status_location_blocked: "Location blocked",
+        status_location_blocked_sub: "Allow location for KAMBUS",
+        status_gps_off: "GPS off",
+        status_gps_off_sub: "Turn on location",
         logout: "Logout",
 
         // Banners
@@ -145,6 +160,7 @@ const TRANSLATIONS = {
         wait_request_title: "WAIT REQUEST — {stop}",
         upcoming_stop: "Upcoming Stop",
         wait_students_waiting: "• {count} {student_str} waiting ({min} min)",
+        wait_more_stops: " • +{count} more stop(s)",
         student_singular: "student",
         students_plural: "students",
         skip: "Skip",
@@ -224,6 +240,13 @@ const TRANSLATIONS = {
         toast_unable_start_trip_msg: "Please check your connection.",
         toast_trip_ended: "Trip ended",
         toast_trip_ended_msg: "Live location sharing stopped.",
+        toast_trip_ended_remote: "Trip ended",
+        toast_trip_ended_remote_msg: "This trip was ended on the server (no location for 2 minutes, or by the admin). Start a new trip to share your location again.",
+        toast_location_blocked: "Location permission needed",
+        toast_location_blocked_msg: "Students can't see the bus. Allow location for KAMBUS in your phone's Settings.",
+        toast_gps_off: "GPS is off",
+        toast_gps_off_msg: "Turn on Location in your phone's quick settings so students can see the bus.",
+        toast_failed: "Failed",
         toast_unable_end_trip: "Unable to end trip",
         toast_unable_end_trip_msg: "Please try again.",
         toast_gps_not_supported: "GPS not supported",
@@ -284,6 +307,10 @@ const TRANSLATIONS = {
         status_live: "लाइव",
         status_sending_elapsed: "भेज रहा है • {s} से. पहले",
         status_slow_gps: "धीमा जीपीएस",
+        status_location_blocked: "लोकेशन की अनुमति नहीं",
+        status_location_blocked_sub: "KAMBUS को लोकेशन की अनुमति दें",
+        status_gps_off: "जीपीएस बंद",
+        status_gps_off_sub: "लोकेशन चालू करें",
         logout: "लॉग आउट",
 
         // Banners
@@ -372,6 +399,7 @@ const TRANSLATIONS = {
         wait_request_title: "रुकने का अनुरोध — {stop}",
         upcoming_stop: "आगामी स्टॉप",
         wait_students_waiting: "• {count} छात्र प्रतीक्षा में ({min} मिनट)",
+        wait_more_stops: " • +{count} और स्टॉप",
         student_singular: "छात्र",
         students_plural: "छात्र",
         skip: "छोड़ें",
@@ -451,6 +479,13 @@ const TRANSLATIONS = {
         toast_unable_start_trip_msg: "कृपया अपना कनेक्शन जांचें।",
         toast_trip_ended: "यात्रा समाप्त",
         toast_trip_ended_msg: "लाइव लोकेशन शेयरिंग बंद कर दी गई।",
+        toast_trip_ended_remote: "यात्रा समाप्त",
+        toast_trip_ended_remote_msg: "यह यात्रा सर्वर पर समाप्त हो गई (2 मिनट तक लोकेशन नहीं मिली, या एडमिन ने समाप्त की)। लोकेशन फिर से साझा करने के लिए नई यात्रा शुरू करें।",
+        toast_location_blocked: "लोकेशन की अनुमति चाहिए",
+        toast_location_blocked_msg: "छात्र बस नहीं देख पा रहे। फ़ोन की सेटिंग में KAMBUS को लोकेशन की अनुमति दें।",
+        toast_gps_off: "जीपीएस बंद है",
+        toast_gps_off_msg: "फ़ोन की क्विक सेटिंग में लोकेशन चालू करें ताकि छात्र बस देख सकें।",
+        toast_failed: "विफल",
         toast_unable_end_trip: "यात्रा समाप्त करने में असमर्थ",
         toast_unable_end_trip_msg: "कृपया पुनः प्रयास करें।",
         toast_gps_not_supported: "जीपीएस समर्थित नहीं",
@@ -511,6 +546,10 @@ const TRANSLATIONS = {
         status_live: "లైవ్",
         status_sending_elapsed: "పంపిస్తోంది • {s} సెకన్ల క్రితం",
         status_slow_gps: "స్లో GPS",
+        status_location_blocked: "లొకేషన్ అనుమతి లేదు",
+        status_location_blocked_sub: "KAMBUS కు లొకేషన్ అనుమతి ఇవ్వండి",
+        status_gps_off: "GPS ఆఫ్‌లో ఉంది",
+        status_gps_off_sub: "లొకేషన్ ఆన్ చేయండి",
         logout: "లాగ్ అవుట్",
 
         // Banners
@@ -599,6 +638,7 @@ const TRANSLATIONS = {
         wait_request_title: "వేచి ఉండే అభ్యర్థన — {stop}",
         upcoming_stop: "రాబోయే స్టాప్",
         wait_students_waiting: "• {count} మంది వేచి ఉన్నారు ({min} నిమి)",
+        wait_more_stops: " • +{count} మరిన్ని స్టాప్‌లు",
         student_singular: "విద్యార్థి",
         students_plural: "విద్యార్థులు",
         skip: "దాటవేయి",
@@ -678,6 +718,13 @@ const TRANSLATIONS = {
         toast_unable_start_trip_msg: "దయచేసి మీ కనెక్షన్‌ని తనిఖీ చేయండి.",
         toast_trip_ended: "ట్రిప్ ముగిసింది",
         toast_trip_ended_msg: "లైవ్ location sharing ఆగిపోయింది.",
+        toast_trip_ended_remote: "ప్రయాణం ముగిసింది",
+        toast_trip_ended_remote_msg: "ఈ ప్రయాణం సర్వర్‌లో ముగిసింది (2 నిమిషాలు లొకేషన్ అందలేదు, లేదా అడ్మిన్ ముగించారు). మళ్లీ లొకేషన్ పంచుకోవడానికి కొత్త ప్రయాణం ప్రారంభించండి.",
+        toast_location_blocked: "లొకేషన్ అనుమతి అవసరం",
+        toast_location_blocked_msg: "విద్యార్థులకు బస్సు కనిపించడం లేదు. ఫోన్ సెట్టింగ్స్‌లో KAMBUS కు లొకేషన్ అనుమతి ఇవ్వండి.",
+        toast_gps_off: "GPS ఆఫ్‌లో ఉంది",
+        toast_gps_off_msg: "విద్యార్థులు బస్సును చూడగలిగేలా ఫోన్‌లో లొకేషన్ ఆన్ చేయండి.",
+        toast_failed: "విఫలమైంది",
         toast_unable_end_trip: "ట్రిప్ ముగించడం సాధ్యం కాలేదు",
         toast_unable_end_trip_msg: "దయచేసి మళ్లీ ప్రయత్నించండి.",
         toast_gps_not_supported: "GPS మద్దతు లేదు",
@@ -972,6 +1019,104 @@ let driverExtraPickups = [];
 let activeTripType = null;
 let passedStopIds = new Set();
 let currentNextStop = null;
+let currentTripId = null;
+
+// Stop progression. A stop counts as passed when the bus gets within
+// STOP_ARRIVAL_RADIUS_M of it, when the bus reaches a later stop first (the
+// earlier ones were skipped), or when it came close and then drove away.
+// Passed stops are kept per trip so a restart does not send the driver back
+// to stop 1, and the server's own "passed" flags are merged in.
+const STOP_ARRIVAL_RADIUS_M = 80;
+const STOP_DRIVE_BY_NEAR_M = 150;
+const STOP_DRIVE_BY_AWAY_M = 250;
+const PASSED_STOPS_STORAGE_KEY = "kambus_driver_passed_stops";
+let nextStopClosestId = null;
+let nextStopClosestM = Infinity;
+
+function routeStopKey(stop) {
+    return stop ? (stop.stop_id || stop.id) : null;
+}
+
+function savePassedStops() {
+    if (!currentTripId) return;
+    try {
+        localStorage.setItem(PASSED_STOPS_STORAGE_KEY, JSON.stringify({ trip_id: currentTripId, ids: [...passedStopIds] }));
+    } catch (_) {}
+}
+
+function restorePassedStops(tripId) {
+    passedStopIds.clear();
+    if (!tripId) return;
+    try {
+        const saved = JSON.parse(localStorage.getItem(PASSED_STOPS_STORAGE_KEY) || "null");
+        if (saved && String(saved.trip_id) === String(tripId) && Array.isArray(saved.ids)) {
+            saved.ids.forEach(id => passedStopIds.add(id));
+        }
+    } catch (_) {}
+}
+
+function clearPassedStops() {
+    passedStopIds.clear();
+    nextStopClosestId = null;
+    nextStopClosestM = Infinity;
+    try { localStorage.removeItem(PASSED_STOPS_STORAGE_KEY); } catch (_) {}
+}
+
+// Marks stops passed. Any stop before a passed one (in travel order) is passed
+// too, so a stop the bus never got close to cannot block the rest of the route.
+function markStopsPassed(ids) {
+    let changed = false;
+    (ids || []).forEach(id => {
+        if (id != null && !passedStopIds.has(id)) {
+            passedStopIds.add(id);
+            changed = true;
+        }
+    });
+    let lastPassedIndex = -1;
+    driverRouteStops.forEach((stop, index) => {
+        if (passedStopIds.has(routeStopKey(stop))) lastPassedIndex = index;
+    });
+    for (let i = 0; i < lastPassedIndex; i++) {
+        const key = routeStopKey(driverRouteStops[i]);
+        if (key != null && !passedStopIds.has(key)) {
+            passedStopIds.add(key);
+            changed = true;
+        }
+    }
+    if (changed) savePassedStops();
+    return changed;
+}
+
+// GPS problems the driver has to fix on the phone: "blocked" (permission
+// denied) or "off" (location turned off). Cleared by the next good fix.
+let gpsErrorState = null;
+let isCheckingTripStillActive = false;
+
+// The Android app keeps the screen on and sends the location from a
+// background service while the app is hidden (see TripLocationService.kt).
+function startNativeTripTracking() {
+    try {
+        if (BUS_ID && window.AndroidTrip && typeof window.AndroidTrip.startTracking === "function") {
+            window.AndroidTrip.startTracking(Number(BUS_ID));
+        }
+    } catch (_) {}
+}
+
+function isNativeTripTrackingRunning() {
+    try {
+        return Boolean(window.AndroidTrip && typeof window.AndroidTrip.isTracking === "function" && window.AndroidTrip.isTracking());
+    } catch (_) {
+        return false;
+    }
+}
+
+function stopNativeTripTracking() {
+    try {
+        if (window.AndroidTrip && typeof window.AndroidTrip.stopTracking === "function") {
+            window.AndroidTrip.stopTracking();
+        }
+    } catch (_) {}
+}
 
 // GPS Tracking State
 let gpsWatchId = null;
@@ -984,6 +1129,9 @@ let statusElapsedTimer = null;
 let waitRequestPollTimer = null;
 let waitCountdownInterval = null;
 let activeWaitRequest = null;
+// Other stops with live requests besides the one on the card (the backend
+// sends the most urgent group first: waiting, then pending, then accepted).
+let activeWaitOtherGroups = 0;
 const waitRequestSkipInFlight = new Set();
 
 // Map & Visualization Layers
@@ -1039,6 +1187,32 @@ async function releaseWakeLock() {
     }
 }
 
+// Android Back button: close an open pop-up first; during a trip, send the app
+// to the background instead of closing it, so location sharing continues.
+// Returns "closed", "background" or "root" to MainActivity.
+window.kambusHandleBack = function () {
+    const langSheet = document.getElementById("languageSheetBackdrop");
+    if (langSheet && !langSheet.classList.contains("hidden")) {
+        if (typeof window.closeLanguageSheet === "function") window.closeLanguageSheet();
+        else langSheet.classList.add("hidden");
+        return "closed";
+    }
+    const modals = [
+        ["passScannerModal", () => closePassScannerModal()],
+        ["detourModal", () => closeDetourModal()],
+        ["sosModal", () => closeSosModal()],
+        ["trustedDeviceModal", () => dismissTrustedDeviceModal()]
+    ];
+    for (const [id, close] of modals) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains("hidden")) {
+            close();
+            return "closed";
+        }
+    }
+    return isTripActive ? "background" : "root";
+};
+
 // Re-acquire on tab/app resume — wake locks are auto-released on visibility change
 document.addEventListener("visibilitychange", async () => {
     if (isTripActive && document.visibilityState === "visible") {
@@ -1049,13 +1223,9 @@ document.addEventListener("visibilitychange", async () => {
 // AUTHENTICATION HELPER
 // ========================================================================
 
+// Token access lives in kambus-auth.js (KambusAuth).
 function getToken() {
-    let token = localStorage.getItem("kambus_token");
-    if (!token && window.AndroidSession && typeof window.AndroidSession.getToken === "function") {
-        token = window.AndroidSession.getToken();
-        if (token) localStorage.setItem("kambus_token", token);
-    }
-    return token;
+    return window.KambusAuth.getToken();
 }
 
 // ========================================================================
@@ -1154,6 +1324,12 @@ document.addEventListener("DOMContentLoaded", () => {
             loadDriverCampusEntitlements();
             loadDriverBus();
             loadDriverRouteStops();
+            if (isTripActive) {
+                // The trip may have been ended on the server while the app was hidden.
+                verifyTripStillActive();
+                // Location may have been turned back on in Settings: ask again.
+                if (gpsErrorState) startGpsTracking();
+            }
         }
     });
     window.addEventListener("focus", () => {
@@ -1213,11 +1389,13 @@ async function handleDriverLogout(event) {
 
     // Stop GPS tracking & any active polling
     stopGpsTracking();
+    stopNativeTripTracking();
+    clearPassedStops();
     stopWaitRequestsPolling();
     stopBusAssignmentPolling();
 
     // Clear session tokens
-    localStorage.removeItem("kambus_token");
+    window.KambusAuth.clearToken();
     localStorage.removeItem("kambus_role");
     localStorage.removeItem("kambus_user_id");
     localStorage.removeItem("kambus_driver_dashboard");
@@ -1395,6 +1573,15 @@ function updateTopStatusBar() {
         return;
     }
 
+    if (gpsErrorState) {
+        const blocked = gpsErrorState === "blocked";
+        dot.className = "w-2 h-2 rounded-full bg-danger animate-pulse";
+        statusText.textContent = t(blocked ? "status_location_blocked" : "status_gps_off");
+        statusText.className = "text-xs font-bold text-danger";
+        elapsedText.textContent = t(blocked ? "status_location_blocked_sub" : "status_gps_off_sub");
+        return;
+    }
+
     if (lastLocationSentAt === 0) {
         dot.className = "w-2 h-2 rounded-full bg-ok animate-pulse";
         statusText.textContent = t("status_acquiring_gps");
@@ -1435,6 +1622,8 @@ async function restoreDriverDashboardState() {
         const tripStatus = initialLoginData.trip_status;
         if (tripStatus && tripStatus.active) {
             isTripActive = true;
+            currentTripId = tripStatus.trip_id || null;
+            restorePassedStops(currentTripId);
             activeTripType = tripStatus.trip_type || initialLoginData.route_stops?.trip_type || "morning";
             await loadDriverRouteStops(activeTripType);
             switchToActiveTripView();
@@ -1447,6 +1636,11 @@ async function restoreDriverDashboardState() {
             await loadDriverRouteStops();
             switchToPreTripView();
         }
+
+        // The cache was written at sign-in and can be days old: a trip may have
+        // started or ended since. Show it for a fast first paint, then ask the
+        // server and correct the screen (and the GPS/tracking service) if needed.
+        await reconcileTripStatusWithServer();
         return;
     }
 
@@ -1465,6 +1659,8 @@ async function restoreDriverDashboardState() {
 
         if (response.ok && data.active) {
             isTripActive = true;
+            currentTripId = data.trip_id || null;
+            restorePassedStops(currentTripId);
             activeTripType = data.trip_type || selectedTripType || "morning";
             await loadDriverRouteStops(activeTripType);
             switchToActiveTripView();
@@ -1480,6 +1676,56 @@ async function restoreDriverDashboardState() {
     } catch (error) {
         console.warn("Trip status restore error:", error);
         switchToPreTripView();
+    }
+}
+
+// Compares the trip state on screen with /driver/trip-status and fixes any
+// difference. Offline or on a server error the cached state is kept; the
+// next resume checks again.
+async function reconcileTripStatusWithServer() {
+    const token = getToken();
+    if (!token) return;
+    let data;
+    try {
+        const response = await fetch(`${API_BASE}/driver/trip-status`, {
+            headers: { "Authorization": `Bearer ${token}` }
+        });
+        if (!response.ok) return;
+        data = await response.json();
+    } catch (e) {
+        return;
+    }
+    if (!data || typeof data.active !== "boolean") return;
+
+    if (data.active) {
+        const serverTripId = data.trip_id || null;
+        const serverTripType = data.trip_type || activeTripType || selectedTripType || "morning";
+        if (isTripActive && currentTripId === serverTripId && activeTripType === serverTripType) {
+            loadDriverBus();
+            loadDriverRouteStops(activeTripType);
+            return;
+        }
+        if (isTripActive && currentTripId !== serverTripId) {
+            // A different trip is running than the one cached: drop the old trip's state.
+            resetToPreTripState();
+        }
+        isTripActive = true;
+        currentTripId = serverTripId;
+        restorePassedStops(currentTripId);
+        activeTripType = serverTripType;
+        loadDriverBus();
+        await loadDriverRouteStops(activeTripType);
+        switchToActiveTripView();
+        startGpsTracking();
+        startWaitRequestsPolling();
+        startBusAssignmentPolling();
+    } else if (isTripActive) {
+        handleTripEndedRemotely();
+        loadDriverBus();
+        loadDriverRouteStops();
+    } else {
+        loadDriverBus();
+        loadDriverRouteStops();
     }
 }
 
@@ -1646,17 +1892,22 @@ function applyRouteStopsPayload(data, overrideTripType = null) {
 
     driverExtraPickups = Array.isArray(data.extra_pickups) ? data.extra_pickups : [];
 
+    // Stops the server says the bus already passed on this trip.
+    if (isTripActive) {
+        markStopsPassed(rawStops.filter(stop => stop.passed === true).map(routeStopKey));
+    }
+
     if (driverRouteStops.length > 0) {
         const firstStopName = document.getElementById("preTripFirstStopName");
         const firstStop = driverRouteStops[0];
         if (firstStopName && firstStop) {
             if (firstStop.is_extra_pickup) {
-                const src = firstStop.source_bus_number ? ` • Bus ${firstStop.source_bus_number}` : "";
-                firstStopName.innerHTML = `${firstStop.name} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-700 border border-amber-500/30" style="vertical-align: middle;">⚡ Extra${src}</span>`;
+                const src = firstStop.source_bus_number ? ` • Bus ${escapeHtml(firstStop.source_bus_number)}` : "";
+                firstStopName.innerHTML = `${escapeHtml(firstStop.name)} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-700 border border-amber-500/30" style="vertical-align: middle;">⚡ Extra${src}</span>`;
             } else if (firstStop.is_custom) {
-                firstStopName.innerHTML = `${firstStop.name} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-warn/10 text-warn border border-warn/20" style="vertical-align: middle;">Temp</span>`;
+                firstStopName.innerHTML = `${escapeHtml(firstStop.name)} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-warn/10 text-warn border border-warn/20" style="vertical-align: middle;">Temp</span>`;
             } else if (firstStop.is_no_pickups) {
-                firstStopName.innerHTML = `${firstStop.name} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-300" style="vertical-align: middle;">${t("no_pickups_badge")}</span>`;
+                firstStopName.innerHTML = `${escapeHtml(firstStop.name)} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-300" style="vertical-align: middle;">${t("no_pickups_badge")}</span>`;
             } else {
                 firstStopName.textContent = firstStop.name;
             }
@@ -1750,12 +2001,12 @@ function updatePreTripOverview() {
     const firstStopName = document.getElementById("preTripFirstStopName");
     if (firstStopName) {
         if (firstStop?.is_extra_pickup) {
-            const src = firstStop.source_bus_number ? ` • Bus ${firstStop.source_bus_number}` : "";
-            firstStopName.innerHTML = `${firstStop.name || t("route_stops_ready")} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-700 border border-amber-500/30" style="vertical-align: middle;">⚡ Extra${src}</span>`;
+            const src = firstStop.source_bus_number ? ` • Bus ${escapeHtml(firstStop.source_bus_number)}` : "";
+            firstStopName.innerHTML = `${escapeHtml(firstStop.name || t("route_stops_ready"))} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-700 border border-amber-500/30" style="vertical-align: middle;">⚡ Extra${src}</span>`;
         } else if (firstStop?.is_custom) {
-            firstStopName.innerHTML = `${firstStop.name || t("route_stops_ready")} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-warn/10 text-warn border border-warn/20" style="vertical-align: middle;">Temp</span>`;
+            firstStopName.innerHTML = `${escapeHtml(firstStop.name || t("route_stops_ready"))} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-warn/10 text-warn border border-warn/20" style="vertical-align: middle;">Temp</span>`;
         } else if (firstStop?.is_no_pickups) {
-            firstStopName.innerHTML = `${firstStop.name || t("route_stops_ready")} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-300" style="vertical-align: middle;">${t("no_pickups_badge")}</span>`;
+            firstStopName.innerHTML = `${escapeHtml(firstStop.name || t("route_stops_ready"))} <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-300" style="vertical-align: middle;">${t("no_pickups_badge")}</span>`;
         } else {
             firstStopName.textContent = firstStop?.name || t("route_stops_ready");
         }
@@ -1796,8 +2047,8 @@ function renderPreTripExtraPickupsAlert() {
             <div class="space-y-1 text-[11px] text-amber-950">
                 ${driverExtraPickups.map(p => `
                     <div class="flex items-center justify-between gap-1">
-                        <span class="truncate"><strong>${p.student_name}</strong> at ${p.stop_name}</span>
-                        <span class="shrink-0 font-semibold px-1.5 py-0.5 rounded bg-white/80 border border-amber-300 text-amber-800">Bus ${p.source_bus_number || '?'}</span>
+                        <span class="truncate"><strong>${escapeHtml(p.student_name)}</strong> at ${escapeHtml(p.stop_name)}</span>
+                        <span class="shrink-0 font-semibold px-1.5 py-0.5 rounded bg-white/80 border border-amber-300 text-amber-800">Bus ${escapeHtml(p.source_bus_number || '?')}</span>
                     </div>
                 `).join('')}
             </div>
@@ -1909,10 +2160,12 @@ async function handleStartTrip() {
             throw new Error(data.detail || t("toast_unable_start_trip_msg"));
         }
         activeTripType = selectedTripType || data.trip_type || "morning";
+        currentTripId = data.trip_id || null;
+        clearPassedStops();
         await loadDriverRouteStops(activeTripType);
         isTripActive = true;
         isGpsPaused = false;
-        passedStopIds.clear();
+        gpsErrorState = null;
         lastRouteFetchAt = 0;
         lastRouteFetchPos = null;
         lastNextStopId = null;
@@ -1979,41 +2232,17 @@ async function confirmAndEndTrip() {
             }
         });
 
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.detail || t("toast_unable_end_trip_msg"));
-        }
-// Stop GPS & Intervals
-        stopGpsTracking();
-        stopWaitRequestsPolling();
-        stopBusAssignmentPolling();
-
-        isTripActive = false;
-        isGpsPaused = false;
-        lastPosition = null;
-        lastLocationSentAt = 0;
-        passedStopIds.clear();
-        lastRouteFetchAt = 0;
-        lastRouteFetchPos = null;
-        currentSmoothedBearing = null;
-        previousGpsFix = null;
-        if (routeMap && routeMap._rotate && typeof routeMap.setBearing === "function") {
-            routeMap.setBearing(0);
-        }
-        updateCameraModeUI();
-
-        // Clear Map Layers
-        if (remainingRouteLayer) remainingRouteLayer.clearLayers();
-        if (remainingRouteArrowLayer) remainingRouteArrowLayer.clearLayers();
-        currentRemainingRouteLatLngs = [];
-        if (completedRouteLayer) completedRouteLayer.clearLayers();
-        if (driverMarker && routeMap) {
-            routeMap.removeLayer(driverMarker);
-            driverMarker = null;
+        // 404 "No active trip found": the server already ended it (no GPS
+        // for 2 minutes, or the admin). Finish locally instead of leaving
+        // the driver stuck on the trip screen.
+        if (response.status !== 404) {
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(data.detail || t("toast_unable_end_trip_msg"));
+            }
         }
 
-        switchToPreTripView();
+        resetToPreTripState();
 
         KambusNotify.notify({
             type: "success",
@@ -2030,6 +2259,77 @@ async function confirmAndEndTrip() {
     } finally {
         isTripEnding = false;
     }
+}
+
+// Leaves trip mode: stops GPS, polling and the Android tracking service,
+// clears trip state and map layers, and shows the pre-trip screen.
+function resetToPreTripState() {
+    stopGpsTracking();
+    stopNativeTripTracking();
+    stopWaitRequestsPolling();
+    stopBusAssignmentPolling();
+    hideActiveWaitCard();
+
+    isTripActive = false;
+    isGpsPaused = false;
+    gpsErrorState = null;
+    lastPosition = null;
+    lastLocationSentAt = 0;
+    clearPassedStops();
+    currentTripId = null;
+    currentNextStop = null;
+    lastRouteFetchAt = 0;
+    lastRouteFetchPos = null;
+    lastNextStopId = null;
+    currentSmoothedBearing = null;
+    previousGpsFix = null;
+    if (routeMap && routeMap._rotate && typeof routeMap.setBearing === "function") {
+        routeMap.setBearing(0);
+    }
+    updateCameraModeUI();
+
+    if (remainingRouteLayer) remainingRouteLayer.clearLayers();
+    if (remainingRouteArrowLayer) remainingRouteArrowLayer.clearLayers();
+    currentRemainingRouteLatLngs = [];
+    if (completedRouteLayer) completedRouteLayer.clearLayers();
+    if (driverMarker && routeMap) {
+        routeMap.removeLayer(driverMarker);
+        driverMarker = null;
+    }
+
+    switchToPreTripView();
+}
+
+// Asks the server whether the trip is still running; if not, leaves trip mode
+// and tells the driver. Called when a location is refused with 409 and when
+// the app comes back to the screen.
+async function verifyTripStillActive() {
+    if (!isTripActive || isCheckingTripStillActive) return;
+    const token = getToken();
+    if (!token) return;
+    isCheckingTripStillActive = true;
+    try {
+        const response = await fetch(`${API_BASE}/driver/trip-status`, {
+            headers: { "Authorization": `Bearer ${token}` }
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!data.active) handleTripEndedRemotely();
+    } catch (e) {
+        // Offline: try again on the next refused location or resume.
+    } finally {
+        isCheckingTripStillActive = false;
+    }
+}
+
+function handleTripEndedRemotely() {
+    if (!isTripActive) return;
+    resetToPreTripState();
+    KambusNotify.notify({
+        type: "warning",
+        title: t("toast_trip_ended_remote"),
+        message: t("toast_trip_ended_remote_msg")
+    });
 }
 
 // ========================================================================
@@ -2058,6 +2358,7 @@ function startGpsTracking() {
             timeout: 10000
         }
     );
+    startNativeTripTracking();
 }
 
 function stopGpsTracking() {
@@ -2070,6 +2371,11 @@ function stopGpsTracking() {
 
 function handleDriverLocationFix(position) {
     if (!isTripActive || isGpsPaused) return;
+    if (gpsErrorState) {
+        gpsErrorState = null;
+        startNativeTripTracking();  // permission may have just been granted
+        updateTopStatusBar();
+    }
 
     const latitude = position.coords.latitude;
     const longitude = position.coords.longitude;
@@ -2113,6 +2419,21 @@ function handleDriverLocationFix(position) {
 
 function handleDriverLocationError(error) {
     console.warn("GPS Location Error:", error);
+    // 1 = permission denied, 2 = position unavailable (location off), 3 = timeout.
+    const code = error && error.code;
+    let next = gpsErrorState;
+    if (code === 1) next = "blocked";
+    else if (code === 2) next = "off";
+
+    if (next && next !== gpsErrorState && isTripActive) {
+        const blocked = next === "blocked";
+        KambusNotify.notify({
+            type: "error",
+            title: t(blocked ? "toast_location_blocked" : "toast_gps_off"),
+            message: t(blocked ? "toast_location_blocked_msg" : "toast_gps_off_msg")
+        });
+    }
+    gpsErrorState = next;
     updateTopStatusBar();
 }
 
@@ -2123,6 +2444,9 @@ async function sendLocationUpdateToBackend(latitude, longitude, speed) {
 
     const token = getToken();
     if (!token || !BUS_ID) return;
+
+    // Hidden page with the Android tracking service running: the service sends.
+    if (document.visibilityState === "hidden" && isNativeTripTrackingRunning()) return;
 
     locationRequestInFlight = true;
 
@@ -2164,6 +2488,9 @@ async function sendLocationUpdateToBackend(latitude, longitude, speed) {
         } else if (response.status === 403) {
             // Bus was reassigned to another driver mid-trip — this driver no longer owns it
             handleBusReassignmentDetected();
+        } else if (response.status === 409) {
+            // "Start a trip before publishing location": the trip ended on the server.
+            verifyTripStillActive();
         }
     } catch (e) {
         console.warn("Location send network failure:", e);
@@ -2183,7 +2510,7 @@ function initDriverWebSocket() {
     }
 
     try {
-        const wsUrl = `${API_BASE.replace(/^http/, "ws")}/ws/notifications?token=${encodeURIComponent(token)}`;
+        const wsUrl = window.KambusAuth.notificationSocketUrl(API_BASE.replace(/^http/, "ws"), token);
         driverSocket = new WebSocket(wsUrl);
 
         driverSocket.onopen = () => {
@@ -2201,7 +2528,7 @@ function initDriverWebSocket() {
                     loadDriverCampusEntitlements();
                     return;
                 }
-                if (data.type === "bus_assignment_updated" || data.type === "bus_changed" || data.type === "passenger_update") {
+                if (data.type === "bus_assignment_updated" || data.type === "bus_changed" || data.type === "passenger_update" || data.type === "bus_roster_changed") {
                     loadDriverBus();
                     loadDriverRouteStops();
                     if (data.message && typeof KambusNotify !== "undefined") {
@@ -2289,18 +2616,9 @@ async function handleBusReassignmentDetected() {
     // Avoid duplicate handling if this fires more than once in quick succession
     if (!isTripActive) return;
 
-    stopBusAssignmentPolling();
-    stopGpsTracking();
-    stopWaitRequestsPolling();
-
+    resetToPreTripState();
     BUS_ID = null;
     currentBusData = null;
-    isTripActive = false;
-    isGpsPaused = false;
-    lastPosition = null;
-    lastLocationSentAt = 0;
-
-    switchToPreTripView();
 
     KambusNotify.notify({
         type: "error",
@@ -2363,21 +2681,40 @@ function updateNextStopAndEta(driverPos) {
     ) + 1;
     const distToNext = calculateDistance(driverPos.latitude, driverPos.longitude, nextStop.latitude, nextStop.longitude);
 
+    // Reached a later stop first: the ones before it were skipped or driven past.
+    for (let i = remainingStops.length - 1; i >= 1; i--) {
+        const later = remainingStops[i];
+        const d = calculateDistance(driverPos.latitude, driverPos.longitude, Number(later.latitude), Number(later.longitude));
+        if (d <= STOP_ARRIVAL_RADIUS_M) {
+            if (markStopsPassed(remainingStops.slice(0, i + 1).map(routeStopKey))) {
+                handleStopsPassed(driverPos);
+                return updateNextStopAndEta(driverPos);
+            }
+            break;
+        }
+    }
+
+    // At the stop, or came close and has now driven away from it.
+    const nextKey = routeStopKey(nextStop);
+    if (nextStopClosestId !== nextKey) {
+        nextStopClosestId = nextKey;
+        nextStopClosestM = Infinity;
+    }
+    nextStopClosestM = Math.min(nextStopClosestM, distToNext);
+    const drovePast = nextStopClosestM <= STOP_DRIVE_BY_NEAR_M && distToNext - nextStopClosestM >= STOP_DRIVE_BY_AWAY_M;
+    if (distToNext <= STOP_ARRIVAL_RADIUS_M || drovePast) {
+        if (markStopsPassed([nextKey])) {
+            handleStopsPassed(driverPos);
+            return updateNextStopAndEta(driverPos);
+        }
+    }
+
     VoiceAnnouncer.checkProximityAnnouncement(
         nextStop.stop_id || nextStop.id,
         nextStop.name,
         nextStop.student_count,
         distToNext
     );
-
-    // Auto-mark passed if within 80m of the stop
-    if (distToNext <= 80) {
-        passedStopIds.add(nextStop.stop_id || nextStop.id);
-        updateStopProgressionUI();
-        updateStopMarkersAppearance();
-        triggerRoadRouteFetchIfNeeded(driverPos, true);
-        return;
-    }
 
     const previousNextStopId = currentNextStop ? (currentNextStop.stop_id || currentNextStop.id) : null;
     currentNextStop = nextStop;
@@ -2410,6 +2747,12 @@ function updateNextStopAndEta(driverPos) {
     }
 }
 
+function handleStopsPassed(driverPos) {
+    updateStopProgressionUI();
+    updateStopMarkersAppearance();
+    triggerRoadRouteFetchIfNeeded(driverPos, true);
+}
+
 function renderNextStopCard({ name, distance, orderText, studentCount, isCollege, isCustom = false, isExtraPickup = false, isNoPickups = false, sourceBusNumber = null, reallocatedCount = 0 }) {
     const nameElem = document.getElementById("nextStopName");
     if (nameElem) nameElem.textContent = name;
@@ -2424,7 +2767,7 @@ function renderNextStopCard({ name, distance, orderText, studentCount, isCollege
     const badgeElem = document.getElementById("nextStopOrderBadge");
     if (badgeElem) {
         if (isExtraPickup) {
-            const busTag = sourceBusNumber ? `Bus ${sourceBusNumber}` : "Reallocated";
+            const busTag = sourceBusNumber ? `Bus ${escapeHtml(sourceBusNumber)}` : "Reallocated";
             badgeElem.innerHTML = `${orderText} <span class="ml-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-700 border border-amber-500/40" style="vertical-align: text-bottom;">⚡ ${busTag}</span>`;
             badgeElem.classList.remove("text-ink-muted", "bg-bg", "border-line", "text-warn", "bg-warn/10", "border-warn/20", "text-slate-600", "bg-slate-100", "border-slate-300");
             badgeElem.classList.add("text-amber-800", "bg-amber-50", "border-amber-300");
@@ -2578,7 +2921,7 @@ function updateActiveTripExtraPickupsBanner() {
         return;
     }
 
-    const reallocSummary = driverExtraPickups.map(p => `${p.student_name} (Bus ${p.source_bus_number || '?'})`).join(', ');
+    const reallocSummary = driverExtraPickups.map(p => `${escapeHtml(p.student_name)} (Bus ${escapeHtml(p.source_bus_number || '?')})`).join(', ');
     banner.classList.remove("hidden");
     banner.className = "p-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-center gap-2 shadow-xs";
     banner.innerHTML = `
@@ -2622,11 +2965,11 @@ function renderExtraPickupsSummary() {
             ${driverExtraPickups.map(p => `
                 <div class="flex items-center justify-between gap-2 p-1.5 rounded bg-surface border border-amber-200/70 shadow-xs">
                     <div class="min-w-0">
-                        <p class="font-semibold text-navy truncate">${p.student_name} <span class="font-normal font-mono text-ink-muted text-[11px]">(${p.roll_number})</span></p>
-                        <p class="text-[11px] text-ink-muted truncate">Stop: <strong class="text-navy">${p.stop_name}</strong></p>
+                        <p class="font-semibold text-navy truncate">${escapeHtml(p.student_name)} <span class="font-normal font-mono text-ink-muted text-[11px]">(${escapeHtml(p.roll_number)})</span></p>
+                        <p class="text-[11px] text-ink-muted truncate">Stop: <strong class="text-navy">${escapeHtml(p.stop_name)}</strong></p>
                     </div>
                     <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
-                        From Bus ${p.source_bus_number || '?'}
+                        From Bus ${escapeHtml(p.source_bus_number || '?')}
                     </span>
                 </div>
             `).join('')}
@@ -2670,7 +3013,7 @@ function renderRouteStopList() {
         if (isNoPickups) {
             badgeHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-300 shrink-0">${t("no_pickups_badge")}</span>`;
         } else if (isExtraPickup) {
-            const src = stop.source_bus_number ? ` • Bus ${stop.source_bus_number}` : "";
+            const src = stop.source_bus_number ? ` • Bus ${escapeHtml(stop.source_bus_number)}` : "";
             badgeHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-700 border border-amber-500/30 shrink-0">⚡ Extra${src}</span>`;
         } else if (isCustom) {
             badgeHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-warn/10 text-warn border border-warn/20 shrink-0">Temp</span>`;
@@ -2696,10 +3039,10 @@ function renderRouteStopList() {
         }
 
         return `
-            <div class="${rowClasses}" data-stop-id="${stopId}">
+            <div class="${rowClasses}" data-stop-id="${escapeHtml(stopId)}">
                 <div class="flex items-center gap-2 min-w-0 pr-2">
                     ${orderIndicator}
-                    <span class="truncate ${isNoPickups && !isNext ? 'text-slate-500' : ''}">${stop.name}</span>
+                    <span class="truncate ${isNoPickups && !isNext ? 'text-slate-500' : ''}">${escapeHtml(stop.name)}</span>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     ${badgeHtml}
@@ -2803,11 +3146,11 @@ function renderMapMarkers() {
             : `Stop ${index + 1}`;
 
         const tempBadgeHtml = isCustom ? ` <span style="display:inline-block; font-size:10px; font-weight:700; background:var(--warn-bg); color:var(--warn); border:1px solid rgba(138,95,10,0.3); padding:1px 5px; border-radius:4px; text-transform:uppercase; margin-left:4px;">Temp Stop</span>` : '';
-        const extraBadgeHtml = isExtraPickup ? ` <span style="display:inline-block; font-size:10px; font-weight:700; background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; padding:1px 5px; border-radius:4px; margin-left:4px;">⚡ Extra Pickup${sourceBusNumber ? ` (Bus ${sourceBusNumber})` : ''}</span>` : '';
+        const extraBadgeHtml = isExtraPickup ? ` <span style="display:inline-block; font-size:10px; font-weight:700; background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; padding:1px 5px; border-radius:4px; margin-left:4px;">⚡ Extra Pickup${sourceBusNumber ? ` (Bus ${escapeHtml(sourceBusNumber)})` : ''}</span>` : '';
         const noPickupsBadgeHtml = isNoPickups ? ` <span style="display:inline-block; font-size:10px; font-weight:700; background:#F1F5F9; color:#64748B; border:1px solid #CBD5E1; padding:1px 5px; border-radius:4px; margin-left:4px;">${t("no_pickups_badge")}</span>` : '';
 
         const studentsListHtml = (stop.students && stop.students.length > 0)
-            ? `<div style="margin-top:4px;font-size:11px;color:#374151;">${stop.students.map(st => `• ${st.name}${st.is_reallocated ? ` <strong style="color:#B45309;">(From Bus ${st.source_bus_number || '?'})</strong>` : ''}`).join('<br>')}</div>`
+            ? `<div style="margin-top:4px;font-size:11px;color:#374151;">${stop.students.map(st => `• ${escapeHtml(st.name)}${st.is_reallocated ? ` <strong style="color:#B45309;">(From Bus ${escapeHtml(st.source_bus_number || '?')})</strong>` : ''}`).join('<br>')}</div>`
             : '';
 
         const studentCountText = isNoPickups
@@ -2817,7 +3160,7 @@ function renderMapMarkers() {
         const marker = L.marker([lat, lng], {
             icon: stopIcon,
             zIndexOffset: isNext ? 500 : (isNoPickups ? 40 : (isExtraPickup ? 200 : (isCustom ? 150 : 100)))
-        }).bindPopup(`<strong>${stop.name}</strong>${tempBadgeHtml}${extraBadgeHtml}${noPickupsBadgeHtml}<br>${stopLabel}${studentCountText}${studentsListHtml}`);
+        }).bindPopup(`<strong>${escapeHtml(stop.name)}</strong>${tempBadgeHtml}${extraBadgeHtml}${noPickupsBadgeHtml}<br>${stopLabel}${studentCountText}${studentsListHtml}`);
 
         marker.stopData = stop;
         stopMarkersGroup.addLayer(marker);
@@ -2846,7 +3189,7 @@ function renderMapMarkers() {
     collegeMarker = L.marker([COLLEGE_LOCATION.latitude, COLLEGE_LOCATION.longitude], {
         icon: collegeIcon,
         zIndexOffset: 300
-    }).bindPopup(`<strong>${COLLEGE_LOCATION.name}</strong><br>${collegeRole}`);
+    }).bindPopup(`<strong>${escapeHtml(COLLEGE_LOCATION.name)}</strong><br>${collegeRole}`);
 
     stopMarkersGroup.addLayer(collegeMarker);
 
@@ -3489,6 +3832,7 @@ async function loadActiveWaitRequests() {
         if (requests.length === 0) {
             hideActiveWaitCard();
         } else {
+            activeWaitOtherGroups = requests.length - 1;
             renderActiveWaitCard(requests[0]);
         }
     } catch (e) {
@@ -3521,7 +3865,7 @@ function renderActiveWaitCard(group) {
             count: studentCount,
             student_str: studentStr,
             min: group.minutes || 1
-        });
+        }) + (activeWaitOtherGroups > 0 ? t("wait_more_stops", { count: activeWaitOtherGroups }) : "");
     }
 
     if (waitCountdownInterval) clearInterval(waitCountdownInterval);
@@ -3594,6 +3938,7 @@ function renderActiveWaitCard(group) {
 
 function hideActiveWaitCard() {
     activeWaitRequest = null;
+    activeWaitOtherGroups = 0;
     VoiceAnnouncer.resetWaitDedup();
     if (waitCountdownInterval) clearInterval(waitCountdownInterval);
     document.getElementById("waitRequestCard")?.classList.add("hidden");

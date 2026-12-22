@@ -182,7 +182,7 @@ describe('Driver App Multilingual Support (English, Hindi, Telugu)', () => {
             setEnabled() {}
         };
 
-        const driverJsPath = path.join(__dirname, 'app/src/main/assets/driver.js');
+        const driverJsPath = path.join(__dirname, '..', 'app/src/main/assets/driver.js');
         const driverJsContent = fs.readFileSync(driverJsPath, 'utf8');
 
         const context = {

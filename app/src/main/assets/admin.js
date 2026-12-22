@@ -43,13 +43,9 @@
     // AUTHENTICATION & API REQUEST HELPERS
     // =========================================================================
 
+    // Token access lives in kambus-auth.js (KambusAuth).
     function getToken() {
-        let token = localStorage.getItem("kambus_token") || localStorage.getItem("token") || "";
-        if (!token && window.AndroidSession && typeof window.AndroidSession.getToken === "function") {
-            token = window.AndroidSession.getToken() || "";
-            if (token) localStorage.setItem("kambus_token", token);
-        }
-        return token;
+        return window.KambusAuth.getToken() || "";
     }
 
     function isSuperAdmin() {
@@ -153,10 +149,26 @@
         return escapeHtml(JSON.stringify(String(value ?? "")));
     }
 
+    // A record id for an inline handler: integers stay bare numbers (so the
+    // handler gets the same value as before); anything else is quoted by jsArg.
+    function idArg(value) {
+        if (value === null || value === undefined || value === "") return "null";
+        return /^-?\d+$/.test(String(value)) ? String(value) : jsArg(value);
+    }
+
+    // Some endpoints send naive UTC times ("2026-12-15T09:38:24"); read a
+    // time with no zone as UTC rather than as this device's local time.
+    function parseServerTime(value) {
+        const text = String(value);
+        const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(text);
+        return new Date(hasZone || !/T\d{2}:/.test(text) ? text : `${text}Z`);
+    }
+
     function formatDateTime(isoString) {
         if (!isoString) return "-";
         try {
-            const d = new Date(isoString);
+            const d = parseServerTime(isoString);
+            if (!Number.isFinite(d.getTime())) return isoString;
             return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true }) +
                 " &bull; " + d.toLocaleDateString([], { month: "short", day: "numeric" });
         } catch {
@@ -229,7 +241,7 @@
 
             if (!res.ok) {
                 if (res.status === 401) {
-                    localStorage.removeItem("kambus_token");
+                    window.KambusAuth.clearToken();
                     localStorage.removeItem("kambus_role");
                     localStorage.removeItem("kambus_ops_dashboard");
                     if (window.AndroidSession && typeof window.AndroidSession.clearSession === "function") {
@@ -560,7 +572,7 @@
             busSelects.forEach(select => {
                 const currentVal = select.value;
                 select.innerHTML = `<option value="">-- Select Bus / Unassigned --</option>` +
-                    cachedBuses.map(b => `<option value="${b.bus_id}">Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.route_name || 'No route')})</option>`).join("");
+                    cachedBuses.map(b => `<option value="${escapeHtml(b.bus_id)}">Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.route_name || 'No route')})</option>`).join("");
                 if (currentVal) select.value = currentVal;
             });
 
@@ -569,7 +581,7 @@
             if (filterBus) {
                 const curFilter = filterBus.value;
                 filterBus.innerHTML = `<option value="">-- All Buses --</option>` +
-                    cachedBuses.map(b => `<option value="${b.bus_id}">Bus ${escapeHtml(b.bus_number)}</option>`).join("");
+                    cachedBuses.map(b => `<option value="${escapeHtml(b.bus_id)}">Bus ${escapeHtml(b.bus_number)}</option>`).join("");
                 if (curFilter) filterBus.value = curFilter;
             }
 
@@ -578,7 +590,7 @@
             if (annBus) {
                 const curAnnBus = annBus.value;
                 annBus.innerHTML = `<option value="">-- Select Bus --</option>` +
-                    cachedBuses.map(b => `<option value="${b.bus_id}">Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.route_name || 'No route')})</option>`).join("");
+                    cachedBuses.map(b => `<option value="${escapeHtml(b.bus_id)}">Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.route_name || 'No route')})</option>`).join("");
                 if (curAnnBus) annBus.value = curAnnBus;
             }
         } catch (e) {
@@ -594,7 +606,7 @@
             selects.forEach(select => {
                 const currentVal = select.value;
                 select.innerHTML = `<option value="">-- Select Driver / Unassigned --</option>` +
-                    cachedDrivers.map(d => `<option value="${d.driver_id}">${escapeHtml(d.name || d.driver_code)} (${escapeHtml(d.driver_code)})</option>`).join("");
+                    cachedDrivers.map(d => `<option value="${escapeHtml(d.driver_id)}">${escapeHtml(d.name || d.driver_code)} (${escapeHtml(d.driver_code)})</option>`).join("");
                 if (currentVal) select.value = currentVal;
             });
         } catch (e) {
@@ -618,7 +630,7 @@
             selects.forEach(select => {
                 const currentVal = select.value;
                 select.innerHTML = `<option value="">-- Select Route / Unassigned --</option>` +
-                    cachedRoutes.map(r => `<option value="${r.route_id}">${escapeHtml(r.name)} (${r.stops_count} stops)</option>`).join("");
+                    cachedRoutes.map(r => `<option value="${escapeHtml(r.route_id)}">${escapeHtml(r.name)} (${r.stops_count} stops)</option>`).join("");
                 if (currentVal) select.value = currentVal;
             });
 
@@ -627,7 +639,7 @@
             if (annRoute) {
                 const curAnnRoute = annRoute.value;
                 annRoute.innerHTML = `<option value="">-- Select Route --</option>` +
-                    cachedRoutes.map(r => `<option value="${r.route_id}">${escapeHtml(r.name)}</option>`).join("");
+                    cachedRoutes.map(r => `<option value="${escapeHtml(r.route_id)}">${escapeHtml(r.name)}</option>`).join("");
                 if (curAnnRoute) annRoute.value = curAnnRoute;
             }
         } catch (e) {
@@ -651,7 +663,7 @@
             selects.forEach(select => {
                 const currentVal = select.value;
                 select.innerHTML = `<option value="">-- Select Stop / Unassigned --</option>` +
-                    cachedStops.map(s => `<option value="${s.stop_id}">${escapeHtml(s.name)} (${escapeHtml(s.route_name || 'Route ' + s.route_id)})</option>`).join("");
+                    cachedStops.map(s => `<option value="${escapeHtml(s.stop_id)}">${escapeHtml(s.name)} (${escapeHtml(s.route_name || 'Route ' + s.route_id)})</option>`).join("");
                 if (currentVal) select.value = currentVal;
             });
         } catch (e) {
@@ -776,7 +788,7 @@
                             </div>
                             <p class="text-[11px] mt-0.5" style="color: var(--text-muted);">Driver: <strong style="color: var(--text);">${escapeHtml(trip.driver_name)}</strong> &bull; Started: ${formatDateTime(trip.started_at)}</p>
                         </div>
-                        <button onclick="window.KambusAdmin.openBusModal(${trip.bus_id})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px;">
+                        <button onclick="window.KambusAdmin.openBusModal(${idArg(trip.bus_id)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px;">
                             View Bus
                         </button>
                     </div>
@@ -867,7 +879,7 @@
         }
 
         container.innerHTML = buses.map(bus => `
-            <div class="kx-card kx-card-interactive p-4 flex flex-col justify-between" onclick="window.KambusAdmin.openBusModal(${bus.bus_id})">
+            <div class="kx-card kx-card-interactive p-4 flex flex-col justify-between" onclick="window.KambusAdmin.openBusModal(${idArg(bus.bus_id)})">
                 <div>
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -901,7 +913,7 @@
                         <svg class="w-3.5 h-3.5 text-ink-muted shrink-0"><use href="icons.svg#icon-users"/></svg>
                         <span><strong>${bus.student_count}</strong> students (${bus.travelling_today_count} today)</span>
                     </span>
-                    <button type="button" onclick="event.stopPropagation(); window.KambusAdmin.deleteBus(${bus.bus_id}, ${jsArg(bus.bus_number)})" class="text-slate-300 hover:text-danger p-1 transition" title="Delete Bus">
+                    <button type="button" onclick="event.stopPropagation(); window.KambusAdmin.deleteBus(${idArg(bus.bus_id)}, ${jsArg(bus.bus_number)})" class="text-slate-500 hover:text-danger p-1 transition" title="Delete Bus">
                         <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
                     </button>
                 </div>
@@ -1127,7 +1139,7 @@
         }
 
         container.innerHTML = drivers.map(d => `
-            <div class="kx-card kx-card-interactive p-4 flex flex-col justify-between" onclick="window.KambusAdmin.openDriverModal(${d.driver_id})">
+            <div class="kx-card kx-card-interactive p-4 flex flex-col justify-between" onclick="window.KambusAdmin.openDriverModal(${idArg(d.driver_id)})">
                 <div>
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -1154,10 +1166,10 @@
                 <div class="pt-3.5 mt-3.5 border-t border-slate-100 flex items-center justify-between text-xs">
                     <span class="text-slate-400 text-[11px]">License: ${escapeHtml(d.license_number || 'N/A')}</span>
                     <div class="flex items-center gap-1">
-                        <button type="button" onclick="event.stopPropagation(); window.KambusAdmin.openEditDriverModal(${d.driver_id})" class="text-slate-400 hover:text-brand p-1 transition" title="Edit Driver">
+                        <button type="button" onclick="event.stopPropagation(); window.KambusAdmin.openEditDriverModal(${idArg(d.driver_id)})" class="text-slate-400 hover:text-brand p-1 transition" title="Edit Driver">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-pen"/></svg>
                         </button>
-                        <button type="button" onclick="event.stopPropagation(); window.KambusAdmin.deleteDriver(${d.driver_id}, ${jsArg(d.name || d.driver_code)})" class="text-slate-300 hover:text-danger p-1 transition" title="Delete Driver">
+                        <button type="button" onclick="event.stopPropagation(); window.KambusAdmin.deleteDriver(${idArg(d.driver_id)}, ${jsArg(d.name || d.driver_code)})" class="text-slate-500 hover:text-danger p-1 transition" title="Delete Driver">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
                         </button>
                     </div>
@@ -1192,11 +1204,11 @@
                 tripsContainer.innerHTML = trips.map(t => `
                     <div class="p-2.5 flex items-center justify-between gap-2">
                         <div>
-                            <span class="font-bold text-slate-800">Trip #${t.trip_id}</span>
+                            <span class="font-bold text-slate-800">Trip #${escapeHtml(t.trip_id)}</span>
                             <p class="text-[11px] text-slate-400">${formatDateTime(t.started_at)}</p>
                         </div>
                         <span class="px-2 py-0.5 rounded text-[10px] font-bold ${t.status === 'completed' ? 'bg-slate-100 text-slate-700' : 'bg-ok/10 text-ok'}">
-                            ${t.status.toUpperCase()}
+                            ${escapeHtml(t.status.toUpperCase())}
                         </span>
                     </div>
                 `).join("");
@@ -1349,11 +1361,13 @@
             container.innerHTML = `
                 <div class="kx-table-card">
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs border-collapse">
+                        <table class="w-full text-left text-xs border-collapse whitespace-nowrap">
                             <thead>
                                 <tr>
-                                    <th class="p-3.5 w-10 text-center">
-                                        <input type="checkbox" id="selectAllStudentsCheckbox" onchange="window.KambusAdmin.toggleSelectAllStudents(this.checked)" class="rounded cursor-pointer" style="border-color: var(--border);" title="Select All Students">
+                                    <th class="w-10 text-center">
+                                        <label class="kx-check-hit" title="Select All Students">
+                                            <input type="checkbox" id="selectAllStudentsCheckbox" onchange="window.KambusAdmin.toggleSelectAllStudents(this.checked)" class="rounded cursor-pointer" style="border-color: var(--border);" aria-label="Select all students">
+                                        </label>
                                     </th>
                                     <th class="p-3.5">Student</th>
                                     <th class="p-3.5">Roll No</th>
@@ -1368,8 +1382,10 @@
                             <tbody>
                                 ${students.map(s => `
                                     <tr>
-                                        <td class="p-3.5 w-10 text-center" onclick="event.stopPropagation()">
-                                            <input type="checkbox" class="student-select-chk rounded cursor-pointer" data-student-id="${s.student_id}" ${selectedStudentIds.has(s.student_id) ? 'checked' : ''} onchange="window.KambusAdmin.toggleStudentSelect(${s.student_id}, this.checked)" style="border-color: var(--border);">
+                                        <td class="w-10 text-center" onclick="event.stopPropagation()">
+                                            <label class="kx-check-hit">
+                                                <input type="checkbox" class="student-select-chk rounded cursor-pointer" data-student-id="${escapeHtml(s.student_id)}" ${selectedStudentIds.has(s.student_id) ? 'checked' : ''} onchange="window.KambusAdmin.toggleStudentSelect(${idArg(s.student_id)}, this.checked)" style="border-color: var(--border);" aria-label="Select ${escapeHtml(s.name)}">
+                                            </label>
                                         </td>
                                         <td class="p-3.5">
                                             <span class="font-bold" style="color: var(--text);">${escapeHtml(s.name)}</span>
@@ -1416,19 +1432,19 @@
                                                 </button>
                                                 ${s.is_reallocated ? `
                                                     ${s.source_bus_id ? `
-                                                        <button type="button" onclick="window.KambusAdmin.revertStudentToOriginal(${s.student_id})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #0284C7; color: #0369A1; background-color: #F0F9FF;" title="One-click revert back to original Bus ${escapeHtml(s.source_bus_number || s.source_bus_id)} and stop">
+                                                        <button type="button" onclick="window.KambusAdmin.revertStudentToOriginal(${idArg(s.student_id)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #0284C7; color: #0369A1; background-color: #F0F9FF;" title="One-click revert back to original Bus ${escapeHtml(s.source_bus_number || s.source_bus_id)} and stop">
                                                             Revert
                                                         </button>
                                                     ` : ''}
-                                                    <button type="button" onclick="window.KambusAdmin.openNormalizeStopModal(${s.student_id}, ${jsArg(s.name)}, ${s.bus_id || 'null'}, ${s.stop_id || 'null'})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #F59E0B; color: #B45309; background-color: #FFFBEB;" title="Revert to original or assign a different stop on this bus route">
+                                                    <button type="button" onclick="window.KambusAdmin.openNormalizeStopModal(${idArg(s.student_id)}, ${jsArg(s.name)}, ${idArg(s.bus_id)}, ${idArg(s.stop_id)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #F59E0B; color: #B45309; background-color: #FFFBEB;" title="Revert to original or assign a different stop on this bus route">
                                                         Normalize
                                                     </button>
                                                 ` : `
-                                                    <button type="button" onclick="window.KambusAdmin.openAssignStudentModal(${s.student_id}, ${jsArg(s.name)}, ${s.bus_id || 'null'}, ${s.stop_id || 'null'})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px;">
+                                                    <button type="button" onclick="window.KambusAdmin.openAssignStudentModal(${idArg(s.student_id)}, ${jsArg(s.name)}, ${idArg(s.bus_id)}, ${idArg(s.stop_id)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px;">
                                                         Assign
                                                     </button>
                                                 `}
-                                                <button type="button" onclick="window.KambusAdmin.deleteStudent(${s.student_id}, ${jsArg(s.roll_number)})" class="p-1 hover:text-danger transition inline-flex items-center" title="Deactivate Student" style="color: var(--text-muted);">
+                                                <button type="button" onclick="window.KambusAdmin.deleteStudent(${idArg(s.student_id)}, ${jsArg(s.roll_number)})" class="p-1 hover:text-danger transition inline-flex items-center" title="Deactivate Student" style="color: var(--text-muted);">
                                                     <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
                                                 </button>
                                             `}
@@ -1532,7 +1548,7 @@
                         let restrLabel = "Mixed / Unrestricted";
                         if (b.gender_restriction === "girls_only") restrLabel = "Girls Only";
                         else if (b.gender_restriction === "boys_only") restrLabel = "Boys Only";
-                        return `<option value="${b.bus_id}">Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.route_name || 'No Route')}) — [${restrLabel}]</option>`;
+                        return `<option value="${escapeHtml(b.bus_id)}">Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.route_name || 'No Route')}) — [${restrLabel}]</option>`;
                     }).join("");
                 }
             } catch (err) {
@@ -1646,7 +1662,7 @@
             filteredStops = (cachedStops || []).filter(s => s.route_id === selectedBus.route_id);
         }
         stopSelect.innerHTML = `<option value="">-- Select Stop / Unassigned --</option>` +
-            filteredStops.map(s => `<option value="${s.stop_id}">${escapeHtml(s.name)} (${escapeHtml(s.route_name || 'Route ' + s.route_id)})</option>`).join("");
+            filteredStops.map(s => `<option value="${escapeHtml(s.stop_id)}">${escapeHtml(s.name)} (${escapeHtml(s.route_name || 'Route ' + s.route_id)})</option>`).join("");
         if (currentVal && filteredStops.some(s => String(s.stop_id) === String(currentVal))) {
             stopSelect.value = currentVal;
         }
@@ -1967,7 +1983,7 @@
                                 ${parents.map(p => {
                                     const isExpanded = expandedParentIds.has(p.id);
                                     return `
-                                    <tr class="hover:bg-slate-50/80 transition" id="parent-row-${p.id}">
+                                    <tr class="hover:bg-slate-50/80 transition" id="parent-row-${escapeHtml(p.id)}">
                                         <td class="p-3.5">
                                             <span class="font-bold text-slate-900">${escapeHtml(p.name)}</span>
                                             <p class="text-[11px] text-slate-400 font-mono">${escapeHtml(p.login_id || '-')}</p>
@@ -1975,25 +1991,25 @@
                                         <td class="p-3.5 font-mono font-semibold text-slate-700">${escapeHtml(p.phone)}</td>
                                         <td class="p-3.5 text-slate-600">${escapeHtml(p.email || '-')}</td>
                                         <td class="p-3.5">
-                                            <span id="parent-child-count-badge-${p.id}" class="px-2 py-0.5 rounded-full text-[10px] font-black ${p.linked_children_count > 0 ? 'bg-ok/10 text-ok' : 'bg-slate-100 text-slate-500'}">
+                                            <span id="parent-child-count-badge-${escapeHtml(p.id)}" class="px-2 py-0.5 rounded-full text-[10px] font-black ${p.linked_children_count > 0 ? 'bg-ok/10 text-ok' : 'bg-slate-100 text-slate-500'}">
                                                 ${p.linked_children_count} child${p.linked_children_count === 1 ? '' : 'ren'}
                                             </span>
                                         </td>
                                         <td class="p-3.5 text-right space-x-1">
-                                            <button type="button" onclick="window.KambusAdmin.openEditParentModal(${p.id})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded text-[11px] font-bold text-slate-700 transition" title="Edit Parent Profile">
+                                            <button type="button" onclick="window.KambusAdmin.openEditParentModal(${idArg(p.id)})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded text-[11px] font-bold text-slate-700 transition" title="Edit Parent Profile">
                                                 Edit
                                             </button>
-                                            <button type="button" onclick="window.KambusAdmin.toggleParentChildren(${p.id}, ${jsArg(p.name)})" class="px-2.5 py-1 bg-slate-100 hover:bg-navy hover:text-white rounded text-[11px] font-bold text-slate-700 transition">
+                                            <button type="button" onclick="window.KambusAdmin.toggleParentChildren(${idArg(p.id)}, ${jsArg(p.name)})" class="px-2.5 py-1 bg-slate-100 hover:bg-navy hover:text-white rounded text-[11px] font-bold text-slate-700 transition">
                                                 ${isExpanded ? 'Hide Children' : 'Children'}
                                             </button>
-                                            <button type="button" onclick="window.KambusAdmin.openLinkChildModal(${p.id}, ${jsArg(p.name)})" class="px-2.5 py-1 bg-brand hover:bg-brandDark text-white rounded text-[11px] font-bold transition">
+                                            <button type="button" onclick="window.KambusAdmin.openLinkChildModal(${idArg(p.id)}, ${jsArg(p.name)})" class="px-2.5 py-1 bg-brand hover:bg-brandDark text-white rounded text-[11px] font-bold transition">
                                                 Link Child
                                             </button>
                                         </td>
                                     </tr>
-                                    <tr id="parent-children-row-${p.id}" class="${isExpanded ? '' : 'hidden'} bg-slate-50/70 border-b border-slate-200">
+                                    <tr id="parent-children-row-${escapeHtml(p.id)}" class="${isExpanded ? '' : 'hidden'} bg-slate-50/70 border-b border-slate-200">
                                         <td colspan="5" class="p-3 sm:px-6">
-                                            <div id="parent-children-container-${p.id}" class="space-y-2">
+                                            <div id="parent-children-container-${escapeHtml(p.id)}" class="space-y-2">
                                                 ${isExpanded ? '<div class="text-slate-400 text-xs py-2">Loading children...</div>' : ''}
                                             </div>
                                         </td>
@@ -2055,7 +2071,7 @@
                 container.innerHTML = `
                     <div class="flex items-center justify-between p-3 bg-white border border-slate-200 rounded text-xs">
                         <span class="text-slate-400">No children linked to this parent yet.</span>
-                        <button type="button" onclick="window.KambusAdmin.openLinkChildModal(${parentId}, ${jsArg(parentName)})" class="text-brand font-semibold hover:underline">
+                        <button type="button" onclick="window.KambusAdmin.openLinkChildModal(${idArg(parentId)}, ${jsArg(parentName)})" class="text-brand font-semibold hover:underline">
                             + Link a Student
                         </button>
                     </div>
@@ -2067,7 +2083,7 @@
                 <div class="bg-white border border-slate-200 rounded overflow-hidden">
                     <div class="px-3 py-2 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between">
                         <span class="text-[11px] font-black text-slate-600 uppercase tracking-wider">Linked Children (${children.length})</span>
-                        <button type="button" onclick="window.KambusAdmin.openLinkChildModal(${parentId}, ${jsArg(parentName)})" class="text-[11px] text-brand font-bold hover:underline">
+                        <button type="button" onclick="window.KambusAdmin.openLinkChildModal(${idArg(parentId)}, ${jsArg(parentName)})" class="text-[11px] text-brand font-bold hover:underline">
                             + Link Another Child
                         </button>
                     </div>
@@ -2079,7 +2095,7 @@
                                     <span class="ml-2 font-mono font-bold text-brand uppercase text-[11px]">${escapeHtml(c.roll_number)}</span>
                                     <span class="ml-2 px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-semibold">${escapeHtml(c.relationship_type || 'Child')}</span>
                                 </div>
-                                <button type="button" onclick="window.KambusAdmin.unlinkChild(${parentId}, ${c.student_id}, ${jsArg(c.name || c.roll_number)}, ${jsArg(parentName)})" class="px-2 py-1 text-danger hover:bg-danger/10 rounded font-semibold text-[11px] transition">
+                                <button type="button" onclick="window.KambusAdmin.unlinkChild(${idArg(parentId)}, ${idArg(c.student_id)}, ${jsArg(c.name || c.roll_number)}, ${jsArg(parentName)})" class="px-2 py-1 text-danger hover:bg-danger/10 rounded font-semibold text-[11px] transition">
                                     Unlink
                                 </button>
                             </div>
@@ -2116,7 +2132,7 @@
             if (campusSelect) {
                 campusSelect.innerHTML = `<option value="">-- Select Campus --</option>` +
                     (cachedCampuses || []).filter(c => c.is_active !== false).map(c =>
-                        `<option value="${c.id}">${escapeHtml(c.name)} (ID: ${c.id})</option>`
+                        `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (ID: ${escapeHtml(c.id)})</option>`
                     ).join("");
                 const activeId = getSelectedCampusId();
                 if (activeId) campusSelect.value = String(activeId);
@@ -2336,7 +2352,7 @@
             }
 
             container.innerHTML = students.slice(0, 20).map(s => `
-                <div class="p-2.5 flex items-center justify-between hover:bg-slate-50 cursor-pointer transition" onclick="window.KambusAdmin.selectLinkStudent(${s.student_id}, ${jsArg(s.name)}, ${jsArg(s.roll_number)})">
+                <div class="p-2.5 flex items-center justify-between hover:bg-slate-50 cursor-pointer transition" onclick="window.KambusAdmin.selectLinkStudent(${idArg(s.student_id)}, ${jsArg(s.name)}, ${jsArg(s.roll_number)})">
                     <div>
                         <span class="font-bold text-navy text-xs">${escapeHtml(s.name)}</span>
                         <span class="ml-2 font-mono font-bold text-brand uppercase text-[11px]">${escapeHtml(s.roll_number)}</span>
@@ -2434,7 +2450,9 @@
     }
 
     async function unlinkChild(parentId, studentId, childName, parentName) {
-        const confirmed = window.confirm(`Are you sure you want to unlink "${childName}" from parent "${parentName}"?`);
+        // window.confirm is replaced by kambus-ui.js with a dialog that returns a Promise:
+        // it must be awaited, or the (truthy) Promise skips the question.
+        const confirmed = await window.confirm(`Are you sure you want to unlink "${childName}" from parent "${parentName}"?`);
         if (!confirmed) return;
 
         try {
@@ -2493,10 +2511,10 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1">
-                        <button type="button" onclick="window.KambusAdmin.openEditStopModal(${s.stop_id})" class="text-slate-400 hover:text-brand p-2 transition" title="Edit Stop">
+                        <button type="button" onclick="window.KambusAdmin.openEditStopModal(${idArg(s.stop_id)})" class="text-slate-400 hover:text-brand p-2 transition" title="Edit Stop">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-pen"/></svg>
                         </button>
-                        <button type="button" onclick="window.KambusAdmin.deleteStop(${s.stop_id}, ${jsArg(s.name)})" class="text-slate-300 hover:text-danger p-2 transition" title="Delete Stop">
+                        <button type="button" onclick="window.KambusAdmin.deleteStop(${idArg(s.stop_id)}, ${jsArg(s.name)})" class="text-slate-500 hover:text-danger p-2 transition" title="Delete Stop">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
                         </button>
                     </div>
@@ -3041,11 +3059,11 @@
                         Requires physical tap to execute. Expires in 5 minutes.
                     </p>
                     <div class="pt-1 flex items-center gap-2">
-                        <button type="button" onclick="window.KambusAdmin.confirmAiAction('${token}', this)" class="flex-1 py-2 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                        <button type="button" onclick="window.KambusAdmin.confirmAiAction(${jsArg(token)}, this)" class="flex-1 py-2 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                             Confirm Action
                         </button>
-                        <button type="button" onclick="window.KambusAdmin.cancelAiAction('${token}', this)" class="py-2 px-3 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg font-semibold text-[11px] transition cursor-pointer">
+                        <button type="button" onclick="window.KambusAdmin.cancelAiAction(${jsArg(token)}, this)" class="py-2 px-3 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg font-semibold text-[11px] transition cursor-pointer">
                             Cancel
                         </button>
                     </div>
@@ -3213,7 +3231,7 @@
         const confirmed = await confirm("Are you sure you want to log out?");
         if (!confirmed) return;
 
-        localStorage.removeItem("kambus_token");
+        window.KambusAuth.clearToken();
         localStorage.removeItem("kambus_role");
         localStorage.removeItem("kambus_user_id");
         localStorage.removeItem("kambus_active_campus_id");
@@ -3451,22 +3469,22 @@
 
             container.innerHTML = cachedRoutes.map(r => `
                 <div class="kx-card p-5">
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="min-w-0 flex-1" style="min-width: 12rem;">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <h3 class="text-base font-black text-slate-900">${escapeHtml(r.name)}</h3>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand/10 text-brand">${r.stops_count} Stops</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand/10 text-brand whitespace-nowrap">${r.stops_count} Stops</span>
                             </div>
                             <p class="text-xs text-slate-500 mt-1">${escapeHtml(r.description || 'No description provided')}</p>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="window.KambusAdmin.openEditRouteModal(${r.route_id})" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded text-xs flex items-center gap-1 transition" title="Edit Route Details">
+                        <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
+                            <button type="button" onclick="window.KambusAdmin.openEditRouteModal(${idArg(r.route_id)})" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded text-xs flex items-center gap-1 transition" title="Edit Route Details">
                                 <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="icons.svg#icon-pen"/></svg> Edit
                             </button>
-                            <button type="button" onclick="window.KambusAdmin.previewRouteRoadMap(${r.route_id})" class="px-3 py-1.5 bg-brand hover:bg-brandDark text-white font-bold rounded text-xs flex items-center gap-1.5 shadow-2xs">
+                            <button type="button" onclick="window.KambusAdmin.previewRouteRoadMap(${idArg(r.route_id)})" class="px-3 py-1.5 bg-brand hover:bg-brandDark text-white font-bold rounded text-xs flex items-center gap-1.5 shadow-2xs">
                                 <svg class="w-4 h-4 shrink-0 inline mr-1" aria-hidden="true"><use href="icons.svg#icon-route"/></svg> View Road Map
                             </button>
-                            <button type="button" onclick="window.KambusAdmin.deleteRoute(${r.route_id}, ${jsArg(r.name)})" class="text-slate-300 hover:text-danger p-1.5 transition" title="Delete Route">
+                            <button type="button" onclick="window.KambusAdmin.deleteRoute(${idArg(r.route_id)}, ${jsArg(r.name)})" class="text-slate-500 hover:text-danger p-1.5 transition" title="Delete Route" aria-label="Delete route">
                                 <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
                             </button>
                         </div>
@@ -3483,8 +3501,8 @@
                                     <span class="font-black text-brand">#${stop.stop_order}</span>
                                     <span class="font-bold text-slate-800">${escapeHtml(stop.name)}</span>
                                     <div class="flex items-center gap-0.5 ml-1">
-                                        ${idx > 0 ? `<button onclick="window.KambusAdmin.reorderRouteStop(${r.route_id}, ${stop.stop_id}, 'up')" class="px-1 text-slate-400 hover:text-brand font-bold" title="Move earlier">&larr;</button>` : ''}
-                                        ${idx < arr.length - 1 ? `<button onclick="window.KambusAdmin.reorderRouteStop(${r.route_id}, ${stop.stop_id}, 'down')" class="px-1 text-slate-400 hover:text-brand font-bold" title="Move later">&rarr;</button>` : ''}
+                                        ${idx > 0 ? `<button onclick="window.KambusAdmin.reorderRouteStop(${idArg(r.route_id)}, ${idArg(stop.stop_id)}, 'up')" class="px-1 text-slate-400 hover:text-brand font-bold" title="Move earlier">&larr;</button>` : ''}
+                                        ${idx < arr.length - 1 ? `<button onclick="window.KambusAdmin.reorderRouteStop(${idArg(r.route_id)}, ${idArg(stop.stop_id)}, 'down')" class="px-1 text-slate-400 hover:text-brand font-bold" title="Move later">&rarr;</button>` : ''}
                                     </div>
                                 </div>
                             `).join("<span class='text-slate-300 font-bold'>&rarr;</span>") || '<span class="text-slate-400 text-xs">No stops created for this route yet.</span>'}
@@ -3797,7 +3815,7 @@
                                     </span>
                                 ` : `
                                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
-                                        ${c.status.toUpperCase()}
+                                        ${escapeHtml(c.status.toUpperCase())}
                                     </span>
                                 `}
                             </div>
@@ -3849,12 +3867,12 @@
                         </div>
                         <div class="flex items-center gap-2">
                             ${isSuperAdmin() ? `
-                                <button type="button" onclick="window.KambusAdmin.openComplaintDetailModal(${c.complaint_id})" class="px-2.5 py-1 bg-brand/10 hover:bg-brand/10 border border-purple-200 text-brand font-bold text-[11px] rounded-lg transition flex items-center gap-1.5 shadow-2xs">
+                                <button type="button" onclick="window.KambusAdmin.openComplaintDetailModal(${idArg(c.complaint_id)})" class="px-2.5 py-1 bg-brand/10 hover:bg-brand/10 border border-purple-200 text-brand font-bold text-[11px] rounded-lg transition flex items-center gap-1.5 shadow-2xs">
                                     <svg class="w-3.5 h-3.5 shrink-0 inline mr-1" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Super-Admin Detail</span>
                                 </button>
                             ` : ''}
                             <span class="text-[11px] text-slate-400">
-                                #${c.complaint_id}
+                                #${escapeHtml(c.complaint_id)}
                             </span>
                         </div>
                     </div>
@@ -3963,6 +3981,8 @@
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-brand/10 text-brand">SCHEDULED</span>'
                 : l.status === "approved"
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-ok/10 text-ok">APPROVED</span>'
+                : l.status === "approved_scheduled"
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-sky-700">APPROVED · NOT STARTED</span>'
                 : l.status === "pending_admin_approval"
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-700">PENDING APPROVAL</span>'
                 : l.status === "rejected"
@@ -3994,7 +4014,7 @@
                     <td class="px-4 py-3">${statusBadge}</td>
                     <td class="px-4 py-3 text-right">
                         ${approvalActions}
-                        <button type="button" onclick="window.KambusAdmin.deleteTemporaryStopChange(${Number(l.request_id)})" class="p-1 text-slate-300 hover:text-danger transition" title="Delete this stop change">
+                        <button type="button" onclick="window.KambusAdmin.deleteTemporaryStopChange(${Number(l.request_id)})" class="p-1 text-slate-500 hover:text-danger transition" title="Delete this stop change">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
                         </button>
                     </td>
@@ -4086,7 +4106,8 @@
         let requests = [...cachedPermanentStopRequests];
 
         if (filterStatus !== "all") {
-            requests = requests.filter(r => r.status === filterStatus);
+            requests = requests.filter(r => r.status === filterStatus
+                || (filterStatus === "approved" && r.status === "approved_scheduled"));
         }
 
         if (requests.length === 0) {
@@ -4097,6 +4118,8 @@
         container.innerHTML = requests.map(r => {
             const statusBadge = r.status === "approved"
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">APPROVED</span>'
+                : r.status === "approved_scheduled"
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-sky-800">APPROVED · STARTS ${escapeHtml(r.effective_date || '')}</span>`
                 : r.status === "pending_admin_approval"
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">PENDING APPROVAL</span>'
                 : r.status === "rejected"
@@ -4109,10 +4132,14 @@
 
             const isPending = r.status === "pending_admin_approval" || r.status === "pending";
             const reqId = Number(r.request_id || r.id);
-            const actions = isPending
+            const actions = r.status === "approved_scheduled"
                 ? `
-                    <button type="button" onclick="window.KambusAdmin.approvePermanentStopRequest(${reqId})" style="display:inline-flex;align-items:center;justify-content:center;background:#059669;color:#ffffff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:none;margin-right:6px;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Approve Request">Approve</button>
-                    <button type="button" onclick="window.KambusAdmin.rejectPermanentStopRequest(${reqId})" style="display:inline-flex;align-items:center;justify-content:center;background:#dc2626;color:#ffffff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:none;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Reject Request">Reject</button>
+                    <button type="button" onclick="window.KambusAdmin.rejectPermanentStopRequest(${idArg(reqId)})" style="display:inline-flex;align-items:center;justify-content:center;background:#ffffff;color:#dc2626;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid #fecaca;" title="Withdraw approval before it starts">Withdraw</button>
+                  `
+                : isPending
+                ? `
+                    <button type="button" onclick="window.KambusAdmin.approvePermanentStopRequest(${idArg(reqId)})" style="display:inline-flex;align-items:center;justify-content:center;background:#059669;color:#ffffff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:none;margin-right:6px;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Approve Request">Approve</button>
+                    <button type="button" onclick="window.KambusAdmin.rejectPermanentStopRequest(${idArg(reqId)})" style="display:inline-flex;align-items:center;justify-content:center;background:#dc2626;color:#ffffff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:none;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Reject Request">Reject</button>
                   `
                 : `
                     <span class="text-[11px] text-slate-400 font-semibold">—</span>
@@ -4153,8 +4180,10 @@
 
     async function approvePermanentStopRequest(requestId) {
         try {
-            await apiRequest(`/admin/permanent-stop-requests/${requestId}/approve`, { method: "POST" });
-            showToast("success", "Approved", "Permanent stop change approved. Student regular stop updated.");
+            const result = await apiRequest(`/admin/permanent-stop-requests/${requestId}/approve`, { method: "POST" });
+            showToast("success", "Approved", (result && result.status === "approved_scheduled")
+                ? `Approved. The student's new stop starts on ${result.effective_date}.`
+                : "Permanent stop change approved. Student regular stop updated.");
             loadPermanentStopRequests();
             if (typeof loadTemporaryStopLogs === "function") loadTemporaryStopLogs();
         } catch (e) {
@@ -4805,17 +4834,17 @@
                     </div>
                     <div class="flex flex-col items-end gap-2 shrink-0">
                         ${isBreakdown && a.incident_id && a.breakdown_status !== "resolved" ? `
-                            <button type="button" onclick="window.KambusAdmin.resolveBreakdownIncident(${a.incident_id})" class="px-2.5 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded text-xs font-bold shadow-xs flex items-center gap-1">
+                            <button type="button" onclick="window.KambusAdmin.resolveBreakdownIncident(${idArg(a.incident_id)})" class="px-2.5 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded text-xs font-bold shadow-xs flex items-center gap-1">
                                 <span>Mark Bus Back in Service</span>
                             </button>
                         ` : (isBreakdown && a.breakdown_status === "resolved" ? '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200">Back in Service</span>' : '')}
                         ${isBreakdown && a.shortfall_count > 0 && a.bus_id ? `
-                            <button type="button" onclick="window.KambusAdmin.dispatchReplacementForBreakdown(${a.bus_id})" class="px-2.5 py-1.5 bg-danger text-white hover:opacity-90 rounded text-xs font-bold shadow-xs flex items-center gap-1">
+                            <button type="button" onclick="window.KambusAdmin.dispatchReplacementForBreakdown(${idArg(a.bus_id)})" class="px-2.5 py-1.5 bg-danger text-white hover:opacity-90 rounded text-xs font-bold shadow-xs flex items-center gap-1">
                                 <span>🚌 Dispatch Replacement</span>
                             </button>
                         ` : ''}
                         ${!a.is_read ? `
-                            <button onclick="window.KambusAdmin.acknowledgeAlert(${a.id})" class="px-3 py-1.5 bg-white text-slate-800 border border-slate-200 hover:bg-slate-50 rounded text-xs font-bold shadow-2xs">
+                            <button onclick="window.KambusAdmin.acknowledgeAlert(${idArg(a.id)})" class="px-3 py-1.5 bg-white text-slate-800 border border-slate-200 hover:bg-slate-50 rounded text-xs font-bold shadow-2xs">
                                 Acknowledge
                             </button>
                         ` : '<span class="text-[11px] font-bold text-slate-400">Acknowledged</span>'}
@@ -4912,22 +4941,22 @@
 
             if (data.buses && data.buses.length > 0) {
                 html += `<div class="mb-3"><h5 class="text-[11px] font-black text-slate-400 uppercase">Buses</h5>` +
-                    data.buses.map(b => `<div onclick="window.KambusAdmin.openBusModal(${b.bus_id})" class="p-2 hover:bg-slate-50 rounded cursor-pointer text-xs font-bold text-slate-900 flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-ink-muted shrink-0"><use href="icons.svg#icon-bus"/></svg><span>Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.driver_name || 'No driver')}) &rarr;</span></div>`).join("") + `</div>`;
+                    data.buses.map(b => `<div onclick="window.KambusAdmin.openBusModal(${idArg(b.bus_id)})" class="p-2 hover:bg-slate-50 rounded cursor-pointer text-xs font-bold text-slate-900 flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-ink-muted shrink-0"><use href="icons.svg#icon-bus"/></svg><span>Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.driver_name || 'No driver')}) &rarr;</span></div>`).join("") + `</div>`;
             }
 
             if (data.drivers && data.drivers.length > 0) {
                 html += `<div class="mb-3"><h5 class="text-[11px] font-black text-slate-400 uppercase">Drivers</h5>` +
-                    data.drivers.map(d => `<div onclick="window.KambusAdmin.openDriverModal(${d.driver_id})" class="p-2 hover:bg-slate-50 rounded cursor-pointer text-xs font-bold text-slate-900 flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-ink-muted shrink-0"><use href="icons.svg#icon-user-tie"/></svg><span>${escapeHtml(d.name)} (${escapeHtml(d.driver_code)}) &rarr;</span></div>`).join("") + `</div>`;
+                    data.drivers.map(d => `<div onclick="window.KambusAdmin.openDriverModal(${idArg(d.driver_id)})" class="p-2 hover:bg-slate-50 rounded cursor-pointer text-xs font-bold text-slate-900 flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-ink-muted shrink-0"><use href="icons.svg#icon-user-tie"/></svg><span>${escapeHtml(d.name)} (${escapeHtml(d.driver_code)}) &rarr;</span></div>`).join("") + `</div>`;
             }
 
             if (data.students && data.students.length > 0) {
                 html += `<div class="mb-3"><h5 class="text-[11px] font-black text-slate-400 uppercase">Students</h5>` +
-                    data.students.map(s => `<div onclick="window.KambusAdmin.openAssignStudentModal(${s.student_id}, ${jsArg(s.name)}, ${s.bus_id || 'null'}, ${s.stop_id || 'null'})" class="p-2 hover:bg-slate-50 rounded cursor-pointer text-xs font-bold text-slate-900 flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-ink-muted shrink-0"><use href="icons.svg#icon-user-graduate"/></svg><span>${escapeHtml(s.name)} - ${escapeHtml(s.roll_number)} (${escapeHtml(s.bus_number ? 'Bus ' + s.bus_number : 'No bus')}) &rarr;</span></div>`).join("") + `</div>`;
+                    data.students.map(s => `<div onclick="window.KambusAdmin.openAssignStudentModal(${idArg(s.student_id)}, ${jsArg(s.name)}, ${idArg(s.bus_id)}, ${idArg(s.stop_id)})" class="p-2 hover:bg-slate-50 rounded cursor-pointer text-xs font-bold text-slate-900 flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-ink-muted shrink-0"><use href="icons.svg#icon-user-graduate"/></svg><span>${escapeHtml(s.name)} - ${escapeHtml(s.roll_number)} (${escapeHtml(s.bus_number ? 'Bus ' + s.bus_number : 'No bus')}) &rarr;</span></div>`).join("") + `</div>`;
             }
 
             if (data.routes && data.routes.length > 0) {
                 html += `<div class="mb-3"><h5 class="text-[11px] font-black text-slate-400 uppercase">Routes</h5>` +
-                    data.routes.map(r => `<div onclick="window.KambusAdmin.previewRouteRoadMap(${r.route_id})" class="p-2 hover:bg-slate-50 rounded cursor-pointer text-xs font-bold text-slate-900 flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-ink-muted shrink-0"><use href="icons.svg#icon-route"/></svg><span>${escapeHtml(r.name)} (${r.stops_count} stops) &rarr;</span></div>`).join("") + `</div>`;
+                    data.routes.map(r => `<div onclick="window.KambusAdmin.previewRouteRoadMap(${idArg(r.route_id)})" class="p-2 hover:bg-slate-50 rounded cursor-pointer text-xs font-bold text-slate-900 flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-ink-muted shrink-0"><use href="icons.svg#icon-route"/></svg><span>${escapeHtml(r.name)} (${r.stops_count} stops) &rarr;</span></div>`).join("") + `</div>`;
             }
 
             if (data.stops && data.stops.length > 0) {
@@ -4979,6 +5008,22 @@
     // WEBSOCKET REAL-TIME DISPATCH FOR ADMIN
     // =========================================================================
 
+    const ADMIN_WS_PING_MS = 25000;
+    const ADMIN_WS_RETRY_MAX_MS = 30000;
+    let adminWsPingTimer = null;
+    let adminWsRetryMs = 4000;
+    let adminWsHasConnected = false;
+
+    function scheduleAdminWebSocketReconnect() {
+        if (adminWsTimer) return;
+        adminWsTimer = setTimeout(() => {
+            // Clear the handle first, or every later drop thinks a retry is already queued.
+            adminWsTimer = null;
+            initAdminWebSocket();
+        }, adminWsRetryMs);
+        adminWsRetryMs = Math.min(adminWsRetryMs * 2, ADMIN_WS_RETRY_MAX_MS);
+    }
+
     function initAdminWebSocket() {
         const token = getToken();
         if (!token) return;
@@ -4986,11 +5031,33 @@
         if (adminSocket && (adminSocket.readyState === WebSocket.OPEN || adminSocket.readyState === WebSocket.CONNECTING)) {
             return;
         }
+        if (adminWsTimer) {
+            clearTimeout(adminWsTimer);
+            adminWsTimer = null;
+        }
 
         try {
-            adminSocket = new WebSocket(`${WS_BASE}/ws/notifications?token=${encodeURIComponent(token)}`);
+            const socket = new WebSocket(window.KambusAuth.notificationSocketUrl(WS_BASE, token));
+            adminSocket = socket;
 
-            adminSocket.onmessage = event => {
+            socket.onopen = () => {
+                adminWsRetryMs = 4000;
+                if (adminWsPingTimer) clearInterval(adminWsPingTimer);
+                // Keep-alive: idle connections are closed by the hosting proxy.
+                adminWsPingTimer = setInterval(() => {
+                    if (socket.readyState === WebSocket.OPEN) {
+                        try { socket.send("ping"); } catch (e) {}
+                    }
+                }, ADMIN_WS_PING_MS);
+                if (adminWsHasConnected) {
+                    // Alerts sent while disconnected were missed: refresh what they would have updated.
+                    loadDashboard(true);
+                    if (activeSection === "alerts") loadAlerts();
+                }
+                adminWsHasConnected = true;
+            };
+
+            socket.onmessage = event => {
                 try {
                     if (event.data === "pong") return;
                     const data = JSON.parse(event.data);
@@ -5019,13 +5086,18 @@
                 } catch (e) {}
             };
 
-            adminSocket.onclose = () => {
-                adminSocket = null;
-                if (!adminWsTimer) {
-                    adminWsTimer = setTimeout(initAdminWebSocket, 4000);
+            socket.onclose = () => {
+                if (adminSocket === socket) adminSocket = null;
+                if (adminWsPingTimer) {
+                    clearInterval(adminWsPingTimer);
+                    adminWsPingTimer = null;
                 }
+                scheduleAdminWebSocketReconnect();
             };
-        } catch (e) {}
+        } catch (e) {
+            adminSocket = null;
+            scheduleAdminWebSocketReconnect();
+        }
     }
 
     // =========================================================================
@@ -5077,7 +5149,7 @@
         }
         if (banner) {
             banner.className = "p-3.5 rounded-xl border border-teal-500/25 bg-teal-50/40 text-navy text-xs flex items-center justify-between shadow-xs";
-            banner.innerHTML = `<span>Active Context: <strong class="text-navy">${escapeHtml(campusName)} (ID: ${campusId})</strong> &bull; <span class="font-bold text-teal-700">${typeBadge}</span>. Showing scoped fleet, routes, and ${isSchool ? 'student & parent' : 'student'} data.</span>`;
+            banner.innerHTML = `<span>Active Context: <strong class="text-navy">${escapeHtml(campusName)} (ID: ${escapeHtml(campusId)})</strong> &bull; <span class="font-bold text-teal-700">${typeBadge}</span>. Showing scoped fleet, routes, and ${isSchool ? 'student & parent' : 'student'} data.</span>`;
             banner.classList.remove("hidden");
         }
 
@@ -5191,7 +5263,7 @@
         const activeCampusOptions = `<option value="">-- Select Campus --</option>` +
             campuses.filter(c => c.is_active !== false).map(c => {
                 const typeLabel = (c.campus_type === 'school' || c.type === 'school') ? '🏫 School' : '🎓 College';
-                return `<option value="${c.id}">${escapeHtml(c.name)} (${typeLabel})</option>`;
+                return `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${typeLabel})</option>`;
             }).join("");
 
         // Dropdown in Top Header (Super-Admin Campus Context Switcher)
@@ -5231,7 +5303,7 @@
             const currentVal = addParentSelect.value || currentSelected;
             const schoolCampuses = campuses.filter(c => c.is_active !== false && (c.campus_type === 'school' || c.type === 'school'));
             addParentSelect.innerHTML = `<option value="">-- Select School Campus --</option>` +
-                schoolCampuses.map(c => `<option value="${c.id}">${escapeHtml(c.name)} (School ID: ${c.id})</option>`).join("");
+                schoolCampuses.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (School ID: ${escapeHtml(c.id)})</option>`).join("");
             if (currentVal && schoolCampuses.some(c => String(c.id) === String(currentVal))) {
                 addParentSelect.value = String(currentVal);
             }
@@ -5242,7 +5314,7 @@
         if (addAdminSelect) {
             const currentVal = addAdminSelect.value;
             addAdminSelect.innerHTML = campuses.map(c =>
-                `<option value="${c.id}">${escapeHtml(c.name)} (ID: ${c.id})${!c.is_active ? ' - Inactive' : ''}</option>`
+                `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (ID: ${escapeHtml(c.id)})${!c.is_active ? ' - Inactive' : ''}</option>`
             ).join("");
             if (currentVal && campuses.some(c => String(c.id) === String(currentVal))) {
                 addAdminSelect.value = currentVal;
@@ -5256,7 +5328,7 @@
             allotSelect.innerHTML = `
                 <option value="">-- Choose Target Campus --</option>
                 ${campuses.map(c => `
-                    <option value="${c.id}">${escapeHtml(c.name)} (ID: ${c.id})${!c.is_active ? ' - Inactive' : ''}</option>
+                    <option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (ID: ${escapeHtml(c.id)})${!c.is_active ? ' - Inactive' : ''}</option>
                 `).join("")}
             `;
             if (currentVal && campuses.some(c => String(c.id) === String(currentVal))) {
@@ -5917,7 +5989,7 @@
                                 }
 
                                 const campusLabel = s.campus_name || (s.campus_id ? `Campus ${s.campus_id}` : 'Platform');
-                                const formattedTime = s.last_login_at ? new Date(s.last_login_at).toLocaleString() : 'Recent';
+                                const formattedTime = s.last_login_at ? parseServerTime(s.last_login_at).toLocaleString() : 'Recent';
                                 const sessionDisplay = s.session_id ? (s.session_id.substring(0, 8) + '...') : '-';
 
                                 const liveBadge = s.is_online
@@ -6008,6 +6080,8 @@
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible") {
                 loadAdminCampusEntitlements();
+                // Reconnect at once instead of waiting out the retry delay.
+                if (!adminSocket) initAdminWebSocket();
             }
         });
         window.addEventListener("focus", () => {
@@ -6111,8 +6185,8 @@
                         ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Unread</span>`
                         : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Read</span>`);
 
-                const dateStr = m.created_at ? new Date(m.created_at).toLocaleString() : "-";
-                const replyDateStr = m.replied_at ? new Date(m.replied_at).toLocaleString() : "";
+                const dateStr = m.created_at ? parseServerTime(m.created_at).toLocaleString() : "-";
+                const replyDateStr = m.replied_at ? parseServerTime(m.replied_at).toLocaleString() : "";
 
                 return `
                     <div class="kx-card p-4 flex flex-col gap-3 ${isUnread ? 'border-amber-300' : ''}">
@@ -6129,11 +6203,11 @@
                             </div>
                             <div class="flex items-center gap-2 shrink-0 self-start sm:self-center">
                                 ${isUnread ? `
-                                    <button type="button" onclick="window.KambusAdmin.markMessageRead(${m.id})" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded transition">
+                                    <button type="button" onclick="window.KambusAdmin.markMessageRead(${idArg(m.id)})" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded transition">
                                         Mark Read
                                     </button>
                                 ` : ''}
-                                <button type="button" onclick="window.KambusAdmin.toggleReplyForm(${m.id})" class="px-3 py-1.5 bg-brand hover:bg-brand/90 text-white text-xs font-semibold rounded transition">
+                                <button type="button" onclick="window.KambusAdmin.toggleReplyForm(${idArg(m.id)})" class="px-3 py-1.5 bg-brand hover:bg-brand/90 text-white text-xs font-semibold rounded transition">
                                     ${m.reply ? 'Edit Reply' : 'Reply'}
                                 </button>
                             </div>
@@ -6150,15 +6224,15 @@
                             </div>
                         ` : ''}
 
-                        <div id="replyForm-${m.id}" class="hidden mt-2 p-4 bg-white border-2 border-brand/20 rounded-xl space-y-3 shadow-lg">
+                        <div id="replyForm-${escapeHtml(m.id)}" class="hidden mt-2 p-4 bg-white border-2 border-brand/20 rounded-xl space-y-3 shadow-lg">
                             <div class="flex items-center justify-between mb-1">
-                                <label for="replyInput-${m.id}" class="block text-xs font-bold text-navy uppercase tracking-wider">Reply to ${escapeHtml(m.student_name)}</label>
-                                <button type="button" onclick="window.KambusAdmin.toggleReplyForm(${m.id})" class="text-ink-muted hover:text-ink text-xs">✕ Close</button>
+                                <label for="replyInput-${escapeHtml(m.id)}" class="block text-xs font-bold text-navy uppercase tracking-wider">Reply to ${escapeHtml(m.student_name)}</label>
+                                <button type="button" onclick="window.KambusAdmin.toggleReplyForm(${idArg(m.id)})" class="text-ink-muted hover:text-ink text-xs">✕ Close</button>
                             </div>
-                            <textarea id="replyInput-${m.id}" rows="4" class="w-full p-3 text-xs border border-slate-200 rounded-lg focus:border-brand focus:outline-none resize-none bg-slate-50" placeholder="Type your reply to the student...">${escapeHtml(m.reply || '')}</textarea>
+                            <textarea id="replyInput-${escapeHtml(m.id)}" rows="4" class="w-full p-3 text-xs border border-slate-200 rounded-lg focus:border-brand focus:outline-none resize-none bg-slate-50" placeholder="Type your reply to the student...">${escapeHtml(m.reply || '')}</textarea>
                             <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
-                                <button type="button" onclick="window.KambusAdmin.toggleReplyForm(${m.id})" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">Cancel</button>
-                                <button type="button" onclick="window.KambusAdmin.submitMessageReply(${m.id})" class="px-4 py-2 bg-brand text-white text-xs font-bold rounded-lg hover:bg-brandDark transition shadow-sm">Send Reply</button>
+                                <button type="button" onclick="window.KambusAdmin.toggleReplyForm(${idArg(m.id)})" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">Cancel</button>
+                                <button type="button" onclick="window.KambusAdmin.submitMessageReply(${idArg(m.id)})" class="px-4 py-2 bg-brand text-white text-xs font-bold rounded-lg hover:bg-brandDark transition shadow-sm">Send Reply</button>
                             </div>
                         </div>
                     </div>
