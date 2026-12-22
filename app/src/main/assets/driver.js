@@ -2510,8 +2510,7 @@ function initDriverWebSocket() {
     }
 
     try {
-        const wsUrl = window.KambusAuth.notificationSocketUrl(API_BASE.replace(/^http/, "ws"), token);
-        driverSocket = new WebSocket(wsUrl);
+        driverSocket = window.KambusAuth.openNotificationSocket(API_BASE.replace(/^http/, "ws"), token);
 
         driverSocket.onopen = () => {
             if (driverWsReconnectTimer) {

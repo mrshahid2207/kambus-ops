@@ -135,9 +135,10 @@ function createAdmin({ confirmAnswer = false } = {}) {
     const intervals = [];
     const requests = [];
     class FakeWebSocket {
-        constructor(url) { this.url = url; this.readyState = 0; this.sent = []; sockets.push(this); }
+        constructor(url) { this.url = url; this.readyState = 0; this.sent = []; this.listeners = []; sockets.push(this); }
+        addEventListener(type, fn) { if (type === 'open') this.listeners.push(fn); }
         send(m) { this.sent.push(m); }
-        open() { this.readyState = 1; this.onopen && this.onopen(); }
+        open() { this.readyState = 1; this.listeners.forEach(fn => fn()); this.onopen && this.onopen(); }
         drop() { this.readyState = 3; this.onclose && this.onclose(); }
     }
     FakeWebSocket.CONNECTING = 0; FakeWebSocket.OPEN = 1; FakeWebSocket.CLOSED = 3;
@@ -220,8 +221,10 @@ describe('admin panel', () => {
         s.open();
         const ping = env.intervals.find(i => !i.cleared && i.ms <= 30000 && i.ms >= 10000);
         assert.ok(ping, 'a ping interval is running');
+        assert.equal(s.url, 'wss://kambus-backend.onrender.com/ws/notifications', 'no token in the socket URL');
         ping.fn();
-        assert.deepEqual([...s.sent], ['ping']);
+        assert.deepEqual([...s.sent], [JSON.stringify({ type: 'auth', token: 'jwt' }), 'ping'],
+            'the socket logs in with its first frame, then pings');
         s.drop();
         assert.ok(ping.cleared, 'the ping stops with the connection');
     });
