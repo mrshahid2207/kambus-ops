@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>KAMBUS</title>
     <meta name="theme-color" content="#173541">
-    <meta name="description" content="KAMBUS, live bus tracking for KITSW.">
+    <meta name="description" content="KAMBUS, live bus tracking for your college.">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="icon" href="favicon.ico" sizes="48x48">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -378,6 +378,8 @@
         /* Leaflet layers use high z-indexes; keep them under the sticky header */
         #mapContainer { isolation: isolate; z-index: 0; }
     </style>
+    <link rel="stylesheet" href="kambus-theme.css">
+    <link rel="stylesheet" href="driver.css">
 </head>
 <body class="bg-bg text-navy font-sans flex flex-col min-h-screen">
 
@@ -582,6 +584,7 @@
                 <h2 id="nextStopName" class="text-xl font-semibold text-navy truncate">
                     <span class="kambus-skeleton inline-block w-48 h-6 align-middle"></span>
                 </h2>
+                <div id="tripSteps" class="trip-steps" aria-hidden="true"></div>
 
                 <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 border-t border-line font-semibold">
                     <div class="flex items-center gap-2 whitespace-nowrap">
@@ -768,7 +771,7 @@
             <form onsubmit="handleManualPassLookup(event)" class="space-y-2">
                 <label class="text-xs font-semibold text-ink-muted uppercase tracking-wider" data-i18n="or_enter_roll">Or Enter Roll Number</label>
                 <div class="flex gap-2">
-                    <input type="text" id="manualRollInput" placeholder="e.g. 21KIT123"
+                    <input type="text" id="manualRollInput" placeholder="e.g. B24CS073"
                            class="flex-1 px-3 py-2.5 text-sm uppercase border border-line rounded-lg bg-bg text-navy focus:border-brand focus:outline-none">
                     <button type="submit" id="verifyPassSubmitBtn" class="px-4 py-2.5 bg-navy hover:bg-brand text-white text-sm font-semibold rounded-lg transition-colors" data-i18n="verify">
                         Verify
@@ -785,7 +788,7 @@
                 </div>
                 <div>
                     <h4 id="passStudentName" class="text-base font-semibold text-navy">Student Name</h4>
-                    <p id="passStudentRoll" class="text-xs text-ink-muted mt-0.5">Roll: 21KIT123</p>
+                    <p id="passStudentRoll" class="text-xs text-ink-muted mt-0.5">Roll: B24CS073</p>
                 </div>
                 <div class="flex justify-between text-xs text-ink-muted pt-2 border-t border-ok/20 font-medium">
                     <span><span data-i18n="stop_label">Stop:</span> <strong id="passStopName" class="text-navy font-semibold">Stop 1</strong></span>
@@ -1135,5 +1138,26 @@
         })();
     </script>
 
+<script>
+// Route progress under the next stop: one segment per stop, read from "Stop 2 of 6".
+(function () {
+    const badge = document.getElementById("nextStopOrderBadge");
+    const steps = document.getElementById("tripSteps");
+    if (!badge || !steps) return;
+    function draw() {
+        const n = (badge.textContent.match(/\d+/g) || []).map(Number);
+        const total = Math.max(...n, 0), now = Math.min(...n, total);
+        steps.hidden = n.length < 2 || total > 40;
+        if (steps.hidden) return;
+        steps.replaceChildren(...Array.from({ length: total }, (_, i) => {
+            const seg = document.createElement("i");
+            seg.className = i + 1 < now ? "done" : i + 1 === now ? "now" : "";
+            return seg;
+        }));
+    }
+    new MutationObserver(draw).observe(badge, { childList: true, characterData: true, subtree: true });
+    draw();
+})();
+</script>
 </body>
 </html>

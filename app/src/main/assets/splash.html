@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>KAMBUS Ops</title>
     <meta name="theme-color" content="#173541">
-    <meta name="description" content="KAMBUS Ops, live bus tracking and operations for KITSW.">
+    <meta name="description" content="KAMBUS Ops, live bus tracking and operations for your college.">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="icon" href="favicon.ico" sizes="48x48">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -20,11 +20,17 @@
             opacity: 0;
         }
     </style>
+    <link rel="stylesheet" href="kambus-theme.css">
 </head>
 <body class="bg-navy w-full h-full min-h-screen flex flex-col items-center justify-center p-6 select-none overflow-hidden">
-    <main id="splashContent" class="splash-fade flex flex-col items-center justify-center">
-        <img src="kambus-logo.svg" alt="KAMBUS" class="w-16 h-16" width="64" height="64">
-    </main>
+    <main id="splashContent" class="splash-fade splash">
+    <div class="splash-brand">
+        <img src="kambus-logo.svg" alt="" width="84" height="84">
+        <b>KAMBUS</b>
+        <span>Transport operations</span>
+    </div>
+    <img class="login-scene" src="brand/login-scene.svg" alt="" aria-hidden="true">
+</main>
     <script src="kambus-auth.js"></script>
     <script>
         (function () {

@@ -726,6 +726,8 @@
     // =========================================================================
 
     function renderDashboardNoCampusSelected() {
+        const headline = document.getElementById("dashboardHeadline");
+        if (headline) headline.textContent = "Choose a campus to begin";
         document.getElementById("statTotalBuses").textContent = "--";
         document.getElementById("statActiveBuses").textContent = "--";
         document.getElementById("statOfflineBuses").textContent = "--";
@@ -781,11 +783,23 @@
         setVal("statTotalRoutes", data.total_routes);
         setVal("statTotalStops", data.total_stops);
 
+        const headline = document.getElementById("dashboardHeadline");
+        if (headline) {
+            const onRoad = (data.active_trips || []).length;
+            headline.textContent = onRoad === 0
+                ? "No buses on the road right now"
+                : `${onRoad} ${onRoad === 1 ? "bus" : "buses"} on the road right now`;
+        }
+        const dateLine = document.getElementById("dashboardDate");
+        if (dateLine) {
+            dateLine.textContent = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+        }
+
         // Render Active Trips
         const activeTripsContainer = document.getElementById("dashboardActiveTrips");
         if (activeTripsContainer) {
             if (!data.active_trips || data.active_trips.length === 0) {
-                activeTripsContainer.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No active trips currently in transit.</div>`;
+                activeTripsContainer.innerHTML = `<div class="empty"><svg aria-hidden="true"><use href="icons.svg#icon-bus"/></svg><b>No trips in progress</b>Buses appear here when drivers start a trip.</div>`;
             } else {
                 activeTripsContainer.innerHTML = data.active_trips.map(trip => `
                     <div class="kx-card-sub p-3 flex items-center justify-between gap-2">
@@ -810,7 +824,7 @@
         const recentAlertsContainer = document.getElementById("dashboardRecentAlerts");
         if (recentAlertsContainer && data.recent_alerts) {
             if (data.recent_alerts.length === 0) {
-                recentAlertsContainer.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No recent alerts logged.</div>`;
+                recentAlertsContainer.innerHTML = `<div class="empty"><svg aria-hidden="true"><use href="icons.svg#icon-check"/></svg><b>All clear</b>No recent alerts.</div>`;
             } else {
                 recentAlertsContainer.innerHTML = data.recent_alerts.slice(0, 4).map(alert => `
                     <div class="py-2.5 flex items-start justify-between gap-3 text-xs" style="border-bottom: 1px solid var(--border);">
@@ -3503,7 +3517,7 @@
                     <!-- Stops Timeline List with Reorder Controls (BUG-009) -->
                     <div class="mt-4 pt-3 border-t border-slate-100">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-[11px] font-black uppercase text-slate-400">Route Sequence (Transit stops to KITSW)</span>
+                            <span class="text-[11px] font-black uppercase text-slate-400">Route Sequence (Transit stops to College)</span>
                         </div>
                         <div class="flex items-center gap-2 overflow-x-auto pb-2">
                             ${(r.stops || []).map((stop, idx, arr) => `
@@ -3670,7 +3684,7 @@
             // Add College Pin
             const collegeIcon = L.divIcon({
                 className: "",
-                html: `<div style="background:var(--navy);color:#fff;border-radius:4px;padding:4px 8px;font-size:11px;font-weight:700;border:1px solid var(--line);display:flex;align-items:center;gap:4px;"><svg style="width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;"><use href="icons.svg#icon-kambus"/></svg> KITSW College</div>`,
+                html: `<div style="background:var(--navy);color:#fff;border-radius:4px;padding:4px 8px;font-size:11px;font-weight:700;border:1px solid var(--line);display:flex;align-items:center;gap:4px;"><svg style="width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;"><use href="icons.svg#icon-kambus"/></svg> College</div>`,
                 iconSize: [110, 24]
             });
             const collegeMarker = L.marker(COLLEGE_COORDS, { icon: collegeIcon }).addTo(routeMap);
@@ -4275,7 +4289,7 @@
 
             const collegeIcon = L.divIcon({
                 className: "",
-                html: `<div style="background:var(--navy);color:#fff;border-radius:4px;padding:4px 8px;font-size:11px;font-weight:700;border:1px solid var(--line);display:flex;align-items:center;gap:4px;"><svg style="width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;"><use href="icons.svg#icon-kambus"/></svg> KITSW College</div>`,
+                html: `<div style="background:var(--navy);color:#fff;border-radius:4px;padding:4px 8px;font-size:11px;font-weight:700;border:1px solid var(--line);display:flex;align-items:center;gap:4px;"><svg style="width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;"><use href="icons.svg#icon-kambus"/></svg> College</div>`,
                 iconSize: [110, 24]
             });
             L.marker(COLLEGE_COORDS, { icon: collegeIcon }).addTo(liveMap);

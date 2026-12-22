@@ -1,0 +1,269 @@
+/* ========================================================
+   KAMBUS THEME: the look shared by all four roles.
+   Linked last in <head>, identical in kambus-rider and kambus-ops.
+   Navy carries structure, --pop (the teal of the K mark) means "live" or
+   "selected"; red, amber and green stay reserved for status.
+   ======================================================== */
+:root {
+  --pop: #4fb3a9;
+  --pop-deep: #1b6f69;
+  --pop-soft: #e4f3f1;
+  --ink-2: #52707a;
+  --hair: #e6ebeb;
+  --lift: 0 6px 20px rgba(15, 37, 48, .16);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* Keyboard focus is always visible */
+:where(button, a, select, summary, [role="button"]):focus-visible {
+  outline: 3px solid var(--pop);
+  outline-offset: 2px;
+}
+
+/* ---------- Sign in ---------- */
+.login-banner {
+  background: #173541 !important;
+  min-height: 330px !important;
+  padding-bottom: 178px !important;
+  border: 0 !important;
+}
+.login-scene {
+  position: absolute;
+  left: 0; right: 0; bottom: 22px;
+  width: 100%; height: 188px;
+  object-fit: cover; object-position: 50% 100%;
+  z-index: -1;
+  -webkit-mask-image: linear-gradient(transparent, #000 45%);
+  mask-image: linear-gradient(transparent, #000 45%);
+}
+.login-viewport .logo-tile {
+  width: 40px; height: 40px; min-width: 40px; min-height: 40px;
+  background: transparent; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22);
+}
+.login-viewport .logo-tile img { width: 40px; height: 40px; }
+.login-viewport .brand-wordmark { font-size: 17px; font-weight: 600; letter-spacing: .1em; }
+.login-viewport .lang-chip {
+  border-color: rgba(255, 255, 255, .28); border-radius: 999px;
+  background: rgba(15, 37, 48, .35); font-weight: 600;
+}
+.login-viewport .banner-headline { font-size: 30px; line-height: 1.12; letter-spacing: -.02em; margin-bottom: 6px; }
+.login-viewport .banner-subline { font-size: 14px; color: #c9dadd; max-width: 34ch; }
+.login-viewport .form-panel {
+  margin-top: -26px !important;
+  padding: 22px 24px max(24px, env(safe-area-inset-bottom, 0px)) !important;
+  border: 0 !important;
+  border-radius: 26px 26px 0 0 !important;
+  background: #fff;
+}
+.login-viewport { background: #fff !important; }
+.login-viewport .segmented-role { border-radius: 14px; background: #eff3f3; margin-bottom: 20px; }
+.login-viewport .role-btn { border-radius: 11px; }
+.login-viewport .role-btn.is-active {
+  background: #fff; color: #173541; font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 37, 48, .12), 0 3px 10px rgba(15, 37, 48, .08);
+}
+.login-viewport .field-group { margin-bottom: 14px; }
+.login-viewport .field-label { font-size: 13px; margin-bottom: 6px; }
+.login-viewport .input-row {
+  min-height: 54px; height: 54px; border-radius: 14px;
+  border: 1.5px solid transparent; background: #f3f6f6;
+}
+.login-viewport .text-input, .login-viewport .prefix-block { background: transparent; }
+.login-viewport .text-input { font-size: 16px; min-height: 0; }
+.login-viewport .text-input::placeholder { color: #65818a; }
+.login-viewport .input-row:focus-within {
+  background: #fff; border-color: var(--pop-deep); box-shadow: 0 0 0 4px rgba(79, 179, 169, .2);
+}
+.login-viewport .field-hint { font-size: 12.5px; margin-top: 5px; }
+.login-viewport .remember-forgot-row, .login-viewport .remember-row { margin: 2px 0 6px; }
+.login-viewport .submit-btn { height: 54px; min-height: 54px; border-radius: 14px; margin-top: 6px; font-weight: 600; font-size: 16px; }
+.login-viewport .forgot-link, .login-viewport .register-link { color: var(--pop-deep); font-weight: 600; }
+.login-viewport .custom-checkbox { accent-color: var(--pop-deep); }
+.login-viewport .signup-row { margin-top: 8px; }
+.login-viewport .help-line { margin: 4px 0 0; font-size: 13px; }
+@media (max-height: 740px) {
+  .login-banner { min-height: 0 !important; padding-bottom: 156px !important; padding-top: 34px !important; }
+  .login-scene { height: 150px; }
+  .login-viewport .banner-intro { margin-top: 12px !important; }
+  .login-viewport .banner-headline { font-size: 25px; }
+}
+/* With the keyboard up the form needs the room more than the picture does */
+body.keyboard-open .login-scene { display: none; }
+body.keyboard-open .login-banner { padding-bottom: 44px !important; }
+
+/* ---------- Splash ---------- */
+.splash { position: fixed; inset: 0; background: #173541; display: grid; place-items: center; overflow: hidden; }
+.splash-brand { text-align: center; color: #fff; margin-bottom: 22vh; animation: splashIn .5s var(--ease) both; }
+.splash-brand img { width: 84px; height: 84px; margin: 0 auto; border-radius: 22px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
+.splash-brand b { display: block; margin-top: 18px; font-size: 24px; font-weight: 600; letter-spacing: .14em; text-indent: .14em; }
+.splash-brand span { display: block; margin-top: 4px; font-size: 14px; color: #a9c5cb; }
+.splash .login-scene { bottom: 0; height: 34vh; z-index: 0; }
+@keyframes splashIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Sheets and dialogs ---------- */
+.kx-sheet, .student-modal-card, .kambus-modal-window { --accent: var(--pop-deep) !important; }
+.kx-head-icon, .student-modal-header-icon {
+  background: var(--pop-soft) !important; color: var(--pop-deep) !important;
+  border: 0 !important; border-radius: 50% !important; box-shadow: none !important;
+}
+.kx-title, .student-modal-title { font-size: 19px !important; font-weight: 600 !important; letter-spacing: -.015em !important; }
+.kx-sub, .student-modal-sub { font-size: 13px !important; }
+.kx-close, .student-modal-close {
+  width: 40px !important; height: 40px !important; flex: 0 0 40px !important;
+  border-radius: 50% !important; background: #eff3f3 !important; color: #173541 !important;
+}
+.kx-btn, .student-btn-primary, .student-btn-cancel { min-height: 52px !important; border-radius: 14px !important; font-size: 15px !important; font-weight: 600 !important; }
+.kx-btn--quiet { min-height: 44px !important; }
+.student-btn-primary { box-shadow: none !important; }
+.student-btn-cancel, .kx-btn--ghost { background: #eff3f3 !important; border-color: transparent !important; color: #173541 !important; }
+.kx-option { border: 0 !important; border-radius: 16px !important; background: #f5f8f8 !important; padding: 12px 14px !important; }
+.kx-option:hover { background: #edf2f2 !important; }
+.kx-option-icon { background: #fff !important; color: var(--pop-deep) !important; border-radius: 50% !important; }
+.kx-option-title { font-size: 15px !important; font-weight: 600 !important; }
+.kx-callout { border: 0 !important; background: var(--pop-soft) !important; border-radius: 16px !important; padding: 14px 16px !important; }
+.kx-callout-text { font-size: 14px !important; font-weight: 600 !important; }
+.kx-info { border: 0 !important; background: #f3f6f6 !important; }
+.kx-info-value { border: 0 !important; }
+.kx-wait-tile { border: 0 !important; background: #f3f6f6 !important; border-radius: 18px !important; min-height: 88px !important; }
+.kx-wait-num { font-size: 34px !important; font-weight: 600 !important; }
+.kx-wait-tile:active:not(:disabled) { background: var(--pop-soft) !important; }
+.kx-seg, .kx-segmented-control { background: #eff3f3 !important; border-radius: 14px !important; }
+.kx-seg-btn { min-height: 44px !important; }
+.kx-seg-btn.is-active, .kx-segmented-btn.active, .kx-segmented-btn[aria-selected="true"] {
+  background: #fff !important; color: #173541 !important;
+  box-shadow: 0 1px 2px rgba(15, 37, 48, .12), 0 3px 10px rgba(15, 37, 48, .08) !important;
+}
+.kx-segmented-btn { min-height: 44px; }
+#driverComplaintModal .kx-segmented-btn.active svg, #driverComplaintModal .kx-segmented-btn[aria-selected="true"] svg { stroke: var(--pop-deep) !important; }
+.kx-input, .kx-textarea, .student-form-input, .student-form-select, .student-form-textarea {
+  min-height: 48px; border-color: transparent !important; border-radius: 13px !important;
+  background-color: #f3f6f6 !important; font-size: 15px !important;
+}
+.kx-input:focus, .kx-textarea:focus, .student-form-input:focus, .student-form-select:focus, .student-form-textarea:focus {
+  background-color: #fff !important; border-color: var(--pop-deep) !important; box-shadow: 0 0 0 4px rgba(79, 179, 169, .2) !important;
+}
+.kx-dates > *, .student-form-row > *, #notTravellingModal .grid > *, #stopSelectorModal input { min-width: 0; }
+input[type="date"] { min-width: 0; max-width: 100%; }
+.kx-switch-input:checked + .kx-switch-track { background: var(--pop-deep) !important; }
+.kx-foot, .student-modal-footer { border-top-color: var(--hair) !important; }
+.kambus-modal-backdrop, #driverComplaintAlert { background: rgba(10, 27, 35, .58) !important; }
+
+@media (max-width: 640px) {
+  /* Grab handle: tells people this is a sheet over their screen */
+  .kambus-modal-backdrop > .kx-sheet, .kambus-modal-backdrop > .student-modal-card,
+  .kambus-modal-backdrop > .kambus-modal-window, .kx-dialog > .kx-modal-window { border-radius: 26px 26px 0 0 !important; }
+  .kambus-modal-backdrop > .kx-sheet::before, .kambus-modal-backdrop > .student-modal-card::before,
+  .kx-dialog > .kx-modal-window::before {
+    content: ""; display: block; flex: none; width: 38px; height: 4px; margin: 10px auto 0; border-radius: 4px; background: #d3dddf;
+  }
+  .kx-dialog > .kx-modal-window::before { margin: -8px auto 12px; }
+  @keyframes modalSheetSlideUp { from { transform: translateY(40%); opacity: .4; } to { transform: none; opacity: 1; } }
+}
+
+/* ---------- Bus pass ---------- */
+.pass-card { background: #173541 !important; color: #fff; padding: 0 !important; overflow: hidden; text-align: left; }
+.pass-top { position: relative; padding: 22px 22px 26px; }
+.pass-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .06em; font-size: 14px; }
+.pass-brand img { width: 30px; height: 30px; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .2); }
+.pass-close {
+  position: absolute; top: 16px; right: 16px; width: 40px; height: 40px; border: 0; border-radius: 50%;
+  background: rgba(255, 255, 255, .12); color: #fff; display: grid; place-items: center; cursor: pointer;
+}
+.pass-close svg { width: 18px; height: 18px; }
+.pass-card #passStudentName { margin: 22px 0 2px; font-size: 25px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+.pass-card #passStudentDetails { margin: 0; font-size: 14px; color: #a9c5cb; }
+.pass-valid {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; padding: 5px 12px 5px 9px; border-radius: 999px;
+  background: rgba(79, 179, 169, .2); color: #8fded5; font-size: 13px; font-weight: 600;
+}
+.pass-valid svg { width: 14px; height: 14px; }
+.pass-stub { position: relative; background: #fff; color: #173541; text-align: center; padding: 26px 22px calc(26px + var(--safe-bottom, 0px)); }
+.pass-stub::before {
+  content: ""; position: absolute; left: 22px; right: 22px; top: 0; height: 2px;
+  background: repeating-linear-gradient(90deg, #cfdadc 0 8px, transparent 8px 15px);
+}
+.pass-notch { position: absolute; top: -13px; width: 26px; height: 26px; border-radius: 50%; background: #0c222b; }
+.pass-notch:nth-of-type(1) { left: -13px; }
+.pass-notch:nth-of-type(2) { right: -13px; }
+.pass-stub #passQrCode { width: 176px; height: 176px; margin: 0 auto; display: grid; place-items: center; }
+.pass-stub #passQrCode img, .pass-stub #passQrCode canvas { width: 176px !important; height: 176px !important; max-width: none !important; max-height: none !important; }
+.pass-stub #passQrRollCaption { margin: 10px 0 18px; font-size: 13px; letter-spacing: .06em; color: #52707a; }
+.pass-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; text-align: left; }
+.pass-facts > div { padding: 12px 14px; border-radius: 14px; background: #f3f6f6; min-width: 0; }
+.pass-facts span { display: block; font-size: 12px; color: #52707a; }
+.pass-facts strong { display: block; margin-top: 1px; font-size: 15px; font-weight: 600; }
+
+/* ---------- Notifications ---------- */
+#kambusNotificationPanel { border: 0 !important; border-radius: 22px !important; box-shadow: 0 18px 50px rgba(10, 27, 35, .28) !important; overflow: hidden; }
+
+/* ---------- Journey line: how close the bus is ---------- */
+.journey { --p: 0; position: relative; height: 30px; margin: 10px 15px 6px; }
+.journey::before, .journey::after {
+  content: ""; position: absolute; top: 13px; left: 0; height: 4px; border-radius: 4px;
+}
+.journey::before { width: 100%; background: rgba(255, 255, 255, .16); }
+.journey::after { width: calc(var(--p) * 100%); background: var(--pop); transition: width .8s var(--ease); }
+.journey-bus, .journey-end { position: absolute; top: 0; width: 30px; height: 30px; margin-left: -15px; border-radius: 50%; display: grid; place-items: center; z-index: 1; }
+.journey-bus { left: calc(var(--p) * 100%); background: var(--pop); color: #0f2530; transition: left .8s var(--ease); }
+.journey-end { left: 100%; background: #173541; box-shadow: inset 0 0 0 2px var(--pop); color: #fff; }
+.journey svg { width: 16px; height: 16px; }
+.journey.is-idle .journey-bus { background: #54727c; color: #fff; }
+.journey.is-idle .journey-end { box-shadow: inset 0 0 0 2px #54727c; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* ---------- Stop Change sheet (its markup carries inline styles) ---------- */
+#stopSelectorModal .kx-head { padding: 14px 20px 12px !important; border: 0 !important; }
+#stopSelectorModal .kx-head > div > div:first-child { width: 44px !important; height: 44px !important; border-radius: 50% !important; background: var(--pop-soft) !important; color: var(--pop-deep) !important; flex: none; }
+#stopSelectorTitle { font-size: 19px !important; letter-spacing: -.015em; }
+#stopSelectorSubtitle { font-size: 13px !important; }
+#stopSelectorTabTemp, #stopSelectorTabPerm { min-height: 44px; font-size: 14px; }
+#stopSelectorModal label:has(.kx-switch) { border: 0 !important; background: #f3f6f6 !important; border-radius: 16px !important; padding: 14px 16px !important; }
+#stopSelectorModal label:has(.kx-switch) > span:first-child { font-size: 14px !important; font-weight: 600 !important; }
+#stopSelectorTempMorningCard, #stopSelectorTempEveningCard { border: 0 !important; background: var(--pop-soft) !important; border-radius: 18px !important; padding: 16px !important; gap: 10px !important; }
+#stopSelectorTempMorningCard > div:first-child > span, #stopSelectorTempEveningCard > div:first-child > span { text-transform: none !important; letter-spacing: 0 !important; font-size: 14px !important; font-weight: 600 !important; color: #12524d !important; }
+#stopSelectorTempMorningCard button, #stopSelectorTempEveningCard button { min-height: 40px; border: 0 !important; border-radius: 999px !important; padding: 0 14px !important; color: #12524d !important; font-weight: 600 !important; }
+#stopSelectorTempMorningPreview, #stopSelectorTempEveningPreview { border: 0 !important; background: transparent !important; padding: 0 !important; font-size: 15px !important; }
+#stopSelectorModal select, #stopSelectorModal input[type="date"], #altBusChangeStop { min-height: 48px !important; border: 0 !important; border-radius: 13px !important; padding: 0 14px !important; font-size: 14px !important; background-color: #fff !important; }
+#stopSelectorModal input[type="date"], #altBusChangeStop { background-color: #f3f6f6 !important; }
+.nt-preset-btn { min-height: 46px; border-radius: 13px !important; font-size: 14px !important; }
+
+/* Report issue tabs, logout prompt */
+#driverComplaintModal .kx-segmented-btn.active, #driverComplaintModal .kx-segmented-btn[aria-selected="true"] { background: #fff !important; color: #173541 !important; font-weight: 600 !important; }
+#logoutConfirmModal > .kx-sheet { padding-top: 0 !important; }
+#logoutConfirmModal > .kx-sheet::before { margin-bottom: 18px !important; }
+#logoutConfirmModal > .kx-sheet > div:first-child { border-radius: 50% !important; }
+#logoutConfirmModal h3 { font-size: 19px !important; font-weight: 600 !important; }
+#logoutConfirmModal button { height: 52px !important; border-radius: 14px !important; font-size: 15px !important; font-weight: 600 !important; }
+.pass-card { padding-bottom: 0 !important; }
+
+/* ---------- Tables become cards on phones (labels set by kambus-tables.js) ---------- */
+@media (max-width: 700px) {
+  .kx-stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .kx-stack-table, .kx-stack-table tbody { display: block; width: 100%; min-width: 0 !important; }
+  .kx-stack-table tbody tr { display: block; position: relative; padding: 14px 16px; }
+  .kx-stack-table tbody td {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; width: auto; max-width: none !important;
+    padding: 5px 0 !important; text-align: right; white-space: normal !important; border: 0 !important; overflow-wrap: anywhere;
+  }
+  .kx-stack-table tbody td::before { content: attr(data-l); flex: none; color: var(--ink-2); font: 400 12.5px "IBM Plex Sans", sans-serif; letter-spacing: 0; text-align: left; }
+  .kx-stack-table tbody td[data-l=""]::before { display: none; }
+  .kx-stack-table tbody td.kx-lead { padding-right: 40px !important; justify-content: flex-start; text-align: left; font-size: 16px; padding-bottom: 8px !important; }
+  .kx-stack-table tbody td.kx-lead::before, .kx-stack-table tbody td[colspan]::before { display: none; }
+  .kx-stack-table tbody td[colspan] { justify-content: center; text-align: center; }
+  .kx-stack-table tbody td.kx-pick { position: absolute; top: 14px; right: 16px; padding: 0 !important; }
+  .kx-stack-table tbody td.kx-pick::before { display: none; }
+  .kx-stack-table tbody td:last-child { padding-top: 10px !important; }
+  .kx-stack-table tbody td:last-child::before { display: none; }
+  .kx-stack-table tbody td:last-child > * { flex: 1; justify-content: center; }
+  .kx-stack-table tbody td:last-child button { min-height: 44px; justify-content: center; }
+  .kx-stack-table tbody td:last-child > div > button:not(:has(svg:only-child)) { flex: 1; }
+}
+
+#passModal > .pass-card { padding: 0 !important; }
+.splash .login-scene { height: 27vh !important; object-position: 42% 100%; }
+.kx-dialog .uppercase:not(input) { text-transform: none; letter-spacing: 0; }
+input.uppercase::placeholder { text-transform: none; }
+#kambusReadAll { min-height: 40px; border: 0 !important; background: none !important; color: var(--pop-deep) !important; font-weight: 600; }

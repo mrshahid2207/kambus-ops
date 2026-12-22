@@ -1156,7 +1156,7 @@ const BEARING_SMOOTHING_ALPHA = 0.25; // Exponential moving average factor for c
 const COLLEGE_LOCATION = {
     latitude: 18.054145359568437,
     longitude: 79.53558731724873,
-    name: "KITSW / College"
+    name: "College"
 };
 
 // OSRM Road Routing Cache & Throttle State
@@ -1918,7 +1918,6 @@ function applyRouteStopsPayload(data, overrideTripType = null) {
     if (data.college_location?.latitude && data.college_location?.longitude) {
         COLLEGE_LOCATION.latitude = Number(data.college_location.latitude);
         COLLEGE_LOCATION.longitude = Number(data.college_location.longitude);
-        if (data.college_location.name) COLLEGE_LOCATION.name = data.college_location.name;
     }
 
     // Update Today's Total Students Count

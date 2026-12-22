@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
         <title>KAMBUS</title>
     <meta name="theme-color" content="#173541">
-    <meta name="description" content="KAMBUS, live bus tracking for KITSW.">
+    <meta name="description" content="KAMBUS, live bus tracking for your college.">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="icon" href="favicon.ico" sizes="48x48">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -710,6 +710,8 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="kambus-theme.css">
+    <link rel="stylesheet" href="admin.css">
 </head>
 
 <body class="min-h-screen flex flex-col font-sans pb-16 lg:pb-0" style="background-color: var(--bg); color: var(--text);">
@@ -875,7 +877,7 @@
             </div>
 
             <div class="pt-4 admin-sidebar-footer text-[11px]">
-                <p class="font-semibold">KITSW Campus Transport</p>
+                <p class="font-semibold">College Transport</p>
                 <p>v2.4.0 &bull; Control Desk</p>
             </div>
         </aside>
@@ -888,110 +890,53 @@
 
             <!-- SECTION 1:  DASHBOARD -->
             <section id="section-dashboard" class="admin-section active space-y-6">
-                <div>
-                    <h2 class="text-xl font-semibold text-navy tracking-tight">Dashboard</h2>
-                    <p class="text-xs text-ink-muted">Today's fleet, trips and students at a glance.</p>
+                <div class="fleet">
+                    <img class="fleet-art" src="brand/login-scene.svg" alt="" aria-hidden="true">
+                    <div>
+                        <p id="dashboardDate">Today</p>
+                        <h2 id="dashboardHeadline">Fleet overview</h2>
+                    </div>
+                    <div class="fleet-row">
+                        <button type="button" class="fleet-btn" onclick="window.KambusAdmin.showSection('live-map')"><svg aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg>Open live map</button>
+                        <button type="button" class="fleet-btn" onclick="window.KambusAdmin.showSection('notifications')"><svg aria-hidden="true"><use href="icons.svg#icon-bullhorn"/></svg>Send update</button>
+                    </div>
                 </div>
                 <!-- Dashboard Campus Context Banner -->
                 <div id="dashboardCampusContextBanner" class="hidden"></div>
 
-                <!-- KPI Cards Grid -->
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-                    <div class="stat-card stat-card--info">
-                        <div class="flex items-center justify-between">
-                            <span class="stat-label">Total Buses</span>
-                            <div class="stat-icon-chip chip-info">
-                                <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-bus"/></svg>
-                            </div>
-                        </div>
-                        <div class="mt-2">
-                            <span id="statTotalBuses" class="stat-number">0</span>
-                        </div>
-                    </div>
-
-                    <div class="stat-card stat-card--success">
-                        <div class="flex items-center justify-between">
-                            <span class="stat-label">Active Buses</span>
-                            <div class="stat-icon-chip chip-success">
-                                <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-route"/></svg>
-                            </div>
-                        </div>
-                        <div class="mt-2">
-                            <span id="statActiveBuses" class="stat-number" style="color: var(--success);">0</span>
-                        </div>
-                    </div>
-
-                    <div class="stat-card stat-card--muted">
-                        <div class="flex items-center justify-between">
-                            <span class="stat-label">Offline Buses</span>
-                            <div class="stat-icon-chip chip-muted">
-                                <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-bus"/></svg>
-                            </div>
-                        </div>
-                        <div class="mt-2">
-                            <span id="statOfflineBuses" class="stat-number" style="color: var(--text-muted);">0</span>
-                        </div>
-                    </div>
-
-                    <div class="stat-card stat-card--amber">
-                        <div class="flex items-center justify-between">
-                            <span class="stat-label">Total Drivers</span>
-                            <div class="stat-icon-chip chip-amber">
-                                <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-tie"/></svg>
-                            </div>
-                        </div>
-                        <div class="mt-2">
-                            <span id="statTotalDrivers" class="stat-number">0</span>
-                        </div>
-                    </div>
-
-                    <div class="stat-card stat-card--info">
-                        <div class="flex items-center justify-between">
-                            <span class="stat-label">Total Students</span>
-                            <div class="stat-icon-chip chip-info">
-                                <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-graduate"/></svg>
-                            </div>
-                        </div>
-                        <div class="mt-2">
-                            <span id="statTotalStudents" class="stat-number">0</span>
-                        </div>
-                    </div>
-
-                    <div class="stat-card stat-card--success">
-                        <div class="flex items-center justify-between">
-                            <span class="stat-label">Travelling Today</span>
-                            <div class="stat-icon-chip chip-success">
-                                <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-users"/></svg>
-                            </div>
-                        </div>
-                        <div class="mt-2">
-                            <span id="statTravellingToday" class="stat-number" style="color: var(--success);">0</span>
-                        </div>
-                    </div>
-
-                    <div class="stat-card stat-card--warning">
-                        <div class="flex items-center justify-between">
-                            <span class="stat-label">Total Routes</span>
-                            <div class="stat-icon-chip chip-warning">
-                                <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-route"/></svg>
-                            </div>
-                        </div>
-                        <div class="mt-2">
-                            <span id="statTotalRoutes" class="stat-number">0</span>
-                        </div>
-                    </div>
-
-                    <div class="stat-card stat-card--amber">
-                        <div class="flex items-center justify-between">
-                            <span class="stat-label">Total Stops</span>
-                            <div class="stat-icon-chip chip-amber">
-                                <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg>
-                            </div>
-                        </div>
-                        <div class="mt-2">
-                            <span id="statTotalStops" class="stat-number">0</span>
-                        </div>
-                    </div>
+                <div class="kx-card kpis">
+                    <button type="button" class="kpi" onclick="window.KambusAdmin.showSection('buses')">
+                        <span id="statTotalBuses" class="stat-number tabular-nums">0</span>
+                        <span class="stat-label"><svg aria-hidden="true"><use href="icons.svg#icon-bus"/></svg>Total buses</span>
+                    </button>
+                    <button type="button" class="kpi" onclick="window.KambusAdmin.showSection('buses')">
+                        <span id="statActiveBuses" class="stat-number tabular-nums">0</span>
+                        <span class="stat-label"><svg aria-hidden="true"><use href="icons.svg#icon-check"/></svg>Active buses</span>
+                    </button>
+                    <button type="button" class="kpi" onclick="window.KambusAdmin.showSection('buses')">
+                        <span id="statOfflineBuses" class="stat-number tabular-nums">0</span>
+                        <span class="stat-label"><svg aria-hidden="true"><use href="icons.svg#icon-bus-slash"/></svg>Offline buses</span>
+                    </button>
+                    <button type="button" class="kpi" onclick="window.KambusAdmin.showSection('students')">
+                        <span id="statTravellingToday" class="stat-number tabular-nums">0</span>
+                        <span class="stat-label"><svg aria-hidden="true"><use href="icons.svg#icon-users"/></svg>Travelling today</span>
+                    </button>
+                    <button type="button" class="kpi" onclick="window.KambusAdmin.showSection('students')">
+                        <span id="statTotalStudents" class="stat-number tabular-nums">0</span>
+                        <span class="stat-label"><svg aria-hidden="true"><use href="icons.svg#icon-user-graduate"/></svg>Students</span>
+                    </button>
+                    <button type="button" class="kpi" onclick="window.KambusAdmin.showSection('drivers')">
+                        <span id="statTotalDrivers" class="stat-number tabular-nums">0</span>
+                        <span class="stat-label"><svg aria-hidden="true"><use href="icons.svg#icon-user-tie"/></svg>Drivers</span>
+                    </button>
+                    <button type="button" class="kpi" onclick="window.KambusAdmin.showSection('routes')">
+                        <span id="statTotalRoutes" class="stat-number tabular-nums">0</span>
+                        <span class="stat-label"><svg aria-hidden="true"><use href="icons.svg#icon-route"/></svg>Routes</span>
+                    </button>
+                    <button type="button" class="kpi" onclick="window.KambusAdmin.showSection('stops')">
+                        <span id="statTotalStops" class="stat-number tabular-nums">0</span>
+                        <span class="stat-label"><svg aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg>Stops</span>
+                    </button>
                 </div>
 
                 <!-- Active Trips & Alerts Dual Columns -->
@@ -1217,7 +1162,7 @@
                 <div class="flex items-center justify-between gap-3">
                     <div>
                         <h2 class="text-xl font-semibold text-navy tracking-tight">Route Management</h2>
-                        <p class="text-xs text-ink-muted">Configure road-based transit routes to KITSW Campus.</p>
+                        <p class="text-xs text-ink-muted">Configure road-based transit routes to College.</p>
                     </div>
                     <button type="button" onclick="document.getElementById('addRouteModal').classList.remove('hidden')" class="px-4 py-2 bg-brand hover:bg-brandDark text-white text-xs font-semibold rounded border border-line flex items-center gap-2">
                         <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-plus"/></svg> <span>Create Route</span>
@@ -1441,7 +1386,7 @@
                 <div class="flex items-center justify-between gap-3">
                     <div>
                         <h2 class="text-xl font-semibold text-navy tracking-tight">Live Fleet Monitoring</h2>
-                        <p class="text-xs text-ink-muted">Live GPS tracking of campus buses in transit to KITSW.</p>
+                        <p class="text-xs text-ink-muted">Live GPS tracking of campus buses in transit to College.</p>
                     </div>
                     <span class="px-3 py-1 bg-ok/10 text-ok rounded-full border border-ok/20 text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap">
                         <span class="w-2 h-2 rounded-full bg-ok shrink-0"></span> Live
@@ -2065,7 +2010,7 @@
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Roll Number</label>
-                    <input type="text" name="roll_number" placeholder="e.g. 21KIT123" class="w-full p-2.5 border border-line rounded uppercase font-mono" required>
+                    <input type="text" name="roll_number" placeholder="e.g. B24CS073" class="w-full p-2.5 border border-line rounded uppercase font-mono" required>
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Gender</label>
@@ -2174,7 +2119,7 @@
                 <div>
                     <label class="block font-semibold text-navy mb-1">Campus</label>
                     <select name="campus_id" id="addAdminCampusSelect" class="w-full p-2.5 border border-line rounded bg-white font-semibold" required>
-                        <option value="1">Campus 1 - KITS Warangal</option>
+                        <option value="1">College</option>
                         <option value="2">Campus 2</option>
                     </select>
                 </div>
@@ -2233,11 +2178,11 @@
                 <div id="createCampusError" class="hidden p-2.5 bg-danger/10 border border-danger/20 rounded text-danger text-xs font-semibold"></div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Campus Name *</label>
-                    <input type="text" name="name" id="newCampusName" placeholder="e.g. KITS Singapur Branch" class="w-full p-2.5 border border-line rounded font-semibold" required>
+                    <input type="text" name="name" id="newCampusName" placeholder="e.g. North Campus" class="w-full p-2.5 border border-line rounded font-semibold" required>
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Campus Slug / Code *</label>
-                    <input type="text" name="slug" id="newCampusSlug" placeholder="e.g. kits-singapur" class="w-full p-2.5 border border-line rounded font-mono lowercase" required>
+                    <input type="text" name="slug" id="newCampusSlug" placeholder="e.g. north-campus" class="w-full p-2.5 border border-line rounded font-mono lowercase" required>
                     <p class="text-[11px] text-ink-muted mt-1">Unique alphanumeric identifier (no spaces).</p>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
@@ -2461,7 +2406,7 @@
             <form onsubmit="window.KambusAdmin.submitAddRoute(event)" class="space-y-3 text-xs">
                 <div>
                     <label class="block font-semibold text-navy mb-1">Route Name</label>
-                    <input type="text" name="name" placeholder="e.g. Route 1 – Kazipet to KITSW" class="w-full p-2.5 border border-line rounded font-semibold" required>
+                    <input type="text" name="name" placeholder="e.g. Route 1 – Kazipet to College" class="w-full p-2.5 border border-line rounded font-semibold" required>
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Description</label>
@@ -2481,7 +2426,7 @@
             <div class="flex items-center justify-between mb-3">
                 <div>
                     <h3 id="routePreviewTitle" class="text-base font-semibold text-navy">Route Map</h3>
-                    <p class="text-xs text-ink-muted">Road-based transit visualization to KITSW Campus.</p>
+                    <p class="text-xs text-ink-muted">Road-based transit visualization to College.</p>
                 </div>
                 <button type="button" onclick="document.getElementById('routePreviewModal').classList.add('hidden')" class="text-ink-muted hover:text-ink-muted">
                     <svg class="w-4 h-4 shrink-0 text-lg" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
@@ -2914,5 +2859,6 @@
     <script src="kambus-ui.js"></script>
     <script src="notification-center.js"></script>
     <script src="admin.js"></script>
+<script src="kambus-tables.js"></script>
 </body>
 </html>

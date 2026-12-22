@@ -242,9 +242,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
-                // Login has a dark teal curve; dashboard headers are light.
+                // These pages have a navy top edge and need white status bar icons.
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
-                    Uri.parse(url ?: "").lastPathSegment != "index.html"
+                    Uri.parse(url ?: "").lastPathSegment !in setOf("splash.html", "index.html", "admin.html")
             }
 
             override fun shouldInterceptRequest(

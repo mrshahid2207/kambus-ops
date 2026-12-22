@@ -1,0 +1,65 @@
+/* Driver: the map runs edge to edge, the next stop is the loudest thing on
+   screen, and every control is at least 48px for use in the cab. */
+#driverAppHeader { background: #fff; border: 0 !important; box-shadow: 0 1px 0 var(--hair); }
+#driverAppHeader #headerLeftGroup > div:first-child { border-radius: 13px !important; width: 44px; height: 44px; }
+#headerBusBadge { border: 0 !important; background: none !important; padding: 0 !important; font-size: 19px !important; letter-spacing: -.01em; }
+.driver-status-pill { border: 0; background: var(--pop-soft); color: #12524d; }
+.driver-status-pill #statusDot { width: 9px; height: 9px; }
+#languageChipBtn, #driverLogoutBtn { border: 0 !important; background: #f0f5f5 !important; border-radius: 999px !important; }
+main { gap: 0; }
+#mapContainer { width: auto; margin: -14px -14px 0; border: 0 !important; border-radius: 0 !important; box-shadow: none; height: 34dvh; min-height: 210px; }
+main > #waitRequestCard:not(.hidden) + #mapContainer { margin-top: 14px; }
+body.trip-active #mapContainer, body:has(#activeTripView:not(.hidden)) #mapContainer { margin: -10px -12px 0; height: 41dvh; }
+#routeStatusBadge { border: 0; box-shadow: var(--lift); padding: 8px 14px; }
+#mapContainer > .absolute.bottom-3 { bottom: 40px; }
+#cameraModeToggleBtn, #recenterBtn { border: 0 !important; box-shadow: var(--lift) !important; font-weight: 600 !important; }
+#mapContainer .leaflet-bottom { bottom: 22px; }
+#mapContainer .leaflet-control-attribution { font-size: 10px; }
+
+/* Content rides up over the map as a sheet */
+#preTripView, #activeTripView {
+  position: relative; z-index: 1; margin: -26px -14px 0 !important; padding: 18px 16px 0;
+  background: var(--bg, #fafaf8); border-radius: 26px 26px 0 0;
+}
+#activeTripView { margin: -26px -12px 0 !important; padding: 14px 14px 0; }
+.kx-card { border: 0 !important; border-radius: 20px !important; box-shadow: 0 1px 2px rgba(15, 37, 48, .05), 0 6px 18px rgba(15, 37, 48, .05) !important; }
+
+/* Next stop */
+.next-stop-hero { background: #173541 !important; color: #fff; padding: 16px 18px 18px !important; }
+.next-stop-hero .text-ink-muted { color: #a9c5cb !important; }
+.next-stop-hero .uppercase { text-transform: none; letter-spacing: 0; }
+.next-stop-hero svg { color: var(--pop) !important; }
+#nextStopOrderBadge { background: rgba(255, 255, 255, .12) !important; border: 0 !important; color: #fff !important; border-radius: 999px !important; padding: 5px 12px !important; }
+#nextStopName { color: #fff !important; font-size: 25px !important; letter-spacing: -.02em; line-height: 1.2 !important; white-space: normal !important; }
+.next-stop-hero > div:last-child { border: 0 !important; padding-top: 0 !important; align-items: baseline; }
+.next-stop-hero > div:last-child .text-line { display: none; }
+#nextStopDistance { color: #fff !important; font-size: 17px !important; }
+#nextStopEta { color: #8fded5 !important; font-size: 17px !important; margin-left: 6px; }
+.trip-steps { display: flex; gap: 5px; margin: 4px 0 6px; }
+.trip-steps i { flex: 1; height: 5px; border-radius: 5px; background: rgba(255, 255, 255, .16); }
+.trip-steps i.done { background: var(--pop); }
+.trip-steps i.now { background: linear-gradient(90deg, var(--pop) 50%, rgba(255, 255, 255, .16) 50%); }
+
+/* Actions */
+.driver-action-tile { border: 0 !important; border-radius: 20px !important; box-shadow: 0 1px 2px rgba(15, 37, 48, .05), 0 6px 18px rgba(15, 37, 48, .05) !important; min-height: 84px !important; }
+.driver-action-tile:not(.bg-danger) svg { color: var(--pop-deep) !important; }
+.driver-pretrip-tile { border: 0 !important; box-shadow: 0 1px 2px rgba(15, 37, 48, .05), 0 6px 18px rgba(15, 37, 48, .05) !important; border-radius: 18px !important; }
+.driver-pretrip-tile svg { color: var(--pop-deep) !important; }
+.trip-type-btn { border-width: 2px !important; border-radius: 18px !important; min-height: 66px !important; }
+#startTripBtn, #endTripBtn { border-radius: 16px !important; font-weight: 600; }
+#startTripText { text-transform: none; letter-spacing: 0; }
+.driver-sos-soft-btn { border: 0; border-radius: 18px !important; }
+.kx-card-sub { border: 0 !important; background: #f3f6f6 !important; border-radius: 14px !important; }
+
+/* Dialogs */
+.kx-dialog { background: rgba(10, 27, 35, .58); }
+.detourReasonBtn, .detourDelayBtn, .sosTypeBtn { border-radius: 14px !important; }
+@media (max-height: 780px) {
+  body.trip-active #mapContainer, body:has(#activeTripView:not(.hidden)) #mapContainer { height: 31dvh; min-height: 190px; }
+  #nextStopName { font-size: 21px !important; }
+  .driver-action-tile { min-height: 72px !important; }
+}
+main .uppercase { text-transform: none; letter-spacing: 0; }
+#summaryDetailsContent section > .flex { gap: 12px; align-items: flex-start; }
+#summaryDetailsContent section > .flex > span { min-width: 0; }
+#progressPassedText, #progressRemainingText { flex: none; white-space: nowrap; }

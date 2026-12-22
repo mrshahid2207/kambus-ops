@@ -637,17 +637,19 @@
         .submit-btn:hover:not(:disabled) { background-color: #0F2530; }
         .field-hint { font-size: 13px; }
     </style>
+    <link rel="stylesheet" href="kambus-theme.css">
 </head>
 <body>
 
 <!-- Preserved campus badge context for existing JS logic -->
 <div id="campusBadge" style="display: none;" aria-hidden="true">
-    <span id="campusName">Signing in to KITS Warangal</span>
+    <span id="campusName">Signing in to your college</span>
 </div>
 
 <div class="login-viewport">
     <!-- Top Banner (~340px high) -->
     <header class="login-banner" id="loginBanner">
+        <img class="login-scene" src="brand/login-scene.svg" alt="" aria-hidden="true">
         <!-- Top Row: Logo Tile + Wordmark on Left, Language Chip on Right -->
         <div class="banner-top-row">
             <div class="brand-cluster" aria-label="KAMBUS Operations">
@@ -665,7 +667,7 @@
         <!-- Headline & Dynamic Sub Line (Above the 3 features) -->
         <div class="banner-intro" id="bannerIntro">
             <h1 id="loginHeadline" class="banner-headline">Welcome back.</h1>
-            <p id="loginSubline" class="banner-subline">Start your trip or manage the KITS Warangal fleet.</p>
+            <p id="loginSubline" class="banner-subline">Start your trip or manage your college fleet.</p>
         </div>
 
         <!-- Highlights List (3 features) -->
@@ -825,7 +827,7 @@
     const LOGIN_TRANSLATIONS = {
         en: {
             login_headline: "Welcome back.",
-            login_sub: "Start your trip or manage the {campus} fleet.",
+            login_sub: "Start your trip or manage your college fleet.",
             role_driver: "Driver",
             role_admin: "Admin",
             label_phone: "Phone number",
@@ -847,7 +849,7 @@
         },
         hi: {
             login_headline: "वापसी पर स्वागत है।",
-            login_sub: "अपनी यात्रा शुरू करें या {campus} बेड़े का प्रबंधन करें।",
+            login_sub: "अपनी यात्रा शुरू करें या अपने कॉलेज के बेड़े का प्रबंधन करें।",
             role_driver: "ड्राइवर",
             role_admin: "एडमिन",
             label_phone: "फ़ोन नंबर",
@@ -869,7 +871,7 @@
         },
         te: {
             login_headline: "స్వాగతం.",
-            login_sub: "మీ ట్రిప్‌ను ప్రారంభించండి లేదా {campus} బస్సులను నిర్వహించండి.",
+            login_sub: "మీ ట్రిప్‌ను ప్రారంభించండి లేదా మీ కాలేజీ బస్సులను నిర్వహించండి.",
             role_driver: "డ్రైవర్",
             role_admin: "అడ్మిన్",
             label_phone: "ఫోన్ నంబర్",
@@ -924,7 +926,7 @@
     }
 
     function getCampusName() {
-        return localStorage.getItem("kambus_campus_name") || "KITS Warangal";
+        return localStorage.getItem("kambus_campus_name") || "your college";
     }
 
     function initCampusBadge() {
