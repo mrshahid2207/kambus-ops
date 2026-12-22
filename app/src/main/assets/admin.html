@@ -2787,7 +2787,7 @@
 
     <aside id="aiAssistantDrawer" class="hidden fixed top-0 right-0 bottom-0 z-50 w-full sm:w-[420px] max-w-full bg-surface border-l border-line shadow-2xl flex flex-col transition-transform duration-300 transform translate-x-full">
         <!-- Drawer Header -->
-        <div class="p-4 flex items-center justify-between border-b border-line bg-navy text-white shrink-0">
+        <div class="p-4 flex items-center justify-between bg-navy text-white shrink-0">
             <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-teal-500/20 text-teal-300 border border-teal-500/30">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
@@ -2797,7 +2797,7 @@
                         Fleet AI Assistant
                         <span class="text-[9px] uppercase px-1.5 py-0.2 rounded font-extrabold bg-teal-400/20 text-teal-300 border border-teal-400/30">Beta</span>
                     </h3>
-                    <p class="text-[11px] text-slate-300 truncate">Spoken & Typed Operations Control</p>
+                    <p class="text-[11px] text-slate-300 truncate">Speak or type your request</p>
                 </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -2812,6 +2812,16 @@
             </div>
         </div>
 
+        <!-- Language for listening and replies -->
+        <div class="px-4 py-2 flex items-center gap-2 bg-navy border-t border-white/10 text-[11px] shrink-0">
+            <span class="text-slate-400 font-semibold">Language</span>
+            <div class="flex items-center gap-1" role="group" aria-label="Assistant language">
+                <button type="button" data-ai-lang="en" onclick="window.KambusAdmin.setAiLanguage('en')" class="px-2 py-1 rounded-md font-bold text-slate-300 cursor-pointer" aria-pressed="true">English</button>
+                <button type="button" data-ai-lang="te" onclick="window.KambusAdmin.setAiLanguage('te')" class="px-2 py-1 rounded-md font-bold text-slate-300 cursor-pointer" aria-pressed="false" lang="te">తెలుగు</button>
+                <button type="button" data-ai-lang="hi" onclick="window.KambusAdmin.setAiLanguage('hi')" class="px-2 py-1 rounded-md font-bold text-slate-300 cursor-pointer" aria-pressed="false" lang="hi">हिन्दी</button>
+            </div>
+        </div>
+
         <!-- Transcript Feed Area -->
         <div id="aiTranscriptFeed" class="flex-1 overflow-y-auto p-4 space-y-3.5 bg-bg/40 text-xs">
             <!-- Welcome system bubble -->
@@ -2821,12 +2831,12 @@
                     Campus Fleet Control Online
                 </div>
                 <p class="text-ink-muted leading-relaxed text-[12px]">
-                    Ask any operational question or propose a change. Voice answers speak back only when you ask via microphone.
+                    Ask about buses, trips, students, drivers, stops and complaints, or give an order such as “move B24CS071 to bus 7”. Changes run only after you say “yes” or tap Confirm. Answers are spoken back when you use the microphone.
                 </p>
                 <div class="pt-1 flex flex-wrap gap-1.5">
-                    <button type="button" onclick="window.KambusAdmin.askAiPreset(this.innerText)" class="px-2 py-1 rounded-md bg-bg border border-line hover:border-teal-500/40 text-[11px] text-navy font-medium transition cursor-pointer">How many buses are offline?</button>
-                    <button type="button" onclick="window.KambusAdmin.askAiPreset(this.innerText)" class="px-2 py-1 rounded-md bg-bg border border-line hover:border-teal-500/40 text-[11px] text-navy font-medium transition cursor-pointer">Which students are not travelling today?</button>
-                    <button type="button" onclick="window.KambusAdmin.askAiPreset(this.innerText)" class="px-2 py-1 rounded-md bg-bg border border-line hover:border-teal-500/40 text-[11px] text-navy font-medium transition cursor-pointer">Show active routes summary</button>
+                    <button type="button" onclick="window.KambusAdmin.askAiPreset(this.innerText)" class="px-2 py-1 rounded-md bg-bg border border-line hover:border-teal-500/40 text-[11px] text-navy font-medium transition cursor-pointer">How many buses are active?</button>
+                    <button type="button" onclick="window.KambusAdmin.askAiPreset(this.innerText)" class="px-2 py-1 rounded-md bg-bg border border-line hover:border-teal-500/40 text-[11px] text-navy font-medium transition cursor-pointer">Which students have no bus?</button>
+                    <button type="button" onclick="window.KambusAdmin.askAiPreset(this.innerText)" class="px-2 py-1 rounded-md bg-bg border border-line hover:border-teal-500/40 text-[11px] text-navy font-medium transition cursor-pointer">Today's summary</button>
                 </div>
             </div>
         </div>
@@ -2843,7 +2853,7 @@
         <!-- Input Bar (Push-to-Talk + Text Fallback) -->
         <div class="p-3 bg-surface border-t border-line shrink-0 space-y-2">
             <form onsubmit="window.KambusAdmin.handleAiTextSubmit(event)" class="flex items-center gap-2">
-                <input type="text" id="aiTextInput" placeholder="Ask fleet question or propose change..." class="flex-1 px-3 py-2 text-xs border border-line rounded-xl bg-bg text-ink focus:border-teal-500 focus:outline-none transition">
+                <input type="text" id="aiTextInput" placeholder="Ask a question or give an order..." class="flex-1 px-3 py-2 text-xs border border-line rounded-xl bg-bg text-ink focus:border-teal-500 focus:outline-none transition">
                 
                 <!-- Mic / Push-to-Talk Button -->
                 <button type="button" id="aiMicBtn" onclick="window.KambusAdmin.toggleListeningAi()" class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-navy text-teal-300 hover:text-white border border-teal-500/30 transition shadow-xs cursor-pointer" aria-label="Speak Question" title="Push to talk">
@@ -2856,7 +2866,7 @@
                 </button>
             </form>
             <p class="text-[10px] text-ink-muted text-center leading-tight">
-                Two-step confirmation required: tap Confirm to execute proposed changes.
+                Changes need confirmation: say “yes” or tap Confirm.
             </p>
         </div>
     </aside>

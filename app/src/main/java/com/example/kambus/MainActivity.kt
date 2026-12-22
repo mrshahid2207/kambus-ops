@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.view.View
@@ -44,6 +45,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private lateinit var webView: WebView
     private lateinit var sessionManager: SecureSessionManager
     private var tts: TextToSpeech? = null
+    private var speechInput: SpeechInput? = null
+    private var pendingSpeechLang: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
     private var pendingGeoOrigin: String? = null
     private var pendingCameraRequest: PermissionRequest? = null
@@ -65,6 +68,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         private const val LOCATION_PERMISSION_REQUEST = 100
         private const val CAMERA_PERMISSION_REQUEST = 101
         private const val NOTIFICATION_PERMISSION_REQUEST = 102
+        private const val MIC_PERMISSION_REQUEST = 103
     }
 
     inner class AndroidSessionBridge {
@@ -147,6 +151,21 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kambus_tts")
         }
 
+        /**
+         * Speak in English, Telugu or Hindi. Returns false when the phone has no
+         * voice for that language, so the page can fall back (or show text only).
+         */
+        @JavascriptInterface
+        fun speakIn(text: String, lang: String): Boolean {
+            val engine = tts ?: return false
+            val locale = Locale.forLanguageTag(SpeechInput.languageTag(lang))
+            val available = engine.isLanguageAvailable(locale)
+            if (available < TextToSpeech.LANG_AVAILABLE) return false
+            engine.language = locale
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kambus_tts")
+            return true
+        }
+
         @JavascriptInterface
         fun isSpeaking(): Boolean {
             return tts?.isSpeaking ?: false
@@ -162,6 +181,53 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             runOnUiThread {
                 promptNotificationPermissionIfNeeded()
             }
+        }
+    }
+
+    /** Voice commands for the admin assistant: see SpeechInput. */
+    inner class AndroidSpeechBridge {
+        @JavascriptInterface
+        fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(this@MainActivity)
+
+        @JavascriptInterface
+        fun start(lang: String) {
+            runOnUiThread {
+                tts?.stop()
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED
+                ) {
+                    speech().start(lang)
+                } else {
+                    pendingSpeechLang = lang
+                    ActivityCompat.requestPermissions(
+                        this@MainActivity,
+                        arrayOf(Manifest.permission.RECORD_AUDIO),
+                        MIC_PERMISSION_REQUEST
+                    )
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun stop() {
+            runOnUiThread { speechInput?.stop() }
+        }
+
+        @JavascriptInterface
+        fun cancel() {
+            runOnUiThread { speechInput?.cancel() }
+        }
+    }
+
+    private fun speech(): SpeechInput =
+        speechInput ?: SpeechInput(this) { json -> sendSpeechEvent(json) }.also { speechInput = it }
+
+    private fun sendSpeechEvent(json: String) {
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.KambusSpeech && window.KambusSpeech._event && window.KambusSpeech._event($json);",
+                null
+            )
         }
     }
 
@@ -237,6 +303,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
         webView.addJavascriptInterface(AndroidTTSBridge(), "AndroidTTS")
         webView.addJavascriptInterface(AndroidSessionBridge(), "AndroidSession")
+        webView.addJavascriptInterface(AndroidSpeechBridge(), "AndroidSpeech")
         webView.addJavascriptInterface(AndroidTripBridge(), "AndroidTrip")
 
         webView.webViewClient = object : WebViewClient() {
@@ -525,6 +592,18 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             NOTIFICATION_PERMISSION_REQUEST -> {
                 // System notification setting updated
             }
+            MIC_PERMISSION_REQUEST -> {
+                val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+                val lang = pendingSpeechLang
+                pendingSpeechLang = null
+                if (granted && lang != null) {
+                    speech().start(lang)
+                } else {
+                    sendSpeechEvent(SpeechInput.event("error", code = SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS,
+                        message = SpeechInput.errorMessage(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)))
+                    sendSpeechEvent(SpeechInput.event("end"))
+                }
+            }
         }
     }
 
@@ -575,7 +654,15 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         )
     }
 
+    override fun onPause() {
+        // Never keep the microphone open once the app is in the background.
+        speechInput?.cancel()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        speechInput?.cancel()
+        speechInput = null
         tts?.stop()
         tts?.shutdown()
         tts = null
