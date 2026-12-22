@@ -7,54 +7,7 @@ const vm = require('node:vm');
 const ASSETS = path.join(__dirname, '..', 'app/src/main/assets');
 const read = name => fs.readFileSync(path.join(ASSETS, name), 'utf8');
 
-/** Runs college-picker.js with a tiny page and a pretend server. */
-async function picker(list, { choice = null, offline = false, stored = {} } = {}) {
-    const store = { ...stored, ...(choice ? { kambus_college_id: choice } : {}) };
-    const row = { hidden: true };
-    const select = { dataset: {}, options: [], value: '', addEventListener(_, fn) { this.change = fn; },
-        replaceChildren(...items) { this.options = items; }, focus() {} };
-    const context = {
-        window: {}, Number, JSON, String, Array,
-        Option: function (text, value) { this.textContent = text; this.value = value; },
-        localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
-        document: { getElementById: id => ({ collegeRow: row, collegeSelect: select })[id] || null },
-        fetch: async () => { if (offline) throw new Error('offline'); return { ok: true, json: async () => list }; }
-    };
-    vm.runInNewContext(read('college-picker.js'), context);
-    await context.window.KambusCollege.init('http://api');
-    return { api: context.window.KambusCollege, row, select, store };
-}
 const plain = value => JSON.parse(JSON.stringify(value));
-const ONE = [{ id: 1, name: 'First', campus_type: 'college' }];
-const TWO = [...ONE, { id: 2, name: 'Second', campus_type: 'school' }];
-
-test('one college: nothing to choose, and it is sent along', async () => {
-    const { api, row } = await picker(ONE);
-    assert.equal(row.hidden, true);
-    assert.equal(api.missing(), false);
-    assert.deepEqual(plain(api.field()), { campus_id: 1 });
-});
-
-test('two colleges: a choice is needed, then remembered', async () => {
-    const { api, row, select, store } = await picker(TWO);
-    assert.equal(row.hidden, false);
-    assert.equal(api.missing(), true);
-    assert.deepEqual(plain(api.field()), {});
-    select.change({ target: { value: '2' } });
-    assert.equal(api.missing(), false);
-    assert.deepEqual(plain(api.field()), { campus_id: 2 });
-    assert.equal(store.kambus_college_id, '2');
-    assert.equal(store.kambus_campus_type, 'school');
-});
-
-test('a college that was closed is no longer chosen', async () => {
-    assert.equal((await picker(TWO, { choice: '9' })).api.missing(), true);
-});
-
-test('without internet the last list is used', async () => {
-    const { api } = await picker(null, { offline: true, choice: '2', stored: { kambus_college_list: JSON.stringify(TWO) } });
-    assert.deepEqual(plain(api.field()), { campus_id: 2 });
-});
 
 function extract(src, start) {
     const from = src.indexOf(start);

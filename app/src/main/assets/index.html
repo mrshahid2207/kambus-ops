@@ -725,14 +725,6 @@
 
         <!-- Login Form -->
         <form id="loginForm" onsubmit="handleLogin(event)" novalidate>
-            <!-- College, only when there is more than one (college-picker.js) -->
-            <div class="field-group" id="collegeRow" hidden>
-                <label for="collegeSelect" class="field-label" id="collegeLabel">College</label>
-                <div class="input-row">
-                    <select id="collegeSelect" name="college" class="text-input" style="border-radius: 11px;"></select>
-                </div>
-            </div>
-
             <!-- Identifier Field (Phone with +91 prefix for Driver, Admin ID for Admin) -->
             <div class="field-group">
                 <label id="identityLabel" for="username" class="field-label">Phone number</label>
@@ -827,7 +819,6 @@
     </div>
 </div>
 
-<script src="college-picker.js"></script>
 <script>
     const API_BASE = "https://kambus-backend.onrender.com";
     let currentRole = "driver";
@@ -835,8 +826,6 @@
     /* Multilingual Localization Dictionary */
     const LOGIN_TRANSLATIONS = {
         en: {
-            label_college: "College",
-            choose_college: "Choose your college",
             login_headline: "Welcome back.",
             login_sub: "Start your trip or manage your college fleet.",
             role_driver: "Driver",
@@ -859,8 +848,6 @@
             highlight_sos_detours: "Report detours and SOS instantly"
         },
         hi: {
-            label_college: "कॉलेज",
-            choose_college: "अपना कॉलेज चुनें",
             login_headline: "वापसी पर स्वागत है।",
             login_sub: "अपनी यात्रा शुरू करें या अपने कॉलेज के बेड़े का प्रबंधन करें।",
             role_driver: "ड्राइवर",
@@ -883,8 +870,6 @@
             highlight_sos_detours: "मार्ग परिवर्तन और एसओएस तुरंत रिपोर्ट करें"
         },
         te: {
-            label_college: "కళాశాల",
-            choose_college: "మీ కళాశాలను ఎంచుకోండి",
             login_headline: "స్వాగతం.",
             login_sub: "మీ ట్రిప్‌ను ప్రారంభించండి లేదా మీ కాలేజీ బస్సులను నిర్వహించండి.",
             role_driver: "డ్రైవర్",
@@ -971,9 +956,6 @@
         if (roleDriver) roleDriver.textContent = t("role_driver");
         if (roleAdmin) roleAdmin.textContent = t("role_admin");
         if (passwordLabel) passwordLabel.textContent = t("label_password");
-        const collegeLabel = document.getElementById("collegeLabel");
-        if (collegeLabel) collegeLabel.textContent = t("label_college");
-        window.KambusCollege?.setPlaceholder(t("choose_college"));
         if (passwordInput) passwordInput.placeholder = t("placeholder_password");
         if (rememberMeText) rememberMeText.textContent = t("remember_me");
         if (btnSubmitText && !btnSubmit?.disabled) btnSubmitText.textContent = t("sign_in");
@@ -1215,7 +1197,6 @@
                 if (usernameInput) usernameInput.value = savedIdentifier;
             }
         }
-        window.KambusCollege?.init(API_BASE);
     });
 
     function showLoginError(message) {
@@ -1293,13 +1274,6 @@
             return;
         }
 
-        // The super-admin belongs to no college, so an admin may leave this empty.
-        if (currentRole === "driver" && window.KambusCollege?.missing()) {
-            showLoginError(t("choose_college"));
-            window.KambusCollege.focus();
-            return;
-        }
-
         // Clean phone number prefix if driver entered +91 or spaces
         if (currentRole === "driver") {
             const digits = identifier.replace(/\D/g, "");
@@ -1326,8 +1300,7 @@
                 body: JSON.stringify({
                     identifier: identifier,
                     password: password,
-                    device_id: deviceId,
-                    ...window.KambusCollege?.field()
+                    device_id: deviceId
                 })
             });
 
@@ -1336,14 +1309,14 @@
                 response = await fetch(`${API_BASE}/auth/login`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ identifier: identifier, password: password, role: currentRole, device_id: deviceId, ...window.KambusCollege?.field() })
+                    body: JSON.stringify({ identifier: identifier, password: password, role: currentRole, device_id: deviceId })
                 });
                 if (response.status === 401) {
                     const fallbackRole = currentRole === "driver" ? "admin" : "driver";
                     const altTry = await fetch(`${API_BASE}/auth/login`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ identifier: identifier, password: password, role: fallbackRole, device_id: deviceId, ...window.KambusCollege?.field() })
+                        body: JSON.stringify({ identifier: identifier, password: password, role: fallbackRole, device_id: deviceId })
                     });
                     if (altTry.ok) {
                         response = altTry;
@@ -1366,10 +1339,6 @@
                 } else if (response.status >= 500) {
                     errorTitle = "Server Unavailable";
                     errorMsg = "Please try again in a few moments.";
-                }
-
-                if (response.status === 401 && window.KambusCollege?.missing()) {
-                    errorMsg = `${errorMsg} ${t("choose_college")}.`;
                 }
 
                 throw new Error(errorMsg);
