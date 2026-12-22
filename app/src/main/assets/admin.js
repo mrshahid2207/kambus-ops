@@ -390,9 +390,19 @@
         document.querySelectorAll(".admin-nav-btn").forEach(btn => {
             if (btn.getAttribute("data-section") === sectionName) {
                 btn.classList.add("active");
+                // Keep the current item visible in the scrolling sidebar
+                btn.scrollIntoView?.({ block: "nearest" });
             } else {
                 btn.classList.remove("active");
             }
+        });
+
+        // Phone tab bar follows the same section
+        document.querySelectorAll(".admin-tab").forEach(tab => {
+            const isCurrent = tab.getAttribute("data-tab") === sectionName;
+            tab.classList.toggle("active", isCurrent);
+            if (isCurrent) tab.setAttribute("aria-current", "page");
+            else tab.removeAttribute("aria-current");
         });
 
         closeMobileSidebar();
@@ -782,7 +792,7 @@
                         <div>
                             <div class="flex items-center gap-2">
                                 <span class="w-2 h-2 rounded-full animate-pulse" style="background-color: var(--success);"></span>
-                                <span class="font-bold text-xs" style="color: var(--navy-900);">${escapeHtml(trip.bus_number)}</span>
+                                <span class="font-bold text-xs whitespace-nowrap" style="color: var(--navy-900);">Bus ${escapeHtml(trip.bus_number)}</span>
                                 <span style="color: var(--border);">&bull;</span>
                                 <span class="text-xs font-semibold" style="color: var(--text-muted);">${escapeHtml(trip.route_name || 'Campus Route')}</span>
                             </div>
@@ -1404,7 +1414,7 @@
                                                     <span class="font-medium" style="color: var(--text);">${escapeHtml(s.stop_name)}</span>
                                                     ${s.is_reallocated ? `
                                                         <div class="mt-0.5">
-                                                            <span class="badge-pill inline-flex items-center gap-1 font-semibold" style="background-color: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; font-size: 10px; padding: 2px 6px;">
+                                                            <span class="badge-pill inline-flex items-center gap-1 font-semibold" style="background-color: #FBF1DC; color: #8A5F0A; border: 1px solid #E8B04A; font-size: 10px; padding: 2px 6px;">
                                                                 <svg class="w-2.5 h-2.5 fill-current shrink-0" viewBox="0 0 16 16"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 2.5a.75.75 0 01.75.75v4a.75.75 0 01-1.5 0v-4A.75.75 0 018 3.5zm0 8a1 1 0 110-2 1 1 0 010 2z"/></svg>
                                                                 Extra Pickup ${s.source_bus_number ? `(From Bus ${escapeHtml(s.source_bus_number)})` : ''}
                                                             </span>
@@ -1420,10 +1430,10 @@
                                         </td>
                                         <td class="p-3.5 text-right space-x-1">
                                             ${s.is_active === false ? `
-                                                <button type="button" onclick="window.KambusAdmin.reactivateStudent(${Number(s.student_id)}, ${jsArg(s.roll_number)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #059669; color: #047857; background-color: #ECFDF5;" title="Reactivate Student">
+                                                <button type="button" onclick="window.KambusAdmin.reactivateStudent(${Number(s.student_id)}, ${jsArg(s.roll_number)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #256B4C; color: #256B4C; background-color: #E4F2EB;" title="Reactivate Student">
                                                     Reactivate
                                                 </button>
-                                                <button type="button" onclick="window.KambusAdmin.permanentlyDeleteStudent(${Number(s.student_id)}, ${jsArg(s.roll_number)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #DC2626; color: #B91C1C; background-color: #FEF2F2;" title="Permanent Delete">
+                                                <button type="button" onclick="window.KambusAdmin.permanentlyDeleteStudent(${Number(s.student_id)}, ${jsArg(s.roll_number)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #B02A34; color: #B02A34; background-color: #FBE6E7;" title="Permanent Delete">
                                                     Permanent Delete
                                                 </button>
                                             ` : `
@@ -1432,11 +1442,11 @@
                                                 </button>
                                                 ${s.is_reallocated ? `
                                                     ${s.source_bus_id ? `
-                                                        <button type="button" onclick="window.KambusAdmin.revertStudentToOriginal(${idArg(s.student_id)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #0284C7; color: #0369A1; background-color: #F0F9FF;" title="One-click revert back to original Bus ${escapeHtml(s.source_bus_number || s.source_bus_id)} and stop">
+                                                        <button type="button" onclick="window.KambusAdmin.revertStudentToOriginal(${idArg(s.student_id)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #4A6F79; color: #4A6F79; background-color: #E8EFF1;" title="One-click revert back to original Bus ${escapeHtml(s.source_bus_number || s.source_bus_id)} and stop">
                                                             Revert
                                                         </button>
                                                     ` : ''}
-                                                    <button type="button" onclick="window.KambusAdmin.openNormalizeStopModal(${idArg(s.student_id)}, ${jsArg(s.name)}, ${idArg(s.bus_id)}, ${idArg(s.stop_id)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #F59E0B; color: #B45309; background-color: #FFFBEB;" title="Revert to original or assign a different stop on this bus route">
+                                                    <button type="button" onclick="window.KambusAdmin.openNormalizeStopModal(${idArg(s.student_id)}, ${jsArg(s.name)}, ${idArg(s.bus_id)}, ${idArg(s.stop_id)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #E8B04A; color: #8A5F0A; background-color: #FBF1DC;" title="Revert to original or assign a different stop on this bus route">
                                                         Normalize
                                                     </button>
                                                 ` : `
@@ -1623,7 +1633,7 @@
                     alertEl.className = "p-3 rounded-lg border text-xs bg-amber-50 text-amber-900 border-amber-200 block space-y-1.5";
                     alertEl.innerHTML = `
                         <div class="font-bold flex items-center gap-1.5">
-                            <span class="text-amber-600">⚠</span>
+                            <svg class="w-4 h-4 text-warn shrink-0" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg>
                             <span>${res.success_count} succeeded, ${res.failure_count} skipped due to restrictions:</span>
                         </div>
                         <ul class="list-disc pl-4 space-y-1 text-[11px] text-amber-800">
@@ -1692,8 +1702,8 @@
                     : null;
                 const origStopLabel = escapeHtml(student?.stop_name || "Original Stop");
                 const revertBtnHtml = origBusLabel
-                    ? `<button type="button" onclick="window.KambusAdmin.revertStudentToOriginal(${Number(studentId)})" style="width:100%;margin-top:8px;padding:8px 12px;border-radius:8px;border:none;background:#0284c7;color:#ffffff;font-weight:700;font-size:12px;cursor:pointer;">Revert to Original (${origBusLabel} ? ${origStopLabel})</button>
-                       <div style="margin-top:6px;text-align:center;font-size:10px;color:#92400e;font-weight:600;">Or choose a different official stop on ${busNum} below:</div>`
+                    ? `<button type="button" onclick="window.KambusAdmin.revertStudentToOriginal(${Number(studentId)})" style="width:100%;margin-top:8px;padding:8px 12px;border-radius:8px;border:none;background:#4A6F79;color:#ffffff;font-weight:700;font-size:12px;cursor:pointer;">Revert to Original (${origBusLabel} ? ${origStopLabel})</button>
+                       <div style="margin-top:6px;text-align:center;font-size:10px;color:#8A5F0A;font-weight:600;">Or choose a different official stop on ${busNum} below:</div>`
                     : "";
                 noticeEl.innerHTML = `<div><strong>Extra Pickup Active:</strong> Currently an extra pickup at <em>${origStopLabel}${stopRouteText}</em> on <strong>${busNum}</strong>.</div>${revertBtnHtml}`;
                 noticeEl.classList.remove("hidden");
@@ -1932,7 +1942,7 @@
             container.innerHTML = `
                 <div class="p-8 text-center bg-white border border-slate-200/90 rounded-lg shadow-2xs">
                     <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-2xl">
-                        🎓
+                        <svg class="w-6 h-6 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-graduate"/></svg>
                     </div>
                     <h3 class="text-sm font-bold text-navy mb-1.5">Parent Portal Not Applicable for Colleges</h3>
                     <p class="text-xs text-ink-muted max-w-md mx-auto leading-relaxed">
@@ -2669,9 +2679,9 @@
 
         if (editStopPickerMarker) {
             editStopPickerMarker.setLatLng([lat, lng]);
-            editStopPickerMarker.setIcon(createStopPickerIcon("#16a34a"));
+            editStopPickerMarker.setIcon(createStopPickerIcon("#256B4C"));
         } else if (editStopPickerMap) {
-            editStopPickerMarker = L.marker([lat, lng], { draggable: true, icon: createStopPickerIcon("#16a34a") }).addTo(editStopPickerMap);
+            editStopPickerMarker = L.marker([lat, lng], { draggable: true, icon: createStopPickerIcon("#256B4C") }).addTo(editStopPickerMap);
             editStopPickerMarker.on("dragend", (e) => {
                 const pos = e.target.getLatLng();
                 setEditStopPickerCoords(pos.lat, pos.lng);
@@ -3199,18 +3209,18 @@
         }
     }
 
-    return { className: "announcement-card--general", icon: "📢", label: "Custom" };
+    return { className: "announcement-card--general", icon: "bullhorn", label: "Custom" };
         }
         if (["TEMPLATE_C", "TEMPLATE_H"].includes(type)) {
-            return { className: "announcement-card--urgent", icon: "⚠️", label: "Heads up" };
+            return { className: "announcement-card--urgent", icon: "alert", label: "Heads up" };
         }
         if (["TEMPLATE_A", "TEMPLATE_B", "TEMPLATE_D", "TEMPLATE_F"].includes(type)) {
-            return { className: "announcement-card--bus", icon: "🚌", label: "Bus update" };
+            return { className: "announcement-card--bus", icon: "bus", label: "Bus update" };
         }
         if (type === "TEMPLATE_G") {
-            return { className: "announcement-card--stop", icon: "📍", label: "Stop update" };
+            return { className: "announcement-card--stop", icon: "map-pin", label: "Stop update" };
         }
-        return { className: "announcement-card--general", icon: "✨", label: "Update" };
+        return { className: "announcement-card--general", icon: "bell", label: "Update" };
     }
 
     function formatAnnouncementTime(value) {
@@ -3253,9 +3263,9 @@
 
         if (editStopPickerDropMarker) {
             editStopPickerDropMarker.setLatLng([lat, lng]);
-            editStopPickerDropMarker.setIcon(createStopPickerIcon("#dc2626"));
+            editStopPickerDropMarker.setIcon(createStopPickerIcon("#B02A34"));
         } else if (editStopPickerMap) {
-            editStopPickerDropMarker = L.marker([lat, lng], { draggable: true, icon: createStopPickerIcon("#dc2626") }).addTo(editStopPickerMap);
+            editStopPickerDropMarker = L.marker([lat, lng], { draggable: true, icon: createStopPickerIcon("#B02A34") }).addTo(editStopPickerMap);
             editStopPickerDropMarker.on("dragend", (e) => {
                 const pos = e.target.getLatLng();
                 setEditStopPickerDropCoords(pos.lat, pos.lng);
@@ -3353,9 +3363,9 @@
 
         if (stopPickerMarker) {
             stopPickerMarker.setLatLng([lat, lng]);
-            stopPickerMarker.setIcon(createStopPickerIcon("#16a34a"));
+            stopPickerMarker.setIcon(createStopPickerIcon("#256B4C"));
         } else if (stopPickerMap) {
-            stopPickerMarker = L.marker([lat, lng], { draggable: true, icon: createStopPickerIcon("#16a34a") }).addTo(stopPickerMap);
+            stopPickerMarker = L.marker([lat, lng], { draggable: true, icon: createStopPickerIcon("#256B4C") }).addTo(stopPickerMap);
             stopPickerMarker.on("dragend", (e) => {
                 const pos = e.target.getLatLng();
                 setStopPickerCoords(pos.lat, pos.lng);
@@ -3374,9 +3384,9 @@
 
         if (stopPickerDropMarker) {
             stopPickerDropMarker.setLatLng([lat, lng]);
-            stopPickerDropMarker.setIcon(createStopPickerIcon("#dc2626"));
+            stopPickerDropMarker.setIcon(createStopPickerIcon("#B02A34"));
         } else if (stopPickerMap) {
-            stopPickerDropMarker = L.marker([lat, lng], { draggable: true, icon: createStopPickerIcon("#dc2626") }).addTo(stopPickerMap);
+            stopPickerDropMarker = L.marker([lat, lng], { draggable: true, icon: createStopPickerIcon("#B02A34") }).addTo(stopPickerMap);
             stopPickerDropMarker.on("dragend", (e) => {
                 const pos = e.target.getLatLng();
                 setStopPickerDropCoords(pos.lat, pos.lng);
@@ -3672,7 +3682,7 @@
             stops.forEach(s => {
                 const stopIcon = L.divIcon({
                     className: "",
-                    html: `<div style="background:#4F46E5;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3)">${s.stop_order}</div>`,
+                    html: `<div style="background:#4A6F79;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3)">${s.stop_order}</div>`,
                     iconSize: [26, 26]
                 });
                 const marker = L.marker([s.latitude, s.longitude], { icon: stopIcon })
@@ -3701,15 +3711,15 @@
             if (data.routes && data.routes[0]) {
                 const geojson = data.routes[0].geometry;
                 const roadLine = L.geoJSON(geojson, {
-                    style: { color: "#4F46E5", weight: 5, opacity: 0.85 }
+                    style: { color: "#4A6F79", weight: 5, opacity: 0.85 }
                 }).addTo(mapInstance);
                 layerCollector.push(roadLine);
             } else {
-                const line = L.polyline(coordsList, { color: "#4F46E5", weight: 4, dashArray: "4, 6" }).addTo(mapInstance);
+                const line = L.polyline(coordsList, { color: "#4A6F79", weight: 4, dashArray: "4, 6" }).addTo(mapInstance);
                 layerCollector.push(line);
             }
         } catch {
-            const line = L.polyline(coordsList, { color: "#4F46E5", weight: 4, dashArray: "4, 6" }).addTo(mapInstance);
+            const line = L.polyline(coordsList, { color: "#4A6F79", weight: 4, dashArray: "4, 6" }).addTo(mapInstance);
             layerCollector.push(line);
         }
     }
@@ -4134,12 +4144,12 @@
             const reqId = Number(r.request_id || r.id);
             const actions = r.status === "approved_scheduled"
                 ? `
-                    <button type="button" onclick="window.KambusAdmin.rejectPermanentStopRequest(${idArg(reqId)})" style="display:inline-flex;align-items:center;justify-content:center;background:#ffffff;color:#dc2626;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid #fecaca;" title="Withdraw approval before it starts">Withdraw</button>
+                    <button type="button" onclick="window.KambusAdmin.rejectPermanentStopRequest(${idArg(reqId)})" style="display:inline-flex;align-items:center;justify-content:center;background:#ffffff;color:#B02A34;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid #F0C4C7;" title="Withdraw approval before it starts">Withdraw</button>
                   `
                 : isPending
                 ? `
-                    <button type="button" onclick="window.KambusAdmin.approvePermanentStopRequest(${idArg(reqId)})" style="display:inline-flex;align-items:center;justify-content:center;background:#059669;color:#ffffff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:none;margin-right:6px;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Approve Request">Approve</button>
-                    <button type="button" onclick="window.KambusAdmin.rejectPermanentStopRequest(${idArg(reqId)})" style="display:inline-flex;align-items:center;justify-content:center;background:#dc2626;color:#ffffff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:none;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Reject Request">Reject</button>
+                    <button type="button" onclick="window.KambusAdmin.approvePermanentStopRequest(${idArg(reqId)})" style="display:inline-flex;align-items:center;justify-content:center;background:#256B4C;color:#ffffff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:none;margin-right:6px;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Approve Request">Approve</button>
+                    <button type="button" onclick="window.KambusAdmin.rejectPermanentStopRequest(${idArg(reqId)})" style="display:inline-flex;align-items:center;justify-content:center;background:#B02A34;color:#ffffff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:none;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Reject Request">Reject</button>
                   `
                 : `
                     <span class="text-[11px] text-slate-400 font-semibold">—</span>
@@ -4157,7 +4167,7 @@
                 desiredDisplay = parts.join("");
             }
             if (r.selected_latitude && r.selected_longitude) {
-                desiredDisplay += `<div class="text-[10px] text-slate-400 font-mono mt-0.5">📍 ${Number(r.selected_latitude).toFixed(5)}, ${Number(r.selected_longitude).toFixed(5)}</div>`;
+                desiredDisplay += `<div class="text-[10px] text-slate-400 font-mono mt-0.5">${Number(r.selected_latitude).toFixed(5)}, ${Number(r.selected_longitude).toFixed(5)}</div>`;
             }
 
             return `
@@ -4304,14 +4314,15 @@
                         className: "",
                         html: `
                             <div style="
-                                background: #10B981;
+                                background: #173541;
                                 color: #ffffff;
                                 border-radius: 12px;
                                 padding: 4px 8px;
                                 font-size: 11px;
-                                font-weight: 900;
+                                font-weight: 600;
+                                white-space: nowrap;
                                 border: 2px solid #ffffff;
-                                display: flex; align-items: center; gap: 4px;
+                                display: inline-flex; align-items: center; gap: 4px;
                                 box-shadow: 0 3px 8px rgba(0,0,0,0.35);
                             ">
                                 <span>Bus ${escapeHtml(bus.bus_number)}</span>
@@ -4683,7 +4694,7 @@
             } else if (res.delivered === false) {
                 showToast("warning", "Saved, but not delivered", res.warning || res.message);
             } else {
-                showToast("success", "Sent! 🎉", res.message);
+                showToast("success", "Sent", res.message);
             }
             loadAnnouncementHistory();
             if (templateKey === "TEMPLATE_B" || templateKey === "TEMPLATE_D") loadAdminBusChanges();
@@ -4716,7 +4727,7 @@
                 <article class="announcement-card ${style.className}">
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0">
-                            <span aria-hidden="true">${style.icon}</span>
+                            <svg class="w-4 h-4 text-brand shrink-0" aria-hidden="true"><use href="icons.svg#icon-${style.icon}"/></svg>
                             <span class="text-xs font-black text-navy truncate">${escapeHtml(a.title)}</span>
                         </div>
                         <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/75 text-brand border border-brand/10">${a.recipient_count} reached</span>
@@ -4819,7 +4830,7 @@
                         ${isBreakdown && (a.latitude != null && a.longitude != null) ? `
                             <div class="mt-2 text-xs">
                                 <a href="https://maps.google.com/?q=${a.latitude},${a.longitude}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-danger hover:underline">
-                                    <span>📍 Map: (${Number(a.latitude).toFixed(4)}, ${Number(a.longitude).toFixed(4)})</span>
+                                    <span>Map: (${Number(a.latitude).toFixed(4)}, ${Number(a.longitude).toFixed(4)})</span>
                                 </a>
                             </div>
                         ` : ''}
@@ -4840,7 +4851,7 @@
                         ` : (isBreakdown && a.breakdown_status === "resolved" ? '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200">Back in Service</span>' : '')}
                         ${isBreakdown && a.shortfall_count > 0 && a.bus_id ? `
                             <button type="button" onclick="window.KambusAdmin.dispatchReplacementForBreakdown(${idArg(a.bus_id)})" class="px-2.5 py-1.5 bg-danger text-white hover:opacity-90 rounded text-xs font-bold shadow-xs flex items-center gap-1">
-                                <span>🚌 Dispatch Replacement</span>
+                                <span>Dispatch Replacement</span>
                             </button>
                         ` : ''}
                         ${!a.is_read ? `
@@ -5068,7 +5079,7 @@
                     }
 
                     if (data.type === "bus_breakdown") {
-                        showToast("error", data.title || "🚨 BUS BREAKDOWN REPORTED", data.message);
+                        showToast("error", data.title || "Bus breakdown reported", data.message);
                         loadDashboard();
                         loadAlerts();
                     } else if (data.type === "emergency_sos") {
@@ -5140,7 +5151,7 @@
         const campus = (cachedCampuses || []).find(c => c.id === campusId);
         const campusName = campus ? campus.name : `Campus ${campusId}`;
         const isSchool = campus ? (campus.campus_type === 'school' || campus.type === 'school') : false;
-        const typeBadge = isSchool ? '🏫 School' : '🎓 College';
+        const typeBadge = isSchool ? 'School' : 'College';
 
         if (badge) {
             badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-navy-900 text-white border border-teal-500/40 shadow-2xs";
@@ -5262,7 +5273,7 @@
         const currentSelected = getSelectedCampusId();
         const activeCampusOptions = `<option value="">-- Select Campus --</option>` +
             campuses.filter(c => c.is_active !== false).map(c => {
-                const typeLabel = (c.campus_type === 'school' || c.type === 'school') ? '🏫 School' : '🎓 College';
+                const typeLabel = (c.campus_type === 'school' || c.type === 'school') ? 'School' : 'College';
                 return `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${typeLabel})</option>`;
             }).join("");
 
@@ -5384,8 +5395,8 @@
                                         </td>
                                         <td class="p-3.5 space-x-1">
                                             ${(c.campus_type === 'school' || c.type === 'school')
-                                                ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">🏫 School</span>'
-                                                : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">🎓 College</span>'
+                                                ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">School</span>'
+                                                : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">College</span>'
                                             }
                                             <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-50 text-purple-700 border border-purple-200">${escapeHtml(c.plan_tier || 'basic')}</span>
                                         </td>
@@ -6227,7 +6238,7 @@
                         <div id="replyForm-${escapeHtml(m.id)}" class="hidden mt-2 p-4 bg-white border-2 border-brand/20 rounded-xl space-y-3 shadow-lg">
                             <div class="flex items-center justify-between mb-1">
                                 <label for="replyInput-${escapeHtml(m.id)}" class="block text-xs font-bold text-navy uppercase tracking-wider">Reply to ${escapeHtml(m.student_name)}</label>
-                                <button type="button" onclick="window.KambusAdmin.toggleReplyForm(${idArg(m.id)})" class="text-ink-muted hover:text-ink text-xs">✕ Close</button>
+                                <button type="button" onclick="window.KambusAdmin.toggleReplyForm(${idArg(m.id)})" class="text-ink-muted hover:text-ink text-xs">Close</button>
                             </div>
                             <textarea id="replyInput-${escapeHtml(m.id)}" rows="4" class="w-full p-3 text-xs border border-slate-200 rounded-lg focus:border-brand focus:outline-none resize-none bg-slate-50" placeholder="Type your reply to the student...">${escapeHtml(m.reply || '')}</textarea>
                             <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">

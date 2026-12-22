@@ -74,7 +74,7 @@
                         <button id="kambusReadAll" type="button">
                             Mark all read
                         </button>
-                        <button id="kambusNotifClose" type="button" aria-label="Close notifications" style="background:rgba(0,0,0,0.08);border:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;color:inherit;line-height:1;">✕</button>
+                        <button id="kambusNotifClose" type="button" aria-label="Close notifications" style="background:#EEF2F2;border:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#173541;"><svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg></button>
                     </div>
                 </header>
 
@@ -108,6 +108,13 @@
                 open = !open;
                 panel.hidden = !open;
                 if (open) {
+                    // Sit just under the bell, whatever the header height
+                    const bellBottom = topBell.getBoundingClientRect?.().bottom;
+                    if (bellBottom > 0) {
+                        const top = Math.round(bellBottom + 16);
+                        panel.style.top = `${top}px`;
+                        panel.style.maxHeight = `min(560px, calc(100vh - ${top + 16}px))`;
+                    }
                     await refresh();
                 }
             });
