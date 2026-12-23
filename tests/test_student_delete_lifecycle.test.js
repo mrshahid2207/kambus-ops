@@ -58,8 +58,29 @@ test('applyCampusScope attaches campus_id for super_admin on student DELETE and 
     );
     assert.equal(
         sandbox.applyCampusScope('/admin/buses/42', { method: 'DELETE' }),
-        '/admin/buses/42'
+        '/admin/buses/42?campus_id=7'
     );
+});
+
+test('the superadmin\'s chosen college goes with every action inside it, and only those', () => {
+    const fnSrc = extractFunction(loadAdminJs(), 'applyCampusScope');
+    const scope = (selected, owner) => {
+        const sandbox = { isPlatformSuperAdmin: () => owner, getSelectedCampusId: () => selected };
+        vm.runInNewContext(`${fnSrc}\nthis.f = applyCampusScope;`, sandbox);
+        return sandbox.f;
+    };
+    const f = scope(7, true);
+    assert.equal(f('/parent/link-child'), '/parent/link-child?campus_id=7');
+    assert.equal(f('/parent/unlink-child?parent_id=1&student_id=2'), '/parent/unlink-child?parent_id=1&student_id=2&campus_id=7');
+    for (const path of ['/admin/drivers', '/admin/live-tracking', '/admin/messages/3/reply', '/admin/notifications/custom', '/admin/alerts/1/acknowledge']) {
+        assert.equal(f(path), `${path}?campus_id=7`);
+    }
+    for (const path of ['/super-admin/campuses', '/admin/campuses', '/admin/campus-location?campus_id=2', '/admin/sessions', '/admin/sessions/driver/4/force-logout',
+        '/admin/audit-logs', '/admin/create', '/admin/admins/3/disable', '/admin/ai/status', '/me/entitlements']) {
+        assert.equal(f(path), path);
+    }
+    assert.equal(scope(null, true)('/admin/buses'), '/admin/buses');
+    assert.equal(scope(7, false)('/admin/buses'), '/admin/buses', 'a college admin needs no parameter');
 });
 
 test('deleteStudent uses real response action for toast and surfaces errors cleanly', async () => {
