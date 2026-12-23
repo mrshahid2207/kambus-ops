@@ -267,3 +267,13 @@ input[type="date"] { min-width: 0; max-width: 100%; }
 .kx-dialog .uppercase:not(input) { text-transform: none; letter-spacing: 0; }
 input.uppercase::placeholder { text-transform: none; }
 #kambusReadAll { min-height: 40px; border: 0 !important; background: none !important; color: var(--pop-deep) !important; font-weight: 600; }
+
+/* While typing, the bottom menu makes room for the text box. */
+html.kambus-keyboard nav.fixed.bottom-0,
+html.kambus-keyboard .pd-tabs { display: none !important; }
+
+/* A pop-up taller than the screen scrolls inside, also above the keyboard. */
+.kx-modal-window {
+  max-height: calc(100vh - 32px - var(--safe-top, 0px)) !important;
+  overflow-y: auto !important;
+}

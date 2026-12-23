@@ -101,19 +101,16 @@
         }
     }
 
-    function applyCampusScope(endpoint, options = {}) {
+    function applyCampusScope(endpoint) {
         if (!isPlatformSuperAdmin()) return endpoint;
-        const method = (options.method || "GET").toUpperCase();
-
         const campusId = getSelectedCampusId();
         if (!campusId) return endpoint;
 
-        // Scoped operational list/dashboard endpoints on GET, plus student lifecycle DELETE/POST actions:
-        const isScopedGet = method === "GET" && /^(\/admin\/(dashboard|buses|routes|stops|students|parents)|\/parent\/list)(\?|$)/.test(endpoint);
-        const isScopedStudentAction =
-            (method === "DELETE" && /^\/admin\/students\/\d+(\/permanent)?(\?|$)/.test(endpoint)) ||
-            (method === "POST" && /^\/admin\/students\/\d+\/reactivate(\?|$)/.test(endpoint));
-        if (!isScopedGet && !isScopedStudentAction) return endpoint;
+        // Everything inside one college, reads and changes alike. Managing the
+        // colleges, admins and sessions themselves is platform-wide.
+        const isCampusWork = /^\/(admin|parent)\//.test(endpoint) &&
+            !/^\/admin\/(campuses|campus-location|sessions|audit-logs?|ai|create|admins)(\/|\?|$)/.test(endpoint);
+        if (!isCampusWork) return endpoint;
 
         if (/[?&]campus_id=/.test(endpoint)) return endpoint;
 
@@ -216,7 +213,7 @@
     }
 
     async function apiRequest(endpoint, options = {}) {
-        endpoint = applyCampusScope(endpoint, options);
+        endpoint = applyCampusScope(endpoint);
         const changesData = (options.method || "GET").toUpperCase() !== "GET" && !READ_ONLY_POSTS.test(endpoint);
         if (changesData) clearResponseCache();
         const token = getToken();
@@ -2084,7 +2081,7 @@
 
     async function permanentlyDeleteStudent(studentId, rollNumber) {
         const confirmed = await confirm(
-            `Permanently delete student ${rollNumber}? This cannot be undone and will release their roll number, phone, and email.`
+            `Permanently delete student ${rollNumber}? This also deletes their complaints, messages and requests, and frees their roll number, phone and email. It cannot be undone.`
         );
         if (!confirmed) return;
         try {
