@@ -48,7 +48,7 @@ test('resolveBreakdownIncident posts to resolve endpoint and refreshes alerts an
             calls.push({ url, opts });
             return { message: 'Bus marked back in service', reverted_count: 2 };
         },
-        showToast: (kind, msg) => toasts.push({ kind, msg }),
+        showToast: (kind, title, msg) => toasts.push({ kind, msg }),
         loadAlerts: () => { alertsLoaded += 1; },
         loadDashboard: () => { dashboardLoaded += 1; },
     };
@@ -63,6 +63,8 @@ test('resolveBreakdownIncident posts to resolve endpoint and refreshes alerts an
     assert.equal(toasts[0].msg, 'Bus marked back in service');
     assert.equal(alertsLoaded, 1);
     assert.equal(dashboardLoaded, 1);
+    await sandbox.resolveBreakdownIncident(42, true);
+    assert.equal(calls[1].url, '/admin/bus-breakdown/42/under-repair');
 });
 
 test('Alert Center renders Mark Bus Back in Service button for unresolved breakdowns and badge when resolved', () => {

@@ -2800,7 +2800,7 @@ function initDriverWebSocket() {
                 if (data.type === "bus_assignment_updated" || data.type === "bus_changed" || data.type === "passenger_update" || data.type === "bus_roster_changed") {
                     loadDriverBus();
                     loadDriverRouteStops();
-                    if (data.message && data.type === "bus_roster_changed") speakFeedback(t("voice_list_changed"));
+                    if (data.message) speakFeedback(t("voice_list_changed"));
                     if (data.message && typeof KambusNotify !== "undefined") {
                         KambusNotify.notify({
                             type: "info",
