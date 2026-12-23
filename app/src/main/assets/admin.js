@@ -151,6 +151,18 @@
 
     // A record id for an inline handler: integers stay bare numbers (so the
     // handler gets the same value as before); anything else is quoted by jsArg.
+    function busTodayNote(s) {
+        // The student is on another bus today: say which, why, and until when.
+        if (!s.bus_today_number) return "";
+        const until = s.bus_today_until ? ` until ${s.bus_today_until}` : "";
+        const why = {
+            missed_bus: "missed bus, until that trip ends",
+            temporary: `temporary stop${until}`,
+            admin_change: `bus change${until}`
+        }[s.bus_today_reason] || "today";
+        return `<p class="mt-0.5" style="font-size: 11px; color: #8A5F0A;">On Bus ${escapeHtml(s.bus_today_number)}: ${escapeHtml(why)}</p>`;
+    }
+
     function idArg(value) {
         if (value === null || value === undefined || value === "") return "null";
         return /^-?\d+$/.test(String(value)) ? String(value) : jsArg(value);
@@ -1585,6 +1597,7 @@
                                         <td class="p-3.5 capitalize font-medium" style="color: var(--text);">${escapeHtml(s.gender || '-')}</td>
                                         <td class="p-3.5">
                                             ${s.bus_number ? `<span class="badge-pill badge-pill-info">Bus ${escapeHtml(s.bus_number)}</span>` : '<span style="color: var(--text-muted); opacity: 0.6;">Unassigned</span>'}
+                                            ${busTodayNote(s)}
                                         </td>
                                         <td class="p-3.5">
                                             ${s.stop_name ? `

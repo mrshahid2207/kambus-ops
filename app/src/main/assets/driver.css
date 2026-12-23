@@ -153,3 +153,14 @@ main { padding-bottom: 24px; }
 #scannerPlaceholder p { font-size: 16px; }
 @media (min-height: 781px) { body:not(.trip-active) #mapContainer { height: 31dvh; } }
 body:has(#waitRequestCard:not(.hidden)) #kambusToastRegion { top: 270px; }
+
+/* Passengers who are new at a stop: sent from another bus, or using a different stop. */
+.new-pass-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.new-pass { display: inline-block; padding: 3px 8px; border-radius: 8px; background: #FBF1DC; color: #6B4906; font-size: 12px; line-height: 1.35; }
+.new-pass b { font-weight: 700; }
+.next-stop-hero .new-pass { font-size: 14px; padding: 5px 10px; }
+.new-pass-list.hidden { display: none; }
+#nextStopOrderBadge span { background: #FBF1DC !important; color: #6B4906 !important; border-color: transparent !important; }
+/* Narrow phones: the bus number stays on one line; the logo gives up its place. */
+#headerBusBadge { white-space: nowrap; }
+@media (max-width: 430px) { #headerLeftGroup > div:first-child { display: none; } }

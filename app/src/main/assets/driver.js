@@ -162,6 +162,13 @@ const TRANSLATIONS = {
         next_stop_eta: "ETA: ~{min} min",
         students_expected: "{count} students expected",
         student_expected_single: "1 student expected",
+        new_from_bus: "from Bus {bus}",
+        new_from_other_bus: "from another bus",
+        new_stop_change: "new stop",
+        new_more: "+{count} more",
+        voice_new_one: "{name} is new here",
+        voice_new_many: "{count} students are new here",
+        voice_list_changed: "Passenger list changed",
         no_pickups_badge: "No pickups",
         no_pickups_expected: "No students here. No need to stop.",
         route_stops_header: "Route Stops",
@@ -414,6 +421,13 @@ const TRANSLATIONS = {
         next_stop_eta: "ETA: ~{min} मिनट",
         students_expected: "{count} छात्र अपेक्षित",
         student_expected_single: "1 छात्र अपेक्षित",
+        new_from_bus: "बस {bus} से",
+        new_from_other_bus: "दूसरी बस से",
+        new_stop_change: "नया स्टॉप",
+        new_more: "+{count} और",
+        voice_new_one: "{name} यहाँ नए हैं",
+        voice_new_many: "{count} छात्र यहाँ नए हैं",
+        voice_list_changed: "यात्री सूची बदल गई है",
         no_pickups_badge: "कोई पिकअप नहीं",
         no_pickups_expected: "यहाँ कोई छात्र नहीं। रुकना ज़रूरी नहीं।",
         route_stops_header: "रूट के स्टॉप",
@@ -666,6 +680,13 @@ const TRANSLATIONS = {
         next_stop_eta: "ETA: ~{min} నిమి",
         students_expected: "{count} విద్యార్థులు రానున్నారు",
         student_expected_single: "1 విద్యార్థి రానున్నారు",
+        new_from_bus: "బస్ {bus} నుండి",
+        new_from_other_bus: "వేరే బస్ నుండి",
+        new_stop_change: "కొత్త స్టాప్",
+        new_more: "+{count} మంది",
+        voice_new_one: "{name} ఇక్కడ కొత్త",
+        voice_new_many: "{count} మంది విద్యార్థులు ఇక్కడ కొత్త",
+        voice_list_changed: "ప్రయాణికుల జాబితా మారింది",
         no_pickups_badge: "పికప్‌లు లేవు",
         no_pickups_expected: "ఇక్కడ విద్యార్థులు లేరు. ఆగనవసరం లేదు.",
         route_stops_header: "రూట్ స్టాప్‌లు",
@@ -1050,6 +1071,30 @@ function speakFeedback(text) {
     try { speakVoiceAnnouncement(text, 2); } catch (_) {}
 }
 
+// Passengers the driver does not usually pick up at this stop: sent from
+// another bus today, or using a different stop for a few days.
+function newPassengersAt(stop) {
+    return (stop?.students || []).filter(s => s.is_reallocated || s.is_stop_change).map(s => ({
+        name: s.name || s.roll_number || "",
+        why: s.is_reallocated
+            ? (s.source_bus_number ? t("new_from_bus", { bus: s.source_bus_number }) : t("new_from_other_bus"))
+            : t("new_stop_change")
+    }));
+}
+
+function newPassengersHtml(stop, max = 4) {
+    const people = newPassengersAt(stop);
+    const shown = people.slice(0, max).map(p => `<span class="new-pass"><b>${escapeHtml(p.name)}</b> ${escapeHtml(p.why)}</span>`);
+    if (people.length > max) shown.push(`<span class="new-pass">${escapeHtml(t("new_more", { count: people.length - max }))}</span>`);
+    return shown.join("");
+}
+
+function newPassengersSpoken(stop) {
+    const people = newPassengersAt(stop);
+    if (!people.length) return "";
+    return ". " + (people.length === 1 ? t("voice_new_one", { name: people[0].name }) : t("voice_new_many", { count: people.length }));
+}
+
 function speakNextStop() {
     const stop = currentNextStop || driverRouteStops.find(s => !passedStopIds.has(s.stop_id || s.id));
     if (!stop) {
@@ -1058,7 +1103,7 @@ function speakNextStop() {
     }
     const count = Number(stop.student_count) || 0;
     const key = count === 0 ? "voice_no_need_stop" : (count === 1 ? "voice_next_stop_singular" : "voice_next_stop_plural");
-    speakFeedback(t(key, { name: stop.name, count }));
+    speakFeedback(t(key, { name: stop.name, count }) + newPassengersSpoken(stop));
 }
 if (typeof window !== "undefined") window.speakNextStop = speakNextStop;
 
@@ -1066,7 +1111,7 @@ if (typeof VoiceAnnouncer !== "undefined") {
     let lastAnnouncedStopId = null;
     let lastAnnouncedWaitKey = null;
 
-    VoiceAnnouncer.checkProximityAnnouncement = function (stopId, name, studentCount, distToNext) {
+    VoiceAnnouncer.checkProximityAnnouncement = function (stopId, name, studentCount, distToNext, newcomers = "") {
         const ANNOUNCE_DISTANCE_M = 400;
         if (distToNext > ANNOUNCE_DISTANCE_M) return;
         if (stopId === lastAnnouncedStopId) return;
@@ -1081,7 +1126,7 @@ if (typeof VoiceAnnouncer !== "undefined") {
             text = t("voice_next_stop_plural", { name, count });
         }
 
-        speakVoiceAnnouncement(text, 1);
+        speakVoiceAnnouncement(text + newcomers, 1);
         lastAnnouncedStopId = stopId;
     };
 
@@ -2755,6 +2800,7 @@ function initDriverWebSocket() {
                 if (data.type === "bus_assignment_updated" || data.type === "bus_changed" || data.type === "passenger_update" || data.type === "bus_roster_changed") {
                     loadDriverBus();
                     loadDriverRouteStops();
+                    if (data.message && data.type === "bus_roster_changed") speakFeedback(t("voice_list_changed"));
                     if (data.message && typeof KambusNotify !== "undefined") {
                         KambusNotify.notify({
                             type: "info",
@@ -2937,7 +2983,8 @@ function updateNextStopAndEta(driverPos) {
         nextStop.stop_id || nextStop.id,
         nextStop.name,
         nextStop.student_count,
-        distToNext
+        distToNext,
+        newPassengersSpoken(nextStop)
     );
 
     const previousNextStopId = currentNextStop ? (currentNextStop.stop_id || currentNextStop.id) : null;
@@ -2958,7 +3005,8 @@ function updateNextStopAndEta(driverPos) {
         isExtraPickup: Boolean(nextStop.is_extra_pickup || nextStop.has_reallocated_students || nextStop.is_reallocated),
         isNoPickups: Number(nextStop.student_count || 0) === 0,
         sourceBusNumber: nextStop.source_bus_number,
-        reallocatedCount: Number(nextStop.reallocated_student_count || 0)
+        reallocatedCount: Number(nextStop.reallocated_student_count || 0),
+        newPassengers: newPassengersHtml(nextStop)
     });
 
     updateStopProgressionUI();
@@ -2977,7 +3025,7 @@ function handleStopsPassed(driverPos) {
     triggerRoadRouteFetchIfNeeded(driverPos, true);
 }
 
-function renderNextStopCard({ name, distance, orderText, studentCount, isCollege, isCustom = false, isExtraPickup = false, isNoPickups = false, sourceBusNumber = null, reallocatedCount = 0 }) {
+function renderNextStopCard({ name, distance, orderText, studentCount, isCollege, isCustom = false, isExtraPickup = false, isNoPickups = false, sourceBusNumber = null, reallocatedCount = 0, newPassengers = "" }) {
     const nameElem = document.getElementById("nextStopName");
     setText(nameElem, name);
 
@@ -3018,6 +3066,12 @@ function renderNextStopCard({ name, distance, orderText, studentCount, isCollege
         const speedKmh = (lastPosition?.speed && lastPosition.speed >= 12) ? lastPosition.speed : 25;
         const minutes = Math.max(1, Math.ceil((distance / 1000) / (speedKmh / 60)));
         setText(etaElem, distance === null ? "" : t("eta_minutes", { min: minutes }));
+    }
+
+    const newElem = document.getElementById("nextStopNewPassengers");
+    if (newElem) {
+        setHtml(newElem, newPassengers);
+        newElem.classList.toggle("hidden", !newPassengers);
     }
 
     // Expected Students Count
@@ -3269,11 +3323,15 @@ function renderRouteStopList() {
             orderIndicator = `<span class="w-5 h-5 rounded-full bg-bg border border-line text-ink-muted flex items-center justify-center text-[10px] shrink-0 font-medium">${index + 1}</span>`;
         }
 
+        const newcomers = newPassengersHtml(stop, 6);
         return `
             <div class="${rowClasses}" data-stop-id="${escapeHtml(stopId)}">
                 <div class="flex items-center gap-2 min-w-0 pr-2">
                     ${orderIndicator}
-                    <span class="truncate ${isNoPickups && !isNext ? 'text-slate-500' : ''}">${escapeHtml(stop.name)}</span>
+                    <div class="min-w-0">
+                        <span class="block truncate ${isNoPickups && !isNext ? 'text-slate-500' : ''}">${escapeHtml(stop.name)}</span>
+                        ${newcomers ? `<div class="new-pass-list">${newcomers}</div>` : ""}
+                    </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     ${badgeHtml}
