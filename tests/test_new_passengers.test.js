@@ -66,4 +66,6 @@ test('the office sees which bus a student is on today, why, and until when', () 
     assert.equal(note({ bus_number: '1' }), '');
     assert.equal(note({ bus_today_number: '4', bus_today_reason: 'missed_bus' }), 'On Bus 4: missed bus, until that trip ends');
     assert.equal(note({ bus_today_number: '4', bus_today_reason: 'temporary', bus_today_until: '2026-12-25' }), 'On Bus 4: temporary stop until 2026-12-25');
+    assert.equal(note({ bus_today_number: '4', bus_today_reason: 'breakdown', source_bus_number: '2', bus_today_until: '2026-12-23' }), 'On Bus 4: Bus 2 breakdown until 2026-12-23');
+    assert.equal(note({ bus_today_number: '4', bus_today_reason: 'wait_request' }), 'On Bus 4: wait request, until that trip ends');
 });

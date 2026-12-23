@@ -158,7 +158,9 @@
         const why = {
             missed_bus: "missed bus, until that trip ends",
             temporary: `temporary stop${until}`,
-            admin_change: `bus change${until}`
+            admin_change: `bus change${until}`,
+            breakdown: `Bus ${s.source_bus_number || ""} breakdown${until}`,
+            wait_request: "wait request, until that trip ends"
         }[s.bus_today_reason] || "today";
         return `<p class="mt-0.5" style="font-size: 11px; color: #8A5F0A;">On Bus ${escapeHtml(s.bus_today_number)}: ${escapeHtml(why)}</p>`;
     }
@@ -5186,7 +5188,7 @@
                         <span class="text-xs font-black text-slate-900">Bus ${escapeHtml(change.source_bus_number || "-")} → Bus ${escapeHtml(change.target_bus_number || "-")}</span>
                         <span class="px-2 py-0.5 rounded text-[10px] font-bold ${change.status === "active" ? "bg-ok/10 text-ok" : "bg-slate-200 text-slate-600"}">${escapeHtml(change.status)}</span>
                     </div>
-                    <p class="text-xs text-slate-600 mt-1">${escapeHtml(change.start_date)} to ${escapeHtml(change.end_date)}</p>
+                    <p class="text-xs text-slate-600 mt-1">${change.is_breakdown ? "Breakdown · " : ""}${escapeHtml(change.start_date)} to ${escapeHtml(change.end_date)}</p>
                     <div class="flex items-center justify-between text-[10px] text-slate-400 mt-2">
                         <span>${formatDateTime(change.created_at)}</span>
                         ${change.status === "active" ? `<button type="button" onclick="window.KambusAdmin.cancelAdminBusChange(${Number(change.id)})" class="px-2.5 py-1 bg-white text-danger border border-danger/20 hover:bg-danger/10 rounded text-[10px] font-bold">Cancel</button>` : ""}
