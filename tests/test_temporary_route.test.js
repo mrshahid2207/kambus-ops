@@ -11,7 +11,7 @@ test("the card lists who has not chosen, with escaped names", () => {
     const source = admin.slice(admin.indexOf("function routeChangeCard("), admin.indexOf("async function loadRouteChanges("));
     const escapeHtml = value => String(value ?? "").replace(/</g, "&lt;");
     const card = new Function("escapeHtml", `${source}; return routeChangeCard;`)(escapeHtml);
-    const change = { id: 5, bus_number: "4", route_name: "Exam", start_date: "2026-12-25", end_date: "2026-12-25", status: "active",
+    const change = { id: 5, bus_number: "4", route_name: "Ring road", start_date: "2026-12-25", end_date: "2026-12-25", status: "active",
         students: 3, chosen: 1, waiting: [{ name: "<i>Asha", roll_number: "B1", phone: "99" }] };
     const html = card(change);
     assert.match(html, /1 still to choose/);

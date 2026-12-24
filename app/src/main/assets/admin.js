@@ -5200,7 +5200,7 @@
         }
     }
 
-    // A bus drives another route for some days (exam day, closed road).
+    // A bus drives another route for some days.
     async function openRouteChangeModal() {
         document.getElementById("routeChangeModal").classList.remove("hidden");
         const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
