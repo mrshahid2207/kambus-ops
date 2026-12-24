@@ -169,6 +169,8 @@ const TRANSLATIONS = {
         voice_new_one: "{name} is new here",
         voice_new_many: "{count} students are new here",
         voice_list_changed: "Passenger list changed",
+        other_route: "Different route today: {route}.",
+        students_without_stop: "{count} students have not chosen a stop yet.",
         no_pickups_badge: "No pickups",
         no_pickups_expected: "No students here. No need to stop.",
         route_stops_header: "Route Stops",
@@ -428,6 +430,8 @@ const TRANSLATIONS = {
         voice_new_one: "{name} यहाँ नए हैं",
         voice_new_many: "{count} छात्र यहाँ नए हैं",
         voice_list_changed: "यात्री सूची बदल गई है",
+        other_route: "आज दूसरा रास्ता: {route}।",
+        students_without_stop: "{count} छात्रों ने अभी स्टॉप नहीं चुना है।",
         no_pickups_badge: "कोई पिकअप नहीं",
         no_pickups_expected: "यहाँ कोई छात्र नहीं। रुकना ज़रूरी नहीं।",
         route_stops_header: "रूट के स्टॉप",
@@ -687,6 +691,8 @@ const TRANSLATIONS = {
         voice_new_one: "{name} ఇక్కడ కొత్త",
         voice_new_many: "{count} మంది విద్యార్థులు ఇక్కడ కొత్త",
         voice_list_changed: "ప్రయాణికుల జాబితా మారింది",
+        other_route: "ఈ రోజు వేరే మార్గం: {route}.",
+        students_without_stop: "{count} విద్యార్థులు ఇంకా స్టాప్ ఎంచుకోలేదు.",
         no_pickups_badge: "పికప్‌లు లేవు",
         no_pickups_expected: "ఇక్కడ విద్యార్థులు లేరు. ఆగనవసరం లేదు.",
         route_stops_header: "రూట్ స్టాప్‌లు",
@@ -2117,6 +2123,14 @@ function applyRouteStopsPayload(data, overrideTripType = null) {
         todayStudentsElem.textContent = count;
         const summaryTodayElem = document.getElementById("summaryTodayStudents");
         if (summaryTodayElem) summaryTodayElem.textContent = count;
+    }
+
+    const routeNote = document.getElementById("driverRouteChangeNote");
+    if (routeNote) {
+        const change = data.route_change;
+        routeNote.textContent = change ? t("other_route", { route: change.route_name }) +
+            (change.without_stop ? ` ${t("students_without_stop", { count: change.without_stop })}` : "") : "";
+        routeNote.classList.toggle("hidden", !change);
     }
 
     updatePreTripOverview();

@@ -5200,6 +5200,95 @@
         }
     }
 
+    // A bus drives another route for some days.
+    async function openRouteChangeModal() {
+        document.getElementById("routeChangeModal").classList.remove("hidden");
+        const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+        const tomorrow = new Date(Date.now() + 29.5 * 3600000).toISOString().slice(0, 10);
+        for (const id of ["routeChangeStart", "routeChangeEnd"]) {
+            const field = document.getElementById(id);
+            field.min = today;
+            if (!field.value || field.value < today) field.value = tomorrow;
+        }
+        loadRouteChanges();
+        await Promise.all([loadBusesDropdown(), loadRoutesDropdown()]);
+        const fill = (id, first, options) => {
+            const select = document.getElementById(id);
+            const before = select.value;
+            select.innerHTML = `<option value="">${first}</option>${options.join("")}`;
+            select.value = before;
+        };
+        fill("routeChangeBus", "Choose a bus", cachedBuses.filter(b => b.is_active !== false && b.route_id).map(b =>
+            `<option value="${Number(b.bus_id)}">Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.route_name || "")})</option>`));
+        fill("routeChangeRoute", "Choose a route", cachedRoutes.map(r =>
+            `<option value="${Number(r.route_id)}">${escapeHtml(r.name)} (${Number(r.stops_count)} stops)</option>`));
+    }
+
+    function routeChangeCard(change) {
+        const open = change.status === "scheduled" || change.status === "active";
+        const label = { scheduled: "Planned", active: "Running", ended: "Ended", cancelled: "Cancelled" }[change.status] || change.status;
+        const waiting = change.waiting || [];
+        return `
+            <div class="p-3.5 kx-card-sub">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-black text-slate-900">Bus ${escapeHtml(change.bus_number || "-")} → ${escapeHtml(change.route_name || "-")}</span>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold ${open ? "bg-ok/10 text-ok" : "bg-slate-200 text-slate-600"}">${escapeHtml(label)}</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1">${escapeHtml(change.start_date)} to ${escapeHtml(change.end_date)}${change.note ? ` · ${escapeHtml(change.note)}` : ""}</p>
+                ${open ? `<p class="text-xs text-slate-600 mt-1">${Number(change.students)} students · ${Number(change.chosen)} chose a stop · ${waiting.length} still to choose</p>` : ""}
+                ${waiting.length ? `<details class="mt-1 text-xs text-slate-600"><summary class="font-semibold cursor-pointer">Who has not chosen?</summary><ul class="mt-1 space-y-1">${waiting.map(s =>
+                    `<li>${escapeHtml(s.name || "Student")} (${escapeHtml(s.roll_number || "-")})${s.phone ? ` · ${escapeHtml(s.phone)}` : ""}</li>`).join("")}</ul></details>` : ""}
+                ${open ? `<button type="button" onclick="window.KambusAdmin.cancelRouteChange(${Number(change.id)})" class="mt-2 px-3 py-2 bg-white text-danger border border-danger/20 hover:bg-danger/10 rounded text-xs font-bold">Cancel</button>` : ""}
+            </div>`;
+    }
+
+    async function loadRouteChanges() {
+        const container = document.getElementById("routeChangeList");
+        if (!container) return;
+        try {
+            const data = await loadList(container, "/admin/route-changes", `<p class="text-xs text-slate-400">Loading…</p>`, loadRouteChanges);
+            container.innerHTML = (data.route_changes || []).map(routeChangeCard).join("") || `<p class="text-xs text-slate-400">None yet.</p>`;
+        } catch (error) {
+            container.innerHTML = `<p class="text-xs text-red-500">${escapeHtml(error.message)}</p>`;
+        }
+    }
+
+    async function submitRouteChange(event) {
+        event.preventDefault();
+        const form = event.target;
+        const button = form.querySelector("button[type=submit]");
+        const values = Object.fromEntries(new FormData(form));
+        if (values.end_date < values.start_date) {
+            showToast("error", "Check the dates", "The last day must be on or after the first day.");
+            return;
+        }
+        button.disabled = true;
+        try {
+            const res = await apiRequest("/admin/route-changes", {
+                method: "POST",
+                body: JSON.stringify({ ...values, bus_id: Number(values.bus_id), route_id: Number(values.route_id) })
+            });
+            showToast("success", "Temporary route saved", res.message);
+            form.reset();
+            openRouteChangeModal();
+        } catch (error) {
+            showToast("error", "Couldn’t save", error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function cancelRouteChange(changeId) {
+        if (!await confirm("Cancel this temporary route? The bus goes back to its usual route and everyone is told.")) return;
+        try {
+            const res = await apiRequest(`/admin/route-changes/${changeId}/cancel`, { method: "POST" });
+            showToast("success", "Temporary route cancelled", res.message);
+        } catch (error) {
+            showToast("error", "Couldn’t cancel", error.message);
+        }
+        openRouteChangeModal();
+    }
+
     async function cancelAdminBusChange(changeId) {
         const confirmed = await confirm("Cancel this bus change and revert it immediately?");
         if (!confirmed) return;
@@ -6905,6 +6994,9 @@
         calculateAffectedStudents,
         submitBroadcastAnnouncement,
         cancelAdminBusChange,
+        openRouteChangeModal,
+        submitRouteChange,
+        cancelRouteChange,
         acknowledgeAlert,
         resolveBreakdownIncident,
         dispatchReplacementForBreakdown,
