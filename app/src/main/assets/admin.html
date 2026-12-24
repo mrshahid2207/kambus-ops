@@ -2865,6 +2865,7 @@
                 </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="window.KambusTraining.open()" class="ait-open">Teach</button>
                 <!-- Audio Mute/Unmute Toggle -->
                 <button type="button" id="aiMuteToggleBtn" onclick="window.KambusAdmin.toggleAiSpeechMute()" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer" aria-label="Toggle Voice Readout" title="Voice Readout: Enabled">
                     <svg id="aiMuteIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
@@ -2874,6 +2875,20 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
+        </div>
+
+        <!-- Teaching the assistant; covers the talk while open -->
+        <div id="aiTrainingPanel" class="ait-panel hidden" role="dialog" aria-labelledby="aitTitle">
+            <div class="ait-head"><h3 id="aitTitle">Teach the assistant</h3><button type="button" data-ait="close" class="ait-link">Back</button></div>
+            <p id="aitMessage" class="ait-message" role="status"></p>
+            <div id="aitModel"></div>
+            <h4>Teach a sentence</h4>
+            <form id="aitNew">
+                <input id="aitText" type="text" maxlength="500" autocomplete="off" aria-label="Sentence" placeholder="e.g. Ananya bus number enti">
+                <div id="aitNewSkill"></div>
+                <button type="submit" class="ait-main">Save</button>
+            </form>
+            <div id="aitList"></div>
         </div>
 
         <!-- Language for listening and replies -->
@@ -2964,6 +2979,7 @@
     <script src="kambus-ui.js"></script>
     <script src="notification-center.js"></script>
     <script src="traffic.js"></script>
+<script src="assistant-training.js"></script>
 <script src="admin.js"></script>
 <script src="kambus-tables.js"></script>
 </body>
