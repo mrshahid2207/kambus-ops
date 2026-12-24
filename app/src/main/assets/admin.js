@@ -5272,7 +5272,11 @@
                             <button type="button" onclick="window.KambusAdmin.resolveBreakdownIncident(${idArg(a.incident_id)})" class="px-2.5 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded text-xs font-bold shadow-xs flex items-center gap-1">
                                 <span>Mark Bus Back in Service</span>
                             </button>
-                        ` : (isBreakdown && a.breakdown_status === "resolved" ? '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200">Back in Service</span>' : '')}
+                        ` : (isBreakdown && a.breakdown_status === "resolved" ? `
+                            <button type="button" onclick="window.KambusAdmin.resolveBreakdownIncident(${idArg(a.incident_id)}, true)" class="px-2.5 py-1.5 bg-white text-slate-800 border border-slate-200 hover:bg-slate-50 rounded text-xs font-bold shadow-2xs">
+                                Still under repair
+                            </button>
+                        ` : '')}
                         ${isBreakdown && a.shortfall_count > 0 && a.bus_id ? `
                             <button type="button" onclick="window.KambusAdmin.dispatchReplacementForBreakdown(${idArg(a.bus_id)})" class="px-2.5 py-1.5 bg-danger text-white hover:opacity-90 rounded text-xs font-bold shadow-xs flex items-center gap-1">
                                 <span>Dispatch Replacement</span>
@@ -5309,14 +5313,14 @@
         }
     }
 
-    async function resolveBreakdownIncident(incidentId) {
+    async function resolveBreakdownIncident(incidentId, underRepair = false) {
         try {
-            const res = await apiRequest(`/admin/bus-breakdown/${incidentId}/resolve`, { method: "POST" });
-            showToast("success", res.message || "Bus marked back in service");
+            const res = await apiRequest(`/admin/bus-breakdown/${incidentId}/${underRepair ? "under-repair" : "resolve"}`, { method: "POST" });
+            showToast("success", underRepair ? "Under repair" : "Back in service", res.message);
             loadAlerts();
             loadDashboard();
         } catch (error) {
-            showToast("error", error.message || "Failed to mark bus back in service");
+            showToast("error", "Couldn’t save", error.message);
         }
     }
 
