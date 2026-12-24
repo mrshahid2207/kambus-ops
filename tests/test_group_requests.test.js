@@ -9,12 +9,13 @@ const part = (from, to) => admin.slice(admin.indexOf(from), admin.indexOf(to));
 const escapeHtml = value => String(value ?? "").replace(/</g, "&lt;");
 
 test("the card shows who asks, escaped, and buttons only while waiting", () => {
-    const card = new Function("escapeHtml", "parseServerTime", `${part("function groupRequestCard(", "async function loadGroupRequests(")}; return groupRequestCard;`)(escapeHtml, v => new Date(v));
-    const request = { id: 7, message: "<b>Start at 5", audience: "Bus 4", supporters: 2, status: "open", students: [{ name: "<i>Asha", roll_number: "B1" }] };
+    const card = new Function("escapeHtml", "parseServerTime", `${part("function groupRequestCard(", "// Requests stand in Messages")}; return groupRequestCard;`)(escapeHtml, v => new Date(v));
+    const request = { id: 7, message: "<b>Start at 5", author_name: "Asha", status: "open", students: [{ name: "<i>Asha", roll_number: "B1" }, { name: "Ravi", roll_number: "B2" }] };
     const html = card(request);
     assert.ok(html.includes("2 students") && html.includes("&lt;b>Start") && html.includes("&lt;i>Asha (B1)"));
     assert.match(html, /answerGroupRequest\(7, true, this\)/);
     assert.ok(card({ ...request, status: "expired" }).includes("answerGroupRequest"));
+    assert.ok(card({ ...request, kind: "complaint", about: "Bus 4" }).includes("Action taken</button>"));
     assert.ok(!card({ ...request, status: "accepted" }).includes("answerGroupRequest"));
 });
 
