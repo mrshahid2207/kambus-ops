@@ -3203,6 +3203,7 @@
             // A spoken "yes"/"no" settles the proposal card that is on screen.
             // The card then shows the outcome itself, so no second reply bubble.
             const settled = (data.intent === "confirm" || data.intent === "cancel") && settleOpenProposalCards(data);
+            window.KambusAiChoices?.closeReplaced(document.querySelectorAll("[data-ai-pending]"), data);
             if (!settled) renderAiResponseCard(data, cleanQuestion);
             if (data.intent === "confirm" && /^Done/.test(data.answer || "")) {
                 refreshRelevantDatasetsAfterAiAction();

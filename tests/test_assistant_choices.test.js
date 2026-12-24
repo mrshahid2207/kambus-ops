@@ -8,7 +8,7 @@ const read = name => fs.readFileSync(path.join(__dirname, "..", "app/src/main/as
 
 const scope = { window: {} };
 vm.runInNewContext(read("assistant-choices.js"), scope);
-const { html, wire } = scope.window.KambusAiChoices;
+const { html, wire, closeReplaced } = scope.window.KambusAiChoices;
 
 test("an unsure answer gives choices, other answers can be reported", () => {
     const unsure = html({ intent: "unsure", choices: [{ skill: "bus_late", title: "<i>Late" }] });
@@ -31,6 +31,18 @@ test("a choice asks the same question with that meaning, a report sends it once"
     assert.equal(sent.length, 1);
     assert.equal(sent[0][0], "/admin/ai/report");
     assert.equal(report.textContent, "Thank you.");
+});
+
+test("only the change that is still waiting keeps its buttons", () => {
+    const card = token => ({ token, getAttribute() { return this.token; }, removeAttribute() { this.token = null; } });
+    const old = card("a"), latest = card("b");
+    closeReplaced([old, latest], {});
+    assert.equal(old.token, "a");
+    closeReplaced([old, latest], { waiting: "b" });
+    assert.deepEqual([old.token, latest.token], [null, "b"]);
+    assert.ok(old.textContent.startsWith("No longer waiting"));
+    closeReplaced([latest], { waiting: null });
+    assert.equal(latest.token, null);
 });
 
 test("the ops app has no training in it", () => {

@@ -33,5 +33,16 @@
         });
     }
 
-    window.KambusAiChoices = { html, wire };
+    // The server keeps one change waiting for a "yes". Cards of older changes lose their buttons.
+    function closeReplaced(cards, answer) {
+        if (!("waiting" in answer)) return;  // an older server
+        for (const card of cards) {
+            if (card.getAttribute("data-ai-pending") === answer.waiting) continue;
+            card.removeAttribute("data-ai-pending");
+            card.className = "mt-2 p-2 rounded-lg bg-slate-100 text-slate-500 text-[11px] italic";
+            card.textContent = "No longer waiting. Nothing was changed.";
+        }
+    }
+
+    window.KambusAiChoices = { html, wire, closeReplaced };
 })();
