@@ -3171,13 +3171,14 @@
         handleAiQuerySubmission(text, false);
     }
 
-    async function handleAiQuerySubmission(questionText, isVoiceInitiated = false) {
+    // skill: what the admin says was meant; the assistant answers that.
+    async function handleAiQuerySubmission(questionText, isVoiceInitiated = false, skill = null) {
         if (!questionText || !questionText.trim()) return;
         const cleanQuestion = questionText.trim();
         aiVoiceTurn = isVoiceInitiated;
 
         stopListeningAi();
-        renderAiUserMessage(cleanQuestion);
+        if (!skill) renderAiUserMessage(cleanQuestion);
         const loadingBubbleId = renderAiLoadingIndicator();
 
         try {
@@ -3187,7 +3188,7 @@
                     "Content-Type": "application/json",
                     "Authorization": "Bearer " + getToken()
                 },
-                body: JSON.stringify({ question: cleanQuestion, lang: aiLang })
+                body: JSON.stringify({ question: cleanQuestion, lang: aiLang, ...(skill ? { skill } : {}) })
             });
 
             removeAiElement(loadingBubbleId);
@@ -3202,7 +3203,8 @@
             // A spoken "yes"/"no" settles the proposal card that is on screen.
             // The card then shows the outcome itself, so no second reply bubble.
             const settled = (data.intent === "confirm" || data.intent === "cancel") && settleOpenProposalCards(data);
-            if (!settled) renderAiResponseCard(data);
+            window.KambusAiChoices?.closeReplaced(document.querySelectorAll("[data-ai-pending]"), data);
+            if (!settled) renderAiResponseCard(data, cleanQuestion);
             if (data.intent === "confirm" && /^Done/.test(data.answer || "")) {
                 refreshRelevantDatasetsAfterAiAction();
             }
@@ -3282,14 +3284,15 @@
         scrollAiFeedToBottom();
     }
 
-    function renderAiResponseCard(data) {
+    function renderAiResponseCard(data, question = "") {
         const feed = document.getElementById("aiTranscriptFeed");
         if (!feed) return;
         if (typeof data === "string") data = { answer: data, reply: data };
 
         const pending = data.pending_action || null;
         const token = pending ? pending.token : null;
-        const displayBody = data.reply || data.answer || "";
+        // The choices stand below as buttons.
+        const displayBody = (data.choices || []).length ? String(data.reply).split("\n")[0] : data.reply || data.answer || "";
         const card = document.createElement("div");
         card.className = "flex justify-start";
 
@@ -3332,8 +3335,10 @@
                     ${formatAiResponseMarkdown(displayBody)}
                 </div>
                 ${confirmActionCardHtml}
+                ${question && window.KambusAiChoices ? window.KambusAiChoices.html(data) : ""}
             </div>
         `;
+        if (question) window.KambusAiChoices?.wire(card, question);
 
         feed.appendChild(card);
         scrollAiFeedToBottom();
@@ -7090,6 +7095,8 @@
         closeAiAssistantDrawer,
         toggleAiAssistantDrawer,
         askAiPreset,
+        apiRequest,
+        askAi: (question, skill) => handleAiQuerySubmission(question, false, skill),
         handleAiTextSubmit,
         toggleListeningAi,
         stopListeningAi,

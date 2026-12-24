@@ -142,3 +142,9 @@ button, a, label { touch-action: manipulation; }
 .map-legend { display: flex; gap: 18px; font-size: 13px; color: #52707a; }
 .map-legend span { display: inline-flex; align-items: center; gap: 7px; }
 .map-legend i { width: 22px; height: 6px; border-radius: 3px; }
+
+/* Under an answer of the assistant */
+.aic-choices { display: grid; gap: 6px; margin-top: 8px; }
+.aic-choice { min-height: 44px; padding: 0 14px; border: 1.5px solid #1f7a6c; border-radius: 12px; color: #17343f; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.aic-report { min-height: 36px; color: #1f6b5e; font-size: 13px; font-weight: 700; cursor: pointer; }
+.aic-report:disabled { color: #52707a; font-weight: 400; cursor: default; }
