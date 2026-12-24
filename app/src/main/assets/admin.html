@@ -1268,6 +1268,12 @@
                 </div>
 
                 <!-- Complaints List Container -->
+                <div class="kx-group-complaints">
+                    <h3 class="text-base font-semibold text-navy">Group complaints</h3>
+                    <p class="text-xs text-ink-muted mb-3">One complaint from several students. Your answer goes to all of them, not to the driver.</p>
+                    <div id="groupComplaintsList" class="space-y-3"></div>
+                </div>
+                <h3 class="text-base font-semibold text-navy">Single complaints</h3>
                 <div id="complaintsList" class="space-y-3">
                     <div class="p-8 text-center text-xs text-ink-muted">Loading complaints...</div>
                 </div>
@@ -1423,6 +1429,14 @@
                         <svg class="w-4 h-4 shrink-0 text-xs" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh</span>
                     </button>
                 </div>
+
+                <!-- One request, many students, one answer -->
+                <div>
+                    <h3 class="text-base font-semibold text-navy">Group requests</h3>
+                    <p class="text-xs text-ink-muted mb-3">One request from several students. Your answer goes to all of them; the change itself is still made by you.</p>
+                    <div id="groupRequestsList" class="space-y-3"></div>
+                </div>
+                <h3 class="text-base font-semibold text-navy">Single messages</h3>
 
                 <!-- KPI Summary Cards -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">

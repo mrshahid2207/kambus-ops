@@ -374,7 +374,7 @@
             "/admin/complaints", "/admin/alerts", "/admin/today-operations", "/admin/sessions",
             "/admin/geofence-logs", "/admin/activity-logs"
         ];
-        if (hasAdminEntitlement("student_to_admin_query")) list.push("/admin/messages");
+        if (hasAdminEntitlement("student_to_admin_query")) list.push("/admin/messages", "/admin/group-requests");
         if (hasAdminEntitlement("temporary_stop_change")) list.push("/admin/temporary-stop-requests", "/admin/permanent-stop-requests");
         if (hasAdminEntitlement("admin_broadcasts")) list.push("/admin/notifications/history", "/admin/bus-changes");
         if (isSuperAdmin()) list.push("/admin/admins");
@@ -3991,6 +3991,7 @@
     }
 
     async function loadComplaints() {
+        loadGroupRequests("complaint");
         const container = document.getElementById("complaintsList");
         if (!container) return;
 
@@ -5624,6 +5625,12 @@
                     } else if (data.type === "delay_alert") {
                         showToast("warning", data.title || "Bus delayed", data.message);
                         loadAlerts();
+                    } else if (data.type === "group_request") {
+                        showToast("info", data.title, data.message);
+                        for (const [section, id, kind] of [["messages", "groupRequestsList", "request"], ["complaints", "groupComplaintsList", "complaint"]]) {
+                            const list = document.getElementById(id);
+                            if (activeSection === section && list && !hasUnsentText(list)) loadGroupRequests(kind);
+                        }
                     } else if (data.title || data.message) {
                         showToast("info", data.title || "KAMBUS Update", data.message);
                         loadDashboard();
@@ -6696,7 +6703,73 @@
 
     let cachedMessages = [];
 
+    function groupRequestCard(request) {
+        const waiting = request.status === "open" || request.status === "expired";
+        const label = { open: "Waiting", expired: "Not answered in time", accepted: request.kind === "complaint" ? "Action taken" : "Accepted", declined: "Declined" }[request.status] || request.status;
+        const count = (request.students || []).length;
+        const id = Number(request.id);
+        return `
+            <div class="kx-card p-4 space-y-2 text-xs">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-sm font-bold text-navy">${count} student${count === 1 ? "" : "s"}</span>
+                    <span class="text-ink-muted">${escapeHtml(request.author_name ? `sent by ${request.author_name}` : "")}</span>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold ${waiting ? "bg-amber-100 text-amber-800" : "bg-slate-200 text-slate-600"}">${escapeHtml(label)}</span>
+                    <span class="text-ink-muted ml-auto">${escapeHtml(request.created_at ? parseServerTime(request.created_at).toLocaleDateString([], { dateStyle: "medium" }) : "")}</span>
+                </div>
+                ${request.about ? `<p class="text-sm font-semibold text-navy">${escapeHtml(request.about)}</p>` : ""}
+                <p class="text-sm text-slate-800 whitespace-pre-wrap break-words">${escapeHtml(request.message)}</p>
+                <details class="text-slate-600"><summary class="font-semibold cursor-pointer">Who is in the group?</summary><ul class="mt-1 space-y-1">${(request.students || []).map(s =>
+                    `<li>${escapeHtml(s.name || "Student")} (${escapeHtml(s.roll_number || "-")})${s.phone ? ` · ${escapeHtml(s.phone)}` : ""}</li>`).join("")}</ul></details>
+                ${request.reply ? `<p class="p-3 rounded-lg bg-teal-50 text-slate-800 whitespace-pre-wrap break-words"><b>Your answer:</b> ${escapeHtml(request.reply)}</p>` : ""}
+                ${waiting ? `
+                    <label for="groupReply-${id}" class="block font-semibold text-navy">Answer to all of them</label>
+                    <textarea id="groupReply-${id}" rows="2" maxlength="500" placeholder="Needed when you decline" class="w-full p-2.5 border border-line rounded"></textarea>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="window.KambusAdmin.answerGroupRequest(${id}, true, this)" class="flex-1 py-2.5 bg-brand text-white font-semibold rounded">${request.kind === "complaint" ? "Action taken" : "Accept"}</button>
+                        <button type="button" onclick="window.KambusAdmin.answerGroupRequest(${id}, false, this)" class="flex-1 py-2.5 bg-white text-danger border border-danger/20 font-semibold rounded">Decline</button>
+                    </div>` : ""}
+            </div>`;
+    }
+
+    // Requests stand in Messages, complaints in Complaints.
+    async function loadGroupRequests(kind) {
+        const container = document.getElementById(kind === "complaint" ? "groupComplaintsList" : "groupRequestsList");
+        if (!container || !hasAdminEntitlement("student_to_admin_query")) {
+            container?.parentElement.classList.add("hidden");
+            return;
+        }
+        container.parentElement.classList.remove("hidden");
+        try {
+            const data = await loadList(container, "/admin/group-requests", `<p class="text-xs text-slate-400">Loading…</p>`, () => loadGroupRequests(kind));
+            container.innerHTML = (data.group_requests || []).filter(request => request.kind === kind).map(groupRequestCard).join("") ||
+                `<div class="kx-empty-card text-xs text-slate-400">No group ${kind}s.</div>`;
+        } catch (error) {
+            container.innerHTML = `<p class="text-xs text-red-500">${escapeHtml(error.message)}</p>`;
+        }
+    }
+
+    async function answerGroupRequest(requestId, accepted, button) {
+        const field = document.getElementById(`groupReply-${requestId}`);
+        const reply = field ? field.value.trim() : "";
+        if (!accepted && !reply) {
+            showToast("warning", "Say why", "Please write a short reason for the students.");
+            field?.focus();
+            return;
+        }
+        button.disabled = true;
+        try {
+            const res = await apiRequest(`/admin/group-requests/${requestId}/answer`, { method: "POST", body: JSON.stringify({ accepted, reply: reply || null }) });
+            showToast("success", "Answer sent", res.message);
+            loadGroupRequests("request");
+            loadGroupRequests("complaint");
+        } catch (error) {
+            button.disabled = false;
+            showToast("error", "Couldn’t send the answer", error.message);
+        }
+    }
+
     async function loadMessages() {
+        loadGroupRequests("request");
         const container = document.getElementById("messagesList");
         if (!container) return;
 
@@ -6997,6 +7070,7 @@
         openRouteChangeModal,
         submitRouteChange,
         cancelRouteChange,
+        answerGroupRequest,
         acknowledgeAlert,
         resolveBreakdownIncident,
         dispatchReplacementForBreakdown,
