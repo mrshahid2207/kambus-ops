@@ -143,32 +143,8 @@ button, a, label { touch-action: manipulation; }
 .map-legend span { display: inline-flex; align-items: center; gap: 7px; }
 .map-legend i { width: 22px; height: 6px; border-radius: 3px; }
 
-/* Teaching the assistant */
-#aiAssistantDrawer { --ait-line: #d6e0e2; }
-.ait-open { min-height: 32px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 8px; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
-.ait-panel { position: absolute; top: 64px; right: 0; bottom: 0; left: 0; z-index: 2; overflow-y: auto; padding: 16px 16px 32px; background: #fff; color: #17343f; font-size: 14px; }
-.ait-panel.hidden { display: none; }
-.ait-panel h4 { margin: 22px 0 8px; font-size: 14px; font-weight: 700; }
-.ait-head { display: flex; align-items: center; justify-content: space-between; }
-.ait-head h3 { font-size: 18px; font-weight: 700; }
-.ait-link { min-height: 36px; color: #1f6b5e; font-size: 13px; font-weight: 700; cursor: pointer; }
-.ait-message { min-height: 20px; margin: 2px 0 8px; color: #1f7a4d; font-size: 13px; font-weight: 600; }
-.ait-message.is-bad, .ait-note.is-bad { color: #b02a34; }
-.ait-score { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--ait-line); border-radius: 14px; }
-.ait-score b { display: block; font-size: 26px; line-height: 1.1; }
-.ait-score span, .ait-note, .ait-row small { color: #52707a; font-size: 13px; }
-.ait-note { margin-top: 6px; }
-.ait-panel button.ait-main { min-height: 44px; padding: 0 18px; border-radius: 12px; background: #17343f; color: #fff; font-weight: 700; cursor: pointer; }
-.ait-panel button:disabled { opacity: .5; cursor: default; }
-#aitNew { display: grid; gap: 8px; }
-#aitNew input, .ait-select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--ait-line); border-radius: 12px; background: #fff; color: #17343f; font-size: 16px; }
-.ait-row { padding: 12px 0; border-bottom: 1px solid var(--ait-line); }
-.ait-row p { margin-bottom: 8px; overflow-wrap: anywhere; font-weight: 600; }
-.ait-row small { font-weight: 400; }
-.ait-acts { display: flex; gap: 8px; margin-top: 8px; }
-.ait-acts button { min-height: 44px; padding: 0 16px; border-radius: 12px; background: #edf2f2; font-weight: 700; cursor: pointer; }
-.ait-panel details { margin-top: 22px; }
-.ait-panel summary { min-height: 44px; font-weight: 700; cursor: pointer; }
-.ait-name { padding: 1px 7px; border-radius: 6px; background: #e4f2ef; color: #1f6b5e; font-size: 12px; font-weight: 700; }
-.ait-choices { display: grid; gap: 6px; margin-top: 8px; }
-.ait-choice { min-height: 44px; padding: 0 14px; border: 1.5px solid #1f7a6c; border-radius: 12px; color: #17343f; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+/* Under an answer of the assistant */
+.aic-choices { display: grid; gap: 6px; margin-top: 8px; }
+.aic-choice { min-height: 44px; padding: 0 14px; border: 1.5px solid #1f7a6c; border-radius: 12px; color: #17343f; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.aic-report { min-height: 36px; color: #1f6b5e; font-size: 13px; font-weight: 700; cursor: pointer; }
+.aic-report:disabled { color: #52707a; font-weight: 400; cursor: default; }

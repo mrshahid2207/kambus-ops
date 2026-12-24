@@ -3171,7 +3171,7 @@
         handleAiQuerySubmission(text, false);
     }
 
-    // skill: what the admin says was meant; the assistant answers that and learns it.
+    // skill: what the admin says was meant; the assistant answers that.
     async function handleAiQuerySubmission(questionText, isVoiceInitiated = false, skill = null) {
         if (!questionText || !questionText.trim()) return;
         const cleanQuestion = questionText.trim();
@@ -3334,10 +3334,10 @@
                     ${formatAiResponseMarkdown(displayBody)}
                 </div>
                 ${confirmActionCardHtml}
-                ${question && window.KambusTraining ? window.KambusTraining.correctionHtml(data) : ""}
+                ${question && window.KambusAiChoices ? window.KambusAiChoices.html(data) : ""}
             </div>
         `;
-        if (question) window.KambusTraining?.wireCorrection(card, question);
+        if (question) window.KambusAiChoices?.wire(card, question);
 
         feed.appendChild(card);
         scrollAiFeedToBottom();
