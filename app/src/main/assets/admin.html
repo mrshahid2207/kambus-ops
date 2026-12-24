@@ -1166,6 +1166,7 @@
                     </div>
                     <div class="flex flex-wrap justify-end gap-2">
                     <button type="button" id="btnCollegeLocation" onclick="window.KambusAdmin.openCollegeLocationModal()" class="hidden px-4 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line">College location</button>
+                    <button type="button" onclick="window.KambusAdmin.openRouteChangeModal()" class="px-4 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line">Temporary route</button>
                     <button type="button" onclick="document.getElementById('addRouteModal').classList.remove('hidden')" class="px-4 py-2 bg-brand hover:bg-brandDark text-white text-xs font-semibold rounded border border-line flex items-center gap-2">
                         <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-plus"/></svg> <span>Create Route</span>
                     </button>
@@ -2457,6 +2458,46 @@
                     <button type="submit" class="flex-1 py-2.5 bg-brand text-white font-semibold rounded shadow">Save Route</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- TEMPORARY ROUTE MODAL -->
+    <div id="routeChangeModal" data-modal="true" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="kx-modal-window max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-base font-semibold text-navy">Temporary route</h3>
+                <button type="button" aria-label="Close" onclick="document.getElementById('routeChangeModal').classList.add('hidden')" class="text-ink-muted hover:text-ink-muted">
+                    <svg class="w-4 h-4 shrink-0 text-lg" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
+                </button>
+            </div>
+            <p class="text-xs text-ink-muted mb-4">For an exam day or a closed road. It starts and ends by itself. Students, parents and the driver are told, and students whose stop is missed choose another one.</p>
+            <form id="routeChangeForm" onsubmit="window.KambusAdmin.submitRouteChange(event)" class="space-y-3 text-xs">
+                <div>
+                    <label for="routeChangeBus" class="block font-semibold text-navy mb-1">Bus</label>
+                    <select id="routeChangeBus" name="bus_id" class="w-full p-2.5 border border-line rounded font-semibold" required></select>
+                </div>
+                <div>
+                    <label for="routeChangeRoute" class="block font-semibold text-navy mb-1">Route on those days</label>
+                    <select id="routeChangeRoute" name="route_id" class="w-full p-2.5 border border-line rounded font-semibold" required></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="routeChangeStart" class="block font-semibold text-navy mb-1">First day</label>
+                        <input id="routeChangeStart" type="date" name="start_date" class="w-full p-2.5 border border-line rounded" required>
+                    </div>
+                    <div>
+                        <label for="routeChangeEnd" class="block font-semibold text-navy mb-1">Last day</label>
+                        <input id="routeChangeEnd" type="date" name="end_date" class="w-full p-2.5 border border-line rounded" required>
+                    </div>
+                </div>
+                <div>
+                    <label for="routeChangeReason" class="block font-semibold text-navy mb-1">Reason (optional)</label>
+                    <input id="routeChangeReason" type="text" name="note" maxlength="200" placeholder="e.g. Exam at another centre" class="w-full p-2.5 border border-line rounded">
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-brand text-white font-semibold rounded shadow">Save and tell everyone</button>
+            </form>
+            <h4 class="text-sm font-semibold text-navy mt-6 mb-2">Temporary routes</h4>
+            <div id="routeChangeList" class="space-y-2.5"></div>
         </div>
     </div>
 
