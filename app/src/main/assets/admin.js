@@ -642,6 +642,9 @@
             case "alerts":
                 loadAlerts();
                 break;
+            case "speed-alerts":
+                loadSpeedAlerts();
+                break;
             case "today-operations":
                 loadTodayOperations();
                 break;
@@ -5431,6 +5434,127 @@
     }
 
     // =========================================================================
+    // 13B. SPEED ALERTS
+    // =========================================================================
+
+    async function loadSpeedAlerts() {
+        const container = document.getElementById("speedAlertsList");
+        if (!container) return;
+
+        const busFilter = document.getElementById("speedAlertBusFilter")?.value || "";
+        const statusFilter = document.getElementById("speedAlertStatusFilter")?.value || "";
+
+        let url = "/admin/speed-alerts?days=30";
+        if (busFilter) url += `&bus_id=${busFilter}`;
+        if (statusFilter) url += `&acknowledged=${statusFilter}`;
+
+        container.innerHTML = `<div class="p-8 text-center text-xs text-ink-muted">Loading...</div>`;
+
+        try {
+            const campusResp = await fetchWithAuth("/admin/campus-location");
+            if (campusResp.ok) {
+                const campusData = await campusResp.json();
+                const el = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+                el("speedLimitDisplay", campusData.speed_limit_kmh || 30);
+                el("highwaySpeedLimitDisplay", campusData.highway_speed_limit_kmh || 80);
+                el("campusZoneRadiusDisplay", campusData.campus_zone_radius_m || 1000);
+            }
+        } catch (_) {}
+
+        try {
+            const resp = await fetchWithAuth(url);
+            if (!resp.ok) throw new Error("Failed to load speed alerts");
+            const alerts = await resp.json();
+
+            if (alerts.length === 0) {
+                container.innerHTML = `<div class="p-8 text-center text-xs text-ink-muted">No speed alerts in the last 30 days</div>`;
+                return;
+            }
+
+            container.innerHTML = alerts.map(a => {
+                const time = new Date(a.created_at + "Z").toLocaleString("en-IN", {
+                    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: true
+                });
+                const badge = a.acknowledged
+                    ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">Reviewed</span>`
+                    : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-medium">New</span>`;
+                const ackBtn = a.acknowledged
+                    ? ""
+                    : `<button onclick="window.KambusAdmin.acknowledgeSpeedAlert(${a.id})" class="text-[10px] text-brand hover:underline font-medium">Mark reviewed</button>`;
+                const overPct = Math.round(((a.peak_speed_kmh - a.threshold_kmh) / a.threshold_kmh) * 100);
+                const zoneBadge = a.zone === "campus"
+                    ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 font-medium">Near campus</span>`
+                    : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-medium">On road</span>`;
+                return `
+                <div class="kx-card p-4 ${a.acknowledged ? 'opacity-70' : 'border-l-4 border-rose-500'}">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-sm font-bold text-rose-600">${Math.round(a.peak_speed_kmh)} km/h</span>
+                                <span class="text-xs text-ink-muted">(limit ${a.threshold_kmh} km/h, +${overPct}%)</span>
+                                ${zoneBadge} ${badge}
+                            </div>
+                            <p class="text-xs text-navy font-medium">${a.bus_number || "Bus " + a.bus_id} &middot; ${a.driver_name || "Unknown driver"}</p>
+                            <p class="text-[10px] text-ink-muted">${time}</p>
+                        </div>
+                        <div class="shrink-0">${ackBtn}</div>
+                    </div>
+                </div>`;
+            }).join("");
+
+        } catch (err) {
+            container.innerHTML = `<div class="p-8 text-center text-xs text-rose-600">${err.message}</div>`;
+        }
+    }
+
+    async function acknowledgeSpeedAlert(alertId) {
+        try {
+            const resp = await fetchWithAuth(`/admin/speed-alerts/${alertId}/acknowledge`, { method: "PUT" });
+            if (!resp.ok) throw new Error("Failed to acknowledge");
+            showToast("Speed alert marked as reviewed", "ok");
+            loadSpeedAlerts();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    }
+
+    function showSetSpeedLimitModal() {
+        const modal = document.getElementById("setSpeedLimitModal");
+        document.getElementById("speedLimitInput").value = parseInt(document.getElementById("speedLimitDisplay")?.textContent) || 30;
+        document.getElementById("highwaySpeedLimitInput").value = parseInt(document.getElementById("highwaySpeedLimitDisplay")?.textContent) || 80;
+        document.getElementById("campusZoneRadiusInput").value = parseInt(document.getElementById("campusZoneRadiusDisplay")?.textContent) || 1000;
+        modal.classList.remove("hidden");
+    }
+
+    async function saveSpeedLimit() {
+        const campus = parseInt(document.getElementById("speedLimitInput").value);
+        const highway = parseInt(document.getElementById("highwaySpeedLimitInput").value);
+        const radius = parseInt(document.getElementById("campusZoneRadiusInput").value);
+
+        const params = new URLSearchParams();
+        if (campus) params.set("speed_limit_kmh", campus);
+        if (highway) params.set("highway_speed_limit_kmh", highway);
+        if (radius) params.set("campus_zone_radius_m", radius);
+
+        if (!params.toString()) {
+            showToast("Enter at least one value", "error");
+            return;
+        }
+        try {
+            const resp = await fetchWithAuth(`/admin/speed-limit?${params}`, { method: "PUT" });
+            if (!resp.ok) {
+                const data = await resp.json().catch(() => null);
+                throw new Error(data?.detail || "Failed to update speed limits");
+            }
+            document.getElementById("setSpeedLimitModal").classList.add("hidden");
+            showToast("Speed limits updated", "ok");
+            loadSpeedAlerts();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    }
+
+    // =========================================================================
     // 10. TODAY'S OPERATIONS
     // =========================================================================
 
@@ -7104,7 +7228,11 @@
         setAiLanguage,
         repeatAiSpeech,
         confirmAiAction,
-        cancelAiAction
+        cancelAiAction,
+        loadSpeedAlerts,
+        acknowledgeSpeedAlert,
+        showSetSpeedLimitModal,
+        saveSpeedLimit
     };
 
 })();

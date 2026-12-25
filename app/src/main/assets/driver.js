@@ -2638,7 +2638,7 @@ function startGpsTracking() {
         handleDriverLocationError,
         {
             enableHighAccuracy: true,
-            maximumAge: 2000,
+            maximumAge: 5000,
             timeout: 10000
         }
     );
@@ -2722,7 +2722,7 @@ function handleDriverLocationError(error) {
 }
 
 async function sendLocationUpdateToBackend(latitude, longitude, speed) {
-    if (locationRequestInFlight || Date.now() - lastLocationSentAt < 2500) {
+    if (locationRequestInFlight || Date.now() - lastLocationSentAt < 10000) {
         return;
     }
 
