@@ -648,6 +648,11 @@
             case "analytics":
                 loadAnalytics();
                 break;
+            case "sos-alerts":
+                loadSOSAlerts();
+                break;
+            case "trip-replay":
+                break;
             case "today-operations":
                 loadTodayOperations();
                 break;
@@ -5640,6 +5645,152 @@
     }
 
     // =========================================================================
+    // 9c. SOS ALERTS
+    // =========================================================================
+
+    async function loadSOSAlerts() {
+        const status = document.getElementById("sosStatusFilter")?.value || "active";
+        const container = document.getElementById("sosAlertsList");
+        if (!container) return;
+        try {
+            const resp = await fetchWithAuth(`/admin/sos-alerts?status=${status}`);
+            if (!resp.ok) throw new Error("Failed to load SOS alerts");
+            const alerts = await resp.json();
+            if (!alerts.length) {
+                container.innerHTML = `<div class="kx-card p-6 text-center"><p class="text-sm text-ink-muted">No ${status === "all" ? "" : status + " "}SOS alerts</p></div>`;
+                return;
+            }
+            container.innerHTML = alerts.map(a => {
+                const time = a.created_at ? new Date(a.created_at).toLocaleString() : "";
+                const isActive = a.status === "active";
+                const statusBadge = isActive
+                    ? `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-red-100 text-red-700 animate-pulse">ACTIVE</span>`
+                    : `<span class="px-2 py-0.5 rounded text-[10px] font-medium bg-green-100 text-green-700">Resolved</span>`;
+                const resolveBtn = isActive
+                    ? `<button onclick="window.KambusAdmin.resolveSOSAlert(${a.id})" class="kx-btn text-xs py-1 px-3 bg-green-600 text-white hover:bg-green-700 rounded">Resolve</button>`
+                    : "";
+                const locLink = (a.latitude && a.longitude)
+                    ? `<a href="https://maps.google.com/?q=${a.latitude},${a.longitude}" target="_blank" rel="noopener" class="text-xs text-blue-500 underline">View Location</a>`
+                    : "";
+                return `<div class="kx-card p-4 ${isActive ? "border-l-4 border-red-500" : ""}">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2 mb-1">
+                                ${statusBadge}
+                                <span class="font-semibold text-sm text-navy">${escapeHtml(a.student_name)}</span>
+                                ${a.bus_number ? `<span class="text-xs text-ink-muted">Bus ${escapeHtml(a.bus_number)}</span>` : ""}
+                            </div>
+                            ${a.message ? `<p class="text-sm text-ink mb-1">${escapeHtml(a.message)}</p>` : ""}
+                            <div class="flex flex-wrap items-center gap-3 text-xs text-ink-muted">
+                                <span>${time}</span>
+                                ${locLink}
+                                ${a.resolution_note ? `<span class="text-green-600">Note: ${escapeHtml(a.resolution_note)}</span>` : ""}
+                            </div>
+                        </div>
+                        <div class="shrink-0">${resolveBtn}</div>
+                    </div>
+                </div>`;
+            }).join("");
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    }
+
+    async function resolveSOSAlert(alertId) {
+        const note = prompt("Resolution note (optional):");
+        if (note === null) return;
+        try {
+            const resp = await fetchWithAuth(`/admin/sos-alerts/${alertId}/resolve`, {
+                method: "PUT",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({note: note || ""}),
+            });
+            if (!resp.ok) throw new Error((await resp.json()).detail || "Failed to resolve");
+            showToast("SOS alert resolved", "success");
+            loadSOSAlerts();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    }
+
+    // =========================================================================
+    // 9d. TRIP REPLAY
+    // =========================================================================
+
+    async function loadTripReplay() {
+        const tripId = document.getElementById("replayTripId")?.value;
+        if (!tripId) { showToast("Enter a trip ID", "error"); return; }
+        try {
+            const resp = await fetchWithAuth(`/admin/trip-replay/${tripId}`);
+            if (!resp.ok) {
+                const err = await resp.json().catch(() => ({}));
+                throw new Error(err.detail || "Trip not found");
+            }
+            const data = await resp.json();
+
+            const info = document.getElementById("replayInfo");
+            info?.classList.remove("hidden");
+            document.getElementById("replayBus").textContent = data.bus_number || "-";
+            document.getElementById("replayDriver").textContent = data.driver_name || "-";
+            document.getElementById("replayRoute").textContent = data.route_name || "-";
+            document.getElementById("replayPoints").textContent = data.total_points;
+            document.getElementById("replayStatus").textContent = data.status;
+            document.getElementById("replayStarted").textContent = data.started_at ? `Started: ${new Date(data.started_at).toLocaleString()}` : "";
+            document.getElementById("replayEnded").textContent = data.ended_at ? `Ended: ${new Date(data.ended_at).toLocaleString()}` : "";
+
+            const stopsEl = document.getElementById("replayStops");
+            const stopsList = document.getElementById("replayStopsList");
+            if (data.stops.length && stopsEl && stopsList) {
+                stopsEl.classList.remove("hidden");
+                stopsList.innerHTML = data.stops.map((s, i) => {
+                    return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-50 dark:bg-blue-900/30 text-xs text-blue-700 dark:text-blue-300">
+                        <span class="font-semibold">${i + 1}.</span> ${escapeHtml(s.name)}
+                    </span>`;
+                }).join("");
+            }
+
+            const pathEl = document.getElementById("replayPath");
+            const pathList = document.getElementById("replayPathList");
+            if (data.points.length && pathEl && pathList) {
+                pathEl.classList.remove("hidden");
+                pathList.innerHTML = data.points.map((p, i) => {
+                    const t = p.timestamp ? new Date(p.timestamp).toLocaleTimeString() : "";
+                    const spd = p.speed != null ? `${Math.round(p.speed)} km/h` : "";
+                    const color = p.speed > 60 ? "text-rose-600" : p.speed > 40 ? "text-amber-600" : "text-green-600";
+                    return `<div class="flex items-center gap-3 text-xs py-1 border-b border-slate-100 dark:border-slate-800">
+                        <span class="text-ink-muted w-8 text-right">${i + 1}</span>
+                        <span class="text-ink-muted w-16">${t}</span>
+                        <span class="font-mono text-ink flex-1">${p.latitude.toFixed(5)}, ${p.longitude.toFixed(5)}</span>
+                        <span class="font-semibold ${color} w-16 text-right">${spd}</span>
+                    </div>`;
+                }).join("");
+            }
+
+            const speedChart = document.getElementById("replaySpeedChart");
+            const speedBars = document.getElementById("replaySpeedBars");
+            if (data.points.length && speedChart && speedBars) {
+                speedChart.classList.remove("hidden");
+                const maxSpeed = Math.max(...data.points.map(p => p.speed || 0), 1);
+                speedBars.innerHTML = data.points.map(p => {
+                    const spd = p.speed || 0;
+                    const pct = Math.max((spd / maxSpeed) * 100, 2);
+                    const color = spd > 60 ? "bg-rose-500" : spd > 40 ? "bg-amber-400" : "bg-green-500";
+                    const t = p.timestamp ? new Date(p.timestamp).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
+                    return `<div class="flex flex-col items-center flex-1 min-w-[8px]" title="${Math.round(spd)} km/h at ${t}">
+                        <div class="w-full rounded-t ${color}" style="height:${pct}%;min-height:2px"></div>
+                    </div>`;
+                }).join("");
+            }
+        } catch (err) {
+            showToast(err.message, "error");
+            document.getElementById("replayInfo")?.classList.add("hidden");
+            document.getElementById("replayStops")?.classList.add("hidden");
+            document.getElementById("replayPath")?.classList.add("hidden");
+            document.getElementById("replaySpeedChart")?.classList.add("hidden");
+        }
+    }
+
+    // =========================================================================
     // 10. TODAY'S OPERATIONS
     // =========================================================================
 
@@ -7318,7 +7469,10 @@
         acknowledgeSpeedAlert,
         showSetSpeedLimitModal,
         saveSpeedLimit,
-        loadAnalytics
+        loadAnalytics,
+        loadSOSAlerts,
+        resolveSOSAlert,
+        loadTripReplay
     };
 
 })();
