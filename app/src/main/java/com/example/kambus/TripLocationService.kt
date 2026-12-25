@@ -45,8 +45,8 @@ class TripLocationService : Service(), LocationListener {
         const val EXTRA_BUS_ID = "bus_id"
         private const val CHANNEL_ID = "kambus_trip_tracking"
         private const val NOTIFICATION_ID = 4101
-        private const val MIN_SEND_INTERVAL_MS = 5_000L
-        private const val MIN_UPDATE_INTERVAL_MS = 4_000L
+        private const val MIN_SEND_INTERVAL_MS = 10_000L
+        private const val MIN_UPDATE_INTERVAL_MS = 8_000L
         private const val MIN_UPDATE_DISTANCE_M = 0f
 
         /** Set by MainActivity in onStart/onStop; false when no screen is showing. */

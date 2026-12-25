@@ -847,6 +847,9 @@
                 <button type="button" data-section="alerts" onclick="window.KambusAdmin.showSection('alerts')" class="admin-nav-btn">
                     <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg> <span>Alerts</span>
                 </button>
+                <button type="button" data-section="speed-alerts" onclick="window.KambusAdmin.showSection('speed-alerts')" class="admin-nav-btn">
+                    <svg class="w-4 h-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg> <span>Speed Alerts</span>
+                </button>
 
                 <div id="superAdminNavGroup" class="hidden">
                     <p class="sidebar-section-title">Super Admin</p>
@@ -1596,6 +1599,39 @@
 
                 <div id="alertsList" class="space-y-3">
                     <div class="p-8 text-center text-xs text-ink-muted">Loading alerts...</div>
+                </div>
+            </section>
+
+            <!-- SECTION 13B: SPEED ALERTS -->
+            <section id="section-speed-alerts" class="admin-section space-y-5">
+                <div class="flex items-center justify-between flex-wrap gap-3">
+                    <div>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Speed Alerts</h2>
+                        <p class="text-xs text-ink-muted">Overspeed detections for your campus fleet</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <select id="speedAlertBusFilter" class="kx-input text-xs py-1 px-2" onchange="window.KambusAdmin.loadSpeedAlerts()">
+                            <option value="">All buses</option>
+                        </select>
+                        <select id="speedAlertStatusFilter" class="kx-input text-xs py-1 px-2" onchange="window.KambusAdmin.loadSpeedAlerts()">
+                            <option value="">All statuses</option>
+                            <option value="false">Unacknowledged</option>
+                            <option value="true">Acknowledged</option>
+                        </select>
+                        <button class="kx-btn-outline text-xs py-1 px-3" onclick="window.KambusAdmin.loadSpeedAlerts()">Refresh</button>
+                    </div>
+                </div>
+
+                <div class="kx-card p-4 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-medium text-ink-muted">Campus speed limit:</span>
+                        <span id="speedLimitDisplay" class="text-sm font-bold text-navy">-- km/h</span>
+                    </div>
+                    <button class="kx-btn-outline text-xs py-1 px-3" onclick="window.KambusAdmin.showSetSpeedLimitModal()">Change</button>
+                </div>
+
+                <div id="speedAlertsList" class="space-y-3">
+                    <div class="p-8 text-center text-xs text-ink-muted">Loading speed alerts...</div>
                 </div>
             </section>
 
@@ -2963,6 +2999,29 @@
     <script src="kambus-auth.js"></script>
     <script src="kambus-ui.js"></script>
     <script src="notification-center.js"></script>
+    <!-- Speed-limit modal -->
+    <div id="setSpeedLimitModal" data-modal="true" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-bg rounded-lg shadow-xl w-full max-w-sm">
+            <div class="p-5 border-b border-line flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-navy">Set Campus Speed Limit</h3>
+                <button type="button" onclick="document.getElementById('setSpeedLimitModal').classList.add('hidden')" class="text-ink-muted hover:text-ink">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div>
+                    <label class="text-xs font-medium text-navy block mb-1">Speed limit (km/h)</label>
+                    <input id="speedLimitInput" type="number" min="20" max="120" step="5" class="kx-input w-full text-sm py-2" placeholder="e.g. 40">
+                    <p class="text-[10px] text-ink-muted mt-1">Must be between 20 and 120 km/h</p>
+                </div>
+            </div>
+            <div class="px-5 pb-5 flex gap-3">
+                <button type="button" onclick="document.getElementById('setSpeedLimitModal').classList.add('hidden')" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded text-xs">Cancel</button>
+                <button type="button" onclick="window.KambusAdmin.saveSpeedLimit()" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow text-xs">Save</button>
+            </div>
+        </div>
+    </div>
+
     <script src="traffic.js"></script>
 <script src="assistant-choices.js"></script>
 <script src="admin.js"></script>

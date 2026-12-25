@@ -642,6 +642,9 @@
             case "alerts":
                 loadAlerts();
                 break;
+            case "speed-alerts":
+                loadSpeedAlerts();
+                break;
             case "today-operations":
                 loadTodayOperations();
                 break;
@@ -5431,6 +5434,119 @@
     }
 
     // =========================================================================
+    // 13B. SPEED ALERTS
+    // =========================================================================
+
+    async function loadSpeedAlerts() {
+        const container = document.getElementById("speedAlertsList");
+        if (!container) return;
+
+        const busFilter = document.getElementById("speedAlertBusFilter")?.value || "";
+        const statusFilter = document.getElementById("speedAlertStatusFilter")?.value || "";
+
+        let url = "/admin/speed-alerts?days=30";
+        if (busFilter) url += `&bus_id=${busFilter}`;
+        if (statusFilter) url += `&acknowledged=${statusFilter}`;
+
+        container.innerHTML = `<div class="p-8 text-center text-xs text-ink-muted">Loading...</div>`;
+
+        try {
+            const campusResp = await fetchWithAuth("/admin/campus-location");
+            if (campusResp.ok) {
+                const campusData = await campusResp.json();
+                const limitDisplay = document.getElementById("speedLimitDisplay");
+                if (limitDisplay) {
+                    limitDisplay.textContent = `${campusData.speed_limit_kmh || 60} km/h`;
+                }
+            }
+        } catch (_) {}
+
+        try {
+            const resp = await fetchWithAuth(url);
+            if (!resp.ok) throw new Error("Failed to load speed alerts");
+            const alerts = await resp.json();
+
+            if (alerts.length === 0) {
+                container.innerHTML = `<div class="p-8 text-center text-xs text-ink-muted">No speed alerts in the last 30 days</div>`;
+                return;
+            }
+
+            container.innerHTML = alerts.map(a => {
+                const time = new Date(a.created_at + "Z").toLocaleString("en-IN", {
+                    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: true
+                });
+                const badge = a.acknowledged
+                    ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">Reviewed</span>`
+                    : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-medium">New</span>`;
+                const ackBtn = a.acknowledged
+                    ? ""
+                    : `<button onclick="window.KambusAdmin.acknowledgeSpeedAlert(${a.id})" class="text-[10px] text-brand hover:underline font-medium">Mark reviewed</button>`;
+                const overPct = Math.round(((a.peak_speed_kmh - a.threshold_kmh) / a.threshold_kmh) * 100);
+                return `
+                <div class="kx-card p-4 ${a.acknowledged ? 'opacity-70' : 'border-l-4 border-rose-500'}">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-sm font-bold text-rose-600">${Math.round(a.peak_speed_kmh)} km/h</span>
+                                <span class="text-xs text-ink-muted">(limit ${a.threshold_kmh} km/h, +${overPct}%)</span>
+                                ${badge}
+                            </div>
+                            <p class="text-xs text-navy font-medium">${a.bus_number || "Bus " + a.bus_id} &middot; ${a.driver_name || "Unknown driver"}</p>
+                            <p class="text-[10px] text-ink-muted">${time}</p>
+                        </div>
+                        <div class="shrink-0">${ackBtn}</div>
+                    </div>
+                </div>`;
+            }).join("");
+
+        } catch (err) {
+            container.innerHTML = `<div class="p-8 text-center text-xs text-rose-600">${err.message}</div>`;
+        }
+    }
+
+    async function acknowledgeSpeedAlert(alertId) {
+        try {
+            const resp = await fetchWithAuth(`/admin/speed-alerts/${alertId}/acknowledge`, { method: "PUT" });
+            if (!resp.ok) throw new Error("Failed to acknowledge");
+            showToast("Speed alert marked as reviewed", "ok");
+            loadSpeedAlerts();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    }
+
+    function showSetSpeedLimitModal() {
+        const modal = document.getElementById("setSpeedLimitModal");
+        const input = document.getElementById("speedLimitInput");
+        const current = document.getElementById("speedLimitDisplay")?.textContent;
+        if (current) {
+            input.value = parseInt(current) || 60;
+        }
+        modal.classList.remove("hidden");
+    }
+
+    async function saveSpeedLimit() {
+        const input = document.getElementById("speedLimitInput");
+        const val = parseInt(input.value);
+        if (!val || val < 20 || val > 120) {
+            showToast("Speed limit must be between 20 and 120 km/h", "error");
+            return;
+        }
+        try {
+            const resp = await fetchWithAuth(`/admin/speed-limit?speed_limit_kmh=${val}`, { method: "PUT" });
+            if (!resp.ok) {
+                const data = await resp.json().catch(() => null);
+                throw new Error(data?.detail || "Failed to set speed limit");
+            }
+            document.getElementById("setSpeedLimitModal").classList.add("hidden");
+            showToast(`Speed limit set to ${val} km/h`, "ok");
+            loadSpeedAlerts();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    }
+
+    // =========================================================================
     // 10. TODAY'S OPERATIONS
     // =========================================================================
 
@@ -7104,7 +7220,11 @@
         setAiLanguage,
         repeatAiSpeech,
         confirmAiAction,
-        cancelAiAction
+        cancelAiAction,
+        loadSpeedAlerts,
+        acknowledgeSpeedAlert,
+        showSetSpeedLimitModal,
+        saveSpeedLimit
     };
 
 })();
