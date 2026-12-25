@@ -645,6 +645,9 @@
             case "speed-alerts":
                 loadSpeedAlerts();
                 break;
+            case "analytics":
+                loadAnalytics();
+                break;
             case "today-operations":
                 loadTodayOperations();
                 break;
@@ -5555,6 +5558,88 @@
     }
 
     // =========================================================================
+    // 9b. ANALYTICS DASHBOARD
+    // =========================================================================
+
+    async function loadAnalytics() {
+        const days = document.getElementById("analyticsPeriod")?.value || 30;
+        try {
+            const resp = await fetchWithAuth(`/admin/analytics/dashboard?days=${days}`);
+            if (!resp.ok) throw new Error("Failed to load analytics");
+            const data = await resp.json();
+            const s = data.summary;
+
+            document.getElementById("statTotalTrips").textContent = s.total_trips;
+            document.getElementById("statAvgDuration").textContent = s.avg_duration_minutes > 0 ? `${s.avg_duration_minutes}m` : "-";
+            document.getElementById("statOverspeed").textContent = s.total_overspeed_incidents;
+            document.getElementById("statActiveBuses").textContent = s.active_buses;
+
+            // Trips per day bar chart
+            const tripsEl = document.getElementById("tripsChart");
+            if (tripsEl && data.trips_per_day.length) {
+                const maxTrips = Math.max(...data.trips_per_day.map(d => d.trips), 1);
+                tripsEl.innerHTML = data.trips_per_day.map(d => {
+                    const pct = Math.max((d.trips / maxTrips) * 100, 4);
+                    const label = d.date.slice(5);
+                    return `<div class="flex flex-col items-center flex-1 min-w-[24px]">
+                        <span class="text-[9px] text-ink-muted mb-1">${d.trips}</span>
+                        <div class="w-full rounded-t" style="height:${pct}%;min-height:4px;background:var(--brand,#4f46e5)"></div>
+                        <span class="text-[8px] text-ink-muted mt-1 truncate w-full text-center">${label}</span>
+                    </div>`;
+                }).join("");
+            } else if (tripsEl) {
+                tripsEl.innerHTML = `<p class="text-xs text-ink-muted w-full text-center py-8">No trip data for this period</p>`;
+            }
+
+            // Overspeed chart
+            const speedEl = document.getElementById("overspeedChart");
+            const zoneBadges = document.getElementById("overspeedZoneBadges");
+            if (zoneBadges) {
+                const zones = data.overspeed_by_zone || {};
+                zoneBadges.innerHTML = Object.entries(zones).map(([z, c]) => {
+                    const color = z === "campus" ? "bg-rose-50 text-rose-600" : "bg-amber-50 text-amber-700";
+                    const label = z === "campus" ? "Near campus" : z === "highway" ? "On road" : z;
+                    return `<span class="text-[10px] px-2 py-0.5 rounded font-medium ${color}">${label}: ${c}</span>`;
+                }).join("");
+            }
+            if (speedEl && data.overspeed_per_day.length) {
+                const maxInc = Math.max(...data.overspeed_per_day.map(d => d.incidents), 1);
+                speedEl.innerHTML = data.overspeed_per_day.map(d => {
+                    const pct = Math.max((d.incidents / maxInc) * 100, 4);
+                    const label = d.date.slice(5);
+                    return `<div class="flex flex-col items-center flex-1 min-w-[24px]">
+                        <span class="text-[9px] text-ink-muted mb-1">${d.incidents}</span>
+                        <div class="w-full rounded-t bg-rose-500" style="height:${pct}%;min-height:4px"></div>
+                        <span class="text-[8px] text-ink-muted mt-1 truncate w-full text-center">${label}</span>
+                    </div>`;
+                }).join("");
+            } else if (speedEl) {
+                speedEl.innerHTML = `<p class="text-xs text-ink-muted w-full text-center py-8">No overspeed incidents</p>`;
+            }
+
+            // Bus utilization list
+            const busEl = document.getElementById("busUtilizationList");
+            if (busEl && data.bus_utilization.length) {
+                const maxBus = Math.max(...data.bus_utilization.map(b => b.trips), 1);
+                busEl.innerHTML = data.bus_utilization.map(b => {
+                    const pct = Math.round((b.trips / maxBus) * 100);
+                    return `<div class="flex items-center gap-3">
+                        <span class="text-xs font-medium text-navy w-20 shrink-0">${escapeHtml(b.bus)}</span>
+                        <div class="flex-1 bg-slate-100 dark:bg-slate-800 rounded-full h-4 overflow-hidden">
+                            <div class="h-full rounded-full" style="width:${pct}%;background:var(--brand,#4f46e5)"></div>
+                        </div>
+                        <span class="text-xs text-ink-muted w-12 text-right">${b.trips} trips</span>
+                    </div>`;
+                }).join("");
+            } else if (busEl) {
+                busEl.innerHTML = `<p class="text-xs text-ink-muted text-center py-4">No bus data</p>`;
+            }
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    }
+
+    // =========================================================================
     // 10. TODAY'S OPERATIONS
     // =========================================================================
 
@@ -7232,7 +7317,8 @@
         loadSpeedAlerts,
         acknowledgeSpeedAlert,
         showSetSpeedLimitModal,
-        saveSpeedLimit
+        saveSpeedLimit,
+        loadAnalytics
     };
 
 })();

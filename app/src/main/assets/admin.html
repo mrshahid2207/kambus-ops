@@ -850,6 +850,9 @@
                 <button type="button" data-section="speed-alerts" onclick="window.KambusAdmin.showSection('speed-alerts')" class="admin-nav-btn">
                     <svg class="w-4 h-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg> <span>Speed Alerts</span>
                 </button>
+                <button type="button" data-section="analytics" onclick="window.KambusAdmin.showSection('analytics')" class="admin-nav-btn">
+                    <svg class="w-4 h-4 shrink-0 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3v18h18M7 16l4-4 4 4 5-6"/></svg> <span>Analytics</span>
+                </button>
 
                 <div id="superAdminNavGroup" class="hidden">
                     <p class="sidebar-section-title">Super Admin</p>
@@ -1714,6 +1717,64 @@
 
                 <div id="activityLogsList" class="space-y-2.5">
                     <div class="p-8 text-center text-xs text-ink-muted">Loading activity logs...</div>
+                </div>
+            </section>
+
+            <!-- SECTION: ANALYTICS DASHBOARD -->
+            <section id="section-analytics" class="admin-section space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Analytics Dashboard</h2>
+                        <p class="text-xs text-ink-muted">Fleet performance, trip trends, and safety insights.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select id="analyticsPeriod" onchange="window.KambusAdmin.loadAnalytics()" class="kx-input text-xs py-1.5 px-3">
+                            <option value="7">Last 7 days</option>
+                            <option value="30" selected>Last 30 days</option>
+                            <option value="90">Last 90 days</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Summary Cards -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="kx-card p-4 text-center">
+                        <p class="text-2xl font-bold text-navy" id="statTotalTrips">-</p>
+                        <p class="text-[10px] text-ink-muted uppercase tracking-wider">Total Trips</p>
+                    </div>
+                    <div class="kx-card p-4 text-center">
+                        <p class="text-2xl font-bold text-emerald-600" id="statAvgDuration">-</p>
+                        <p class="text-[10px] text-ink-muted uppercase tracking-wider">Avg Duration</p>
+                    </div>
+                    <div class="kx-card p-4 text-center">
+                        <p class="text-2xl font-bold text-rose-600" id="statOverspeed">-</p>
+                        <p class="text-[10px] text-ink-muted uppercase tracking-wider">Overspeed</p>
+                    </div>
+                    <div class="kx-card p-4 text-center">
+                        <p class="text-2xl font-bold text-blue-600" id="statActiveBuses">-</p>
+                        <p class="text-[10px] text-ink-muted uppercase tracking-wider">Active Buses</p>
+                    </div>
+                </div>
+
+                <!-- Trips Chart -->
+                <div class="kx-card p-4">
+                    <h3 class="text-sm font-semibold text-navy mb-3">Trips per Day</h3>
+                    <div id="tripsChart" class="h-48 flex items-end gap-1 overflow-x-auto"></div>
+                </div>
+
+                <!-- Overspeed Chart -->
+                <div class="kx-card p-4">
+                    <h3 class="text-sm font-semibold text-navy mb-3">Overspeed Incidents</h3>
+                    <div class="flex items-center gap-4 mb-3">
+                        <div id="overspeedZoneBadges" class="flex gap-2"></div>
+                    </div>
+                    <div id="overspeedChart" class="h-48 flex items-end gap-1 overflow-x-auto"></div>
+                </div>
+
+                <!-- Bus Utilization -->
+                <div class="kx-card p-4">
+                    <h3 class="text-sm font-semibold text-navy mb-3">Bus Utilization</h3>
+                    <div id="busUtilizationList" class="space-y-2"></div>
                 </div>
             </section>
 
