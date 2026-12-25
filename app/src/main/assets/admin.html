@@ -1622,12 +1622,28 @@
                     </div>
                 </div>
 
-                <div class="kx-card p-4 flex items-center justify-between">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-medium text-ink-muted">Campus speed limit:</span>
-                        <span id="speedLimitDisplay" class="text-sm font-bold text-navy">-- km/h</span>
+                <div class="kx-card p-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold text-navy uppercase tracking-wide">Speed Zones</span>
+                        <button class="kx-btn-outline text-xs py-1 px-3" onclick="window.KambusAdmin.showSetSpeedLimitModal()">Configure</button>
                     </div>
-                    <button class="kx-btn-outline text-xs py-1 px-3" onclick="window.KambusAdmin.showSetSpeedLimitModal()">Change</button>
+                    <div class="grid grid-cols-3 gap-3 text-center">
+                        <div>
+                            <div class="text-[10px] text-ink-muted mb-1">Near Campus</div>
+                            <div id="speedLimitDisplay" class="text-lg font-bold text-rose-600">--</div>
+                            <div class="text-[10px] text-ink-muted">km/h</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-ink-muted mb-1">On Road</div>
+                            <div id="highwaySpeedLimitDisplay" class="text-lg font-bold text-amber-600">--</div>
+                            <div class="text-[10px] text-ink-muted">km/h</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-ink-muted mb-1">Zone Radius</div>
+                            <div id="campusZoneRadiusDisplay" class="text-lg font-bold text-navy">--</div>
+                            <div class="text-[10px] text-ink-muted">meters</div>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="speedAlertsList" class="space-y-3">
@@ -3010,9 +3026,19 @@
             </div>
             <div class="p-5 space-y-4">
                 <div>
-                    <label class="text-xs font-medium text-navy block mb-1">Speed limit (km/h)</label>
-                    <input id="speedLimitInput" type="number" min="20" max="120" step="5" class="kx-input w-full text-sm py-2" placeholder="e.g. 40">
-                    <p class="text-[10px] text-ink-muted mt-1">Must be between 20 and 120 km/h</p>
+                    <label class="text-xs font-medium text-navy block mb-1">Campus zone limit (km/h)</label>
+                    <input id="speedLimitInput" type="number" min="20" max="120" step="5" class="kx-input w-full text-sm py-2" placeholder="e.g. 30">
+                    <p class="text-[10px] text-ink-muted mt-1">Stricter limit near campus (20–120)</p>
+                </div>
+                <div>
+                    <label class="text-xs font-medium text-navy block mb-1">Highway / road limit (km/h)</label>
+                    <input id="highwaySpeedLimitInput" type="number" min="40" max="120" step="5" class="kx-input w-full text-sm py-2" placeholder="e.g. 80">
+                    <p class="text-[10px] text-ink-muted mt-1">Relaxed limit outside campus zone (40–120)</p>
+                </div>
+                <div>
+                    <label class="text-xs font-medium text-navy block mb-1">Campus zone radius (meters)</label>
+                    <input id="campusZoneRadiusInput" type="number" min="200" max="5000" step="100" class="kx-input w-full text-sm py-2" placeholder="e.g. 1000">
+                    <p class="text-[10px] text-ink-muted mt-1">How far from campus the strict limit applies (200–5000m)</p>
                 </div>
             </div>
             <div class="px-5 pb-5 flex gap-3">

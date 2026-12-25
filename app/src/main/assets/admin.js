@@ -5454,10 +5454,10 @@
             const campusResp = await fetchWithAuth("/admin/campus-location");
             if (campusResp.ok) {
                 const campusData = await campusResp.json();
-                const limitDisplay = document.getElementById("speedLimitDisplay");
-                if (limitDisplay) {
-                    limitDisplay.textContent = `${campusData.speed_limit_kmh || 60} km/h`;
-                }
+                const el = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+                el("speedLimitDisplay", campusData.speed_limit_kmh || 30);
+                el("highwaySpeedLimitDisplay", campusData.highway_speed_limit_kmh || 80);
+                el("campusZoneRadiusDisplay", campusData.campus_zone_radius_m || 1000);
             }
         } catch (_) {}
 
@@ -5482,6 +5482,9 @@
                     ? ""
                     : `<button onclick="window.KambusAdmin.acknowledgeSpeedAlert(${a.id})" class="text-[10px] text-brand hover:underline font-medium">Mark reviewed</button>`;
                 const overPct = Math.round(((a.peak_speed_kmh - a.threshold_kmh) / a.threshold_kmh) * 100);
+                const zoneBadge = a.zone === "campus"
+                    ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 font-medium">Near campus</span>`
+                    : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-medium">On road</span>`;
                 return `
                 <div class="kx-card p-4 ${a.acknowledged ? 'opacity-70' : 'border-l-4 border-rose-500'}">
                     <div class="flex items-start justify-between gap-3">
@@ -5489,7 +5492,7 @@
                             <div class="flex items-center gap-2 flex-wrap">
                                 <span class="text-sm font-bold text-rose-600">${Math.round(a.peak_speed_kmh)} km/h</span>
                                 <span class="text-xs text-ink-muted">(limit ${a.threshold_kmh} km/h, +${overPct}%)</span>
-                                ${badge}
+                                ${zoneBadge} ${badge}
                             </div>
                             <p class="text-xs text-navy font-medium">${a.bus_number || "Bus " + a.bus_id} &middot; ${a.driver_name || "Unknown driver"}</p>
                             <p class="text-[10px] text-ink-muted">${time}</p>
@@ -5517,29 +5520,34 @@
 
     function showSetSpeedLimitModal() {
         const modal = document.getElementById("setSpeedLimitModal");
-        const input = document.getElementById("speedLimitInput");
-        const current = document.getElementById("speedLimitDisplay")?.textContent;
-        if (current) {
-            input.value = parseInt(current) || 60;
-        }
+        document.getElementById("speedLimitInput").value = parseInt(document.getElementById("speedLimitDisplay")?.textContent) || 30;
+        document.getElementById("highwaySpeedLimitInput").value = parseInt(document.getElementById("highwaySpeedLimitDisplay")?.textContent) || 80;
+        document.getElementById("campusZoneRadiusInput").value = parseInt(document.getElementById("campusZoneRadiusDisplay")?.textContent) || 1000;
         modal.classList.remove("hidden");
     }
 
     async function saveSpeedLimit() {
-        const input = document.getElementById("speedLimitInput");
-        const val = parseInt(input.value);
-        if (!val || val < 20 || val > 120) {
-            showToast("Speed limit must be between 20 and 120 km/h", "error");
+        const campus = parseInt(document.getElementById("speedLimitInput").value);
+        const highway = parseInt(document.getElementById("highwaySpeedLimitInput").value);
+        const radius = parseInt(document.getElementById("campusZoneRadiusInput").value);
+
+        const params = new URLSearchParams();
+        if (campus) params.set("speed_limit_kmh", campus);
+        if (highway) params.set("highway_speed_limit_kmh", highway);
+        if (radius) params.set("campus_zone_radius_m", radius);
+
+        if (!params.toString()) {
+            showToast("Enter at least one value", "error");
             return;
         }
         try {
-            const resp = await fetchWithAuth(`/admin/speed-limit?speed_limit_kmh=${val}`, { method: "PUT" });
+            const resp = await fetchWithAuth(`/admin/speed-limit?${params}`, { method: "PUT" });
             if (!resp.ok) {
                 const data = await resp.json().catch(() => null);
-                throw new Error(data?.detail || "Failed to set speed limit");
+                throw new Error(data?.detail || "Failed to update speed limits");
             }
             document.getElementById("setSpeedLimitModal").classList.add("hidden");
-            showToast(`Speed limit set to ${val} km/h`, "ok");
+            showToast("Speed limits updated", "ok");
             loadSpeedAlerts();
         } catch (err) {
             showToast(err.message, "error");
