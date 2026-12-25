@@ -853,6 +853,12 @@
                 <button type="button" data-section="analytics" onclick="window.KambusAdmin.showSection('analytics')" class="admin-nav-btn">
                     <svg class="w-4 h-4 shrink-0 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3v18h18M7 16l4-4 4 4 5-6"/></svg> <span>Analytics</span>
                 </button>
+                <button type="button" data-section="sos-alerts" onclick="window.KambusAdmin.showSection('sos-alerts')" class="admin-nav-btn">
+                    <svg class="w-4 h-4 shrink-0 text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 9v4m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"/></svg> <span>SOS Alerts</span>
+                </button>
+                <button type="button" data-section="trip-replay" onclick="window.KambusAdmin.showSection('trip-replay')" class="admin-nav-btn">
+                    <svg class="w-4 h-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> <span>Trip Replay</span>
+                </button>
 
                 <div id="superAdminNavGroup" class="hidden">
                     <p class="sidebar-section-title">Super Admin</p>
@@ -1775,6 +1781,68 @@
                 <div class="kx-card p-4">
                     <h3 class="text-sm font-semibold text-navy mb-3">Bus Utilization</h3>
                     <div id="busUtilizationList" class="space-y-2"></div>
+                </div>
+            </section>
+
+            <!-- SECTION: SOS ALERTS -->
+            <section id="section-sos-alerts" class="admin-section space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">SOS Alerts</h2>
+                        <p class="text-xs text-ink-muted">Emergency panic button alerts from students.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select id="sosStatusFilter" onchange="window.KambusAdmin.loadSOSAlerts()" class="kx-input text-xs py-1.5 px-3">
+                            <option value="active" selected>Active</option>
+                            <option value="resolved">Resolved</option>
+                            <option value="all">All</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="sosAlertsList" class="space-y-3"></div>
+            </section>
+
+            <!-- SECTION: TRIP REPLAY -->
+            <section id="section-trip-replay" class="admin-section space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Trip Replay</h2>
+                        <p class="text-xs text-ink-muted">Replay past trips — view GPS path, speed, and stops.</p>
+                    </div>
+                </div>
+                <div class="kx-card p-4">
+                    <div class="flex flex-col sm:flex-row gap-3 items-end">
+                        <div class="flex-1">
+                            <label class="text-xs font-medium text-ink-muted block mb-1">Trip ID</label>
+                            <input type="number" id="replayTripId" class="kx-input text-sm py-2 px-3 w-full" placeholder="Enter trip ID">
+                        </div>
+                        <button onclick="window.KambusAdmin.loadTripReplay()" class="kx-btn kx-btn-primary py-2 px-5 text-sm">Load Trip</button>
+                    </div>
+                </div>
+                <div id="replayInfo" class="hidden kx-card p-4 space-y-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                        <div><p class="text-lg font-bold text-navy" id="replayBus">-</p><p class="text-[10px] text-ink-muted uppercase">Bus</p></div>
+                        <div><p class="text-lg font-bold text-navy" id="replayDriver">-</p><p class="text-[10px] text-ink-muted uppercase">Driver</p></div>
+                        <div><p class="text-lg font-bold text-navy" id="replayRoute">-</p><p class="text-[10px] text-ink-muted uppercase">Route</p></div>
+                        <div><p class="text-lg font-bold text-navy" id="replayPoints">-</p><p class="text-[10px] text-ink-muted uppercase">GPS Points</p></div>
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-xs text-ink-muted">
+                        <span id="replayStatus" class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800"></span>
+                        <span id="replayStarted"></span>
+                        <span id="replayEnded"></span>
+                    </div>
+                </div>
+                <div id="replayStops" class="hidden kx-card p-4">
+                    <h3 class="text-sm font-semibold text-navy mb-2">Route Stops</h3>
+                    <div id="replayStopsList" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div id="replayPath" class="hidden kx-card p-4">
+                    <h3 class="text-sm font-semibold text-navy mb-2">GPS Path</h3>
+                    <div id="replayPathList" class="max-h-96 overflow-y-auto space-y-1"></div>
+                </div>
+                <div id="replaySpeedChart" class="hidden kx-card p-4">
+                    <h3 class="text-sm font-semibold text-navy mb-2">Speed Over Time</h3>
+                    <div id="replaySpeedBars" class="h-48 flex items-end gap-0.5 overflow-x-auto"></div>
                 </div>
             </section>
 
