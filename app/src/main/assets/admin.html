@@ -859,6 +859,9 @@
                 <button type="button" data-section="trip-replay" onclick="window.KambusAdmin.showSection('trip-replay')" class="admin-nav-btn">
                     <svg class="w-4 h-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> <span>Trip Replay</span>
                 </button>
+                <button type="button" data-section="compliance" onclick="window.KambusAdmin.showSection('compliance')" class="admin-nav-btn">
+                    <svg class="w-4 h-4 shrink-0 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg> <span>Compliance</span>
+                </button>
 
                 <div id="superAdminNavGroup" class="hidden">
                     <p class="sidebar-section-title">Super Admin</p>
@@ -1843,6 +1846,73 @@
                 <div id="replaySpeedChart" class="hidden kx-card p-4">
                     <h3 class="text-sm font-semibold text-navy mb-2">Speed Over Time</h3>
                     <div id="replaySpeedBars" class="h-48 flex items-end gap-0.5 overflow-x-auto"></div>
+                </div>
+            </section>
+
+            <!-- SECTION: COMPLIANCE -->
+            <section id="section-compliance" class="admin-section space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Compliance & Documents</h2>
+                        <p class="text-xs text-ink-muted">Vehicle RC, insurance, driver license, challans — track expiry and fines.</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="window.KambusAdmin.showComplianceTab('overview')" class="compliance-tab kx-btn text-xs py-1.5 px-3 active" data-ctab="overview">Overview</button>
+                        <button onclick="window.KambusAdmin.showComplianceTab('vehicle')" class="compliance-tab kx-btn text-xs py-1.5 px-3" data-ctab="vehicle">Vehicle Docs</button>
+                        <button onclick="window.KambusAdmin.showComplianceTab('driver')" class="compliance-tab kx-btn text-xs py-1.5 px-3" data-ctab="driver">Driver Docs</button>
+                        <button onclick="window.KambusAdmin.showComplianceTab('challans')" class="compliance-tab kx-btn text-xs py-1.5 px-3" data-ctab="challans">Challans</button>
+                    </div>
+                </div>
+
+                <!-- Overview Tab -->
+                <div id="complianceOverview" class="compliance-panel space-y-4">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="kx-card p-4 text-center"><p class="text-2xl font-bold text-navy" id="compVehicleDocs">-</p><p class="text-[10px] text-ink-muted uppercase">Vehicle Docs</p></div>
+                        <div class="kx-card p-4 text-center"><p class="text-2xl font-bold text-navy" id="compDriverDocs">-</p><p class="text-[10px] text-ink-muted uppercase">Driver Docs</p></div>
+                        <div class="kx-card p-4 text-center"><p class="text-2xl font-bold text-rose-600" id="compUnpaidChallans">-</p><p class="text-[10px] text-ink-muted uppercase">Unpaid Challans</p></div>
+                        <div class="kx-card p-4 text-center"><p class="text-2xl font-bold text-amber-600" id="compUnpaidFines">-</p><p class="text-[10px] text-ink-muted uppercase">Unpaid Fines</p></div>
+                    </div>
+                    <div id="compExpiredList" class="space-y-2"></div>
+                    <div id="compExpiringList" class="space-y-2"></div>
+                </div>
+
+                <!-- Vehicle Docs Tab -->
+                <div id="complianceVehicle" class="compliance-panel hidden space-y-4">
+                    <div class="flex flex-col sm:flex-row gap-3 items-end">
+                        <div class="flex-1">
+                            <label class="text-xs font-medium text-ink-muted block mb-1">Bus ID</label>
+                            <input type="number" id="compVehicleBusId" class="kx-input text-sm py-2 px-3 w-full" placeholder="Bus ID">
+                        </div>
+                        <button onclick="window.KambusAdmin.loadVehicleDocs()" class="kx-btn kx-btn-primary py-2 px-4 text-sm">Load</button>
+                        <button onclick="window.KambusAdmin.showAddVehicleDoc()" class="kx-btn py-2 px-4 text-sm bg-emerald-600 text-white hover:bg-emerald-700 rounded">+ Add Doc</button>
+                    </div>
+                    <div id="vehicleDocsList" class="space-y-2"></div>
+                </div>
+
+                <!-- Driver Docs Tab -->
+                <div id="complianceDriver" class="compliance-panel hidden space-y-4">
+                    <div class="flex flex-col sm:flex-row gap-3 items-end">
+                        <div class="flex-1">
+                            <label class="text-xs font-medium text-ink-muted block mb-1">Driver ID</label>
+                            <input type="number" id="compDriverId" class="kx-input text-sm py-2 px-3 w-full" placeholder="Driver ID">
+                        </div>
+                        <button onclick="window.KambusAdmin.loadDriverDocs()" class="kx-btn kx-btn-primary py-2 px-4 text-sm">Load</button>
+                        <button onclick="window.KambusAdmin.showAddDriverDoc()" class="kx-btn py-2 px-4 text-sm bg-emerald-600 text-white hover:bg-emerald-700 rounded">+ Add Doc</button>
+                    </div>
+                    <div id="driverDocsList" class="space-y-2"></div>
+                </div>
+
+                <!-- Challans Tab -->
+                <div id="complianceChallans" class="compliance-panel hidden space-y-4">
+                    <div class="flex flex-col sm:flex-row gap-3 items-end">
+                        <select id="compChallanFilter" onchange="window.KambusAdmin.loadChallans()" class="kx-input text-xs py-1.5 px-3">
+                            <option value="all">All Challans</option>
+                            <option value="false" selected>Unpaid</option>
+                            <option value="true">Paid</option>
+                        </select>
+                        <button onclick="window.KambusAdmin.showAddChallan()" class="kx-btn py-2 px-4 text-sm bg-rose-600 text-white hover:bg-rose-700 rounded">+ Add Challan</button>
+                    </div>
+                    <div id="challansList" class="space-y-2"></div>
                 </div>
             </section>
 

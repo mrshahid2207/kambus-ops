@@ -653,6 +653,9 @@
                 break;
             case "trip-replay":
                 break;
+            case "compliance":
+                loadComplianceOverview();
+                break;
             case "today-operations":
                 loadTodayOperations();
                 break;
@@ -5791,6 +5794,222 @@
     }
 
     // =========================================================================
+    // 9e. COMPLIANCE — Vehicle Docs, Driver Docs, Challans
+    // =========================================================================
+
+    function showComplianceTab(tab) {
+        document.querySelectorAll(".compliance-panel").forEach(p => p.classList.add("hidden"));
+        document.querySelectorAll(".compliance-tab").forEach(b => b.classList.remove("active", "kx-btn-primary"));
+        const panelMap = { overview: "complianceOverview", vehicle: "complianceVehicle", driver: "complianceDriver", challans: "complianceChallans" };
+        document.getElementById(panelMap[tab])?.classList.remove("hidden");
+        document.querySelector(`.compliance-tab[data-ctab="${tab}"]`)?.classList.add("active", "kx-btn-primary");
+        if (tab === "overview") loadComplianceOverview();
+        if (tab === "challans") loadChallans();
+    }
+
+    async function loadComplianceOverview() {
+        try {
+            const resp = await fetchWithAuth("/admin/compliance/overview");
+            if (!resp.ok) throw new Error("Failed to load");
+            const d = await resp.json();
+            document.getElementById("compVehicleDocs").textContent = d.total_vehicle_docs;
+            document.getElementById("compDriverDocs").textContent = d.total_driver_docs;
+            document.getElementById("compUnpaidChallans").textContent = d.unpaid_challans;
+            document.getElementById("compUnpaidFines").textContent = "₹" + (d.unpaid_fine_total || 0).toLocaleString("en-IN");
+
+            const expiredEl = document.getElementById("compExpiredList");
+            const expiringEl = document.getElementById("compExpiringList");
+            const all_expired = [...(d.expired_vehicle_docs || []).map(x => ({...x, _kind: "Vehicle"})), ...(d.expired_driver_docs || []).map(x => ({...x, _kind: "Driver"}))];
+            const all_expiring = [...(d.expiring_vehicle_docs || []).map(x => ({...x, _kind: "Vehicle"})), ...(d.expiring_driver_docs || []).map(x => ({...x, _kind: "Driver"}))];
+
+            if (all_expired.length) {
+                expiredEl.innerHTML = `<h3 class="text-sm font-semibold text-rose-600 mt-2">Expired Documents (${all_expired.length})</h3>` +
+                    all_expired.map(e => `<div class="kx-card p-3 border-l-4 border-rose-500 flex justify-between items-center">
+                        <div><span class="text-xs font-bold uppercase text-rose-600">${e.doc_type}</span> <span class="text-xs text-ink-muted">(${e._kind})</span>
+                        <p class="text-sm">${e.bus_number || e.driver_name || ""} — ${e.doc_number || "No number"}</p></div>
+                        <span class="text-xs text-rose-600 font-mono">${e.days_until_expiry}d</span>
+                    </div>`).join("");
+            } else { expiredEl.innerHTML = ""; }
+
+            if (all_expiring.length) {
+                expiringEl.innerHTML = `<h3 class="text-sm font-semibold text-amber-600 mt-2">Expiring Soon (${all_expiring.length})</h3>` +
+                    all_expiring.map(e => `<div class="kx-card p-3 border-l-4 border-amber-400 flex justify-between items-center">
+                        <div><span class="text-xs font-bold uppercase text-amber-600">${e.doc_type}</span> <span class="text-xs text-ink-muted">(${e._kind})</span>
+                        <p class="text-sm">${e.bus_number || e.driver_name || ""} — ${e.doc_number || "No number"}</p></div>
+                        <span class="text-xs text-amber-700 font-mono">${e.days_until_expiry}d left</span>
+                    </div>`).join("");
+            } else { expiringEl.innerHTML = ""; }
+        } catch (err) { showToast(err.message, "error"); }
+    }
+
+    // --- Vehicle Docs ---
+    async function loadVehicleDocs() {
+        const busId = document.getElementById("compVehicleBusId")?.value;
+        if (!busId) { showToast("Enter a bus ID", "error"); return; }
+        try {
+            const resp = await fetchWithAuth(`/admin/vehicle-documents/${busId}`);
+            if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Not found");
+            const docs = await resp.json();
+            const el = document.getElementById("vehicleDocsList");
+            if (!docs.length) { el.innerHTML = `<p class="text-sm text-ink-muted text-center py-6">No documents for this bus.</p>`; return; }
+            el.innerHTML = docs.map(d => `<div class="kx-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <span class="text-xs font-bold uppercase ${d.expiry_status === 'expired' ? 'text-rose-600' : d.expiry_status === 'expiring_soon' ? 'text-amber-600' : 'text-emerald-600'}">${d.doc_type}</span>
+                    <span class="text-xs text-ink-muted ml-1">${d.doc_number || ""}</span>
+                    <p class="text-[11px] text-ink-muted">${d.expires_at ? "Expires: " + d.expires_at : "No expiry"} ${d.days_until_expiry !== undefined ? "(" + d.days_until_expiry + "d)" : ""}</p>
+                    ${d.notes ? `<p class="text-[10px] text-ink-muted italic mt-1">${d.notes}</p>` : ""}
+                </div>
+                <div class="flex gap-1">
+                    <button onclick="window.KambusAdmin.editVehicleDoc(${d.id})" class="text-xs kx-btn py-1 px-2">Edit</button>
+                    <button onclick="window.KambusAdmin.deleteVehicleDoc(${d.id})" class="text-xs kx-btn py-1 px-2 text-rose-600">Delete</button>
+                </div>
+            </div>`).join("");
+        } catch (err) { showToast(err.message, "error"); }
+    }
+
+    function showAddVehicleDoc() {
+        const busId = document.getElementById("compVehicleBusId")?.value;
+        if (!busId) { showToast("Select a bus first", "error"); return; }
+        const type = prompt("Document type (rc, insurance, fitness, permit, puc, other):");
+        if (!type) return;
+        const num = prompt("Document number (optional):");
+        const expires = prompt("Expiry date (YYYY-MM-DD):");
+        fetchWithAuth("/admin/vehicle-documents", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ bus_id: parseInt(busId), doc_type: type, doc_number: num || null, expires_at: expires || null })
+        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
+        .then(() => { showToast("Document added", "success"); loadVehicleDocs(); })
+        .catch(err => showToast(err.message, "error"));
+    }
+
+    function editVehicleDoc(docId) {
+        const expires = prompt("New expiry date (YYYY-MM-DD):");
+        const notes = prompt("Notes (optional):");
+        const body = {};
+        if (expires) body.expires_at = expires;
+        if (notes !== null) body.notes = notes;
+        fetchWithAuth(`/admin/vehicle-documents/${docId}`, {
+            method: "PUT", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
+        .then(() => { showToast("Updated", "success"); loadVehicleDocs(); })
+        .catch(err => showToast(err.message, "error"));
+    }
+
+    function deleteVehicleDoc(docId) {
+        if (!confirm("Delete this document?")) return;
+        fetchWithAuth(`/admin/vehicle-documents/${docId}`, { method: "DELETE" })
+            .then(r => { if (!r.ok) throw new Error("Delete failed"); showToast("Deleted", "success"); loadVehicleDocs(); })
+            .catch(err => showToast(err.message, "error"));
+    }
+
+    // --- Driver Docs ---
+    async function loadDriverDocs() {
+        const driverId = document.getElementById("compDriverId")?.value;
+        if (!driverId) { showToast("Enter a driver ID", "error"); return; }
+        try {
+            const resp = await fetchWithAuth(`/admin/driver-documents/${driverId}`);
+            if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Not found");
+            const docs = await resp.json();
+            const el = document.getElementById("driverDocsList");
+            if (!docs.length) { el.innerHTML = `<p class="text-sm text-ink-muted text-center py-6">No documents for this driver.</p>`; return; }
+            el.innerHTML = docs.map(d => `<div class="kx-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <span class="text-xs font-bold uppercase ${d.expiry_status === 'expired' ? 'text-rose-600' : d.expiry_status === 'expiring_soon' ? 'text-amber-600' : 'text-emerald-600'}">${d.doc_type}</span>
+                    <span class="text-xs text-ink-muted ml-1">${d.doc_number || ""}</span>
+                    <p class="text-[11px] text-ink-muted">${d.expires_at ? "Expires: " + d.expires_at : "No expiry"} ${d.days_until_expiry !== undefined ? "(" + d.days_until_expiry + "d)" : ""}</p>
+                    ${d.notes ? `<p class="text-[10px] text-ink-muted italic mt-1">${d.notes}</p>` : ""}
+                </div>
+                <button onclick="window.KambusAdmin.editDriverDoc(${d.id})" class="text-xs kx-btn py-1 px-2">Edit</button>
+            </div>`).join("");
+        } catch (err) { showToast(err.message, "error"); }
+    }
+
+    function showAddDriverDoc() {
+        const driverId = document.getElementById("compDriverId")?.value;
+        if (!driverId) { showToast("Select a driver first", "error"); return; }
+        const type = prompt("Document type (license, medical, badge, other):");
+        if (!type) return;
+        const num = prompt("Document number (optional):");
+        const expires = prompt("Expiry date (YYYY-MM-DD):");
+        fetchWithAuth("/admin/driver-documents", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ driver_id: parseInt(driverId), doc_type: type, doc_number: num || null, expires_at: expires || null })
+        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
+        .then(() => { showToast("Document added", "success"); loadDriverDocs(); })
+        .catch(err => showToast(err.message, "error"));
+    }
+
+    function editDriverDoc(docId) {
+        const expires = prompt("New expiry date (YYYY-MM-DD):");
+        const notes = prompt("Notes (optional):");
+        const body = {};
+        if (expires) body.expires_at = expires;
+        if (notes !== null) body.notes = notes;
+        fetchWithAuth(`/admin/driver-documents/${docId}`, {
+            method: "PUT", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
+        .then(() => { showToast("Updated", "success"); loadDriverDocs(); })
+        .catch(err => showToast(err.message, "error"));
+    }
+
+    // --- Challans ---
+    async function loadChallans() {
+        const paid = document.getElementById("compChallanFilter")?.value || "all";
+        try {
+            const resp = await fetchWithAuth(`/admin/challans?paid=${paid}`);
+            if (!resp.ok) throw new Error("Failed to load challans");
+            const challans = await resp.json();
+            const el = document.getElementById("challansList");
+            if (!challans.length) { el.innerHTML = `<p class="text-sm text-ink-muted text-center py-6">No challans found.</p>`; return; }
+            el.innerHTML = challans.map(c => `<div class="kx-card p-3 border-l-4 ${c.paid ? 'border-emerald-400' : 'border-rose-500'}">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="text-sm font-semibold">${c.violation_type}</span>
+                        ${c.challan_number ? `<span class="text-xs text-ink-muted ml-2">#${c.challan_number}</span>` : ""}
+                        <p class="text-[11px] text-ink-muted">${c.violation_date} | ${c.bus_number || "—"} | ${c.driver_name || "—"}</p>
+                        ${c.notes ? `<p class="text-[10px] text-ink-muted italic">${c.notes}</p>` : ""}
+                    </div>
+                    <div class="text-right">
+                        <p class="text-sm font-bold ${c.paid ? 'text-emerald-600' : 'text-rose-600'}">₹${(c.fine_amount || 0).toLocaleString("en-IN")}</p>
+                        ${c.paid ? `<span class="text-[10px] text-emerald-600">Paid ${c.paid_at || ""}</span>` :
+                        `<button onclick="window.KambusAdmin.markChallanPaid(${c.id})" class="text-xs kx-btn py-1 px-2 mt-1 bg-emerald-600 text-white hover:bg-emerald-700 rounded">Mark Paid</button>`}
+                    </div>
+                </div>
+            </div>`).join("");
+        } catch (err) { showToast(err.message, "error"); }
+    }
+
+    function showAddChallan() {
+        const busId = prompt("Bus ID (optional):");
+        const driverId = prompt("Driver ID (optional):");
+        const type = prompt("Violation type (e.g., Overspeeding, Signal Jump):");
+        if (!type) return;
+        const vDate = prompt("Violation date (YYYY-MM-DD):");
+        if (!vDate) return;
+        const amount = prompt("Fine amount (₹):");
+        const challanNo = prompt("Challan number (optional):");
+        fetchWithAuth("/admin/challans", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                bus_id: busId ? parseInt(busId) : null, driver_id: driverId ? parseInt(driverId) : null,
+                violation_type: type, violation_date: vDate, fine_amount: amount ? parseFloat(amount) : null,
+                challan_number: challanNo || null
+            })
+        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
+        .then(() => { showToast("Challan added", "success"); loadChallans(); })
+        .catch(err => showToast(err.message, "error"));
+    }
+
+    function markChallanPaid(challanId) {
+        if (!confirm("Mark this challan as paid?")) return;
+        fetchWithAuth(`/admin/challans/${challanId}/pay`, { method: "PUT" })
+            .then(r => { if (!r.ok) throw new Error("Failed"); showToast("Marked as paid", "success"); loadChallans(); })
+            .catch(err => showToast(err.message, "error"));
+    }
+
+    // =========================================================================
     // 10. TODAY'S OPERATIONS
     // =========================================================================
 
@@ -7472,7 +7691,19 @@
         loadAnalytics,
         loadSOSAlerts,
         resolveSOSAlert,
-        loadTripReplay
+        loadTripReplay,
+        showComplianceTab,
+        loadComplianceOverview,
+        loadVehicleDocs,
+        showAddVehicleDoc,
+        editVehicleDoc,
+        deleteVehicleDoc,
+        loadDriverDocs,
+        showAddDriverDoc,
+        editDriverDoc,
+        loadChallans,
+        showAddChallan,
+        markChallanPaid
     };
 
 })();
