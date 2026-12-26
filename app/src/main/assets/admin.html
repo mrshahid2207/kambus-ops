@@ -1864,6 +1864,7 @@
                         <button onclick="window.KambusAdmin.showFeeTab('summary')" class="fee-tab kx-btn text-xs py-1.5 px-3 active kx-btn-primary" data-ftab="summary">Summary</button>
                         <button onclick="window.KambusAdmin.showFeeTab('plans')" class="fee-tab kx-btn text-xs py-1.5 px-3" data-ftab="plans">Fee Plans</button>
                         <button onclick="window.KambusAdmin.showFeeTab('records')" class="fee-tab kx-btn text-xs py-1.5 px-3" data-ftab="records">Fee Records</button>
+                        <button onclick="window.KambusAdmin.showFeeTab('online')" class="fee-tab kx-btn text-xs py-1.5 px-3 hidden" data-ftab="online">Online payments</button>
                     </div>
                 </div>
 
@@ -1893,6 +1894,9 @@
                     </div>
                     <div id="feePlansList" class="space-y-2"></div>
                 </div>
+
+                <!-- Online payments: only the KAMBUS team sees this tab -->
+                <div id="feeOnline" class="fee-panel hidden space-y-4"></div>
 
                 <!-- Fee Records Tab -->
                 <div id="feeRecords" class="fee-panel hidden space-y-4">
@@ -2422,7 +2426,7 @@
                 </div>
                 <div class="pt-3 flex gap-2">
                     <button type="button" onclick="document.getElementById('addStudentModal').classList.add('hidden')" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Cancel</button>
-                    <button type="submit" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow">Create Student</button>
+                    <button type="submit" id="addStudentSubmit" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow">Create Student</button>
                 </div>
             </form>
         </div>
@@ -3337,6 +3341,35 @@
                 </div>
                 <div id="studentFeesList" class="space-y-2"></div>
             </div>
+        </div>
+    </div>
+
+    <!-- Taking a bus fee: amount, QR code, receipt (openFeePayment in admin.js) -->
+    <div id="feePayModal" data-modal="true" role="dialog" aria-modal="true" aria-labelledby="feePayTitle" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="kx-modal-window max-w-md w-full max-h-[95vh] flex flex-col overflow-hidden">
+            <div class="p-5 bg-bg border-b border-slate-100 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <h3 id="feePayTitle" class="text-base font-semibold text-navy"></h3>
+                    <p id="feePayRoll" class="text-xs font-mono text-ink-muted"></p>
+                </div>
+                <button type="button" aria-label="Close" onclick="window.KambusAdmin.closeFeePayment()" class="text-ink-muted hover:text-ink">
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
+                </button>
+            </div>
+            <div id="feePayBody" class="p-5 overflow-y-auto" aria-live="polite"></div>
+        </div>
+    </div>
+
+    <!-- The settlement of online bus fees with a college (openCollegeMoney in admin.js) -->
+    <div id="collegeMoneyModal" data-modal="true" role="dialog" aria-modal="true" aria-labelledby="collegeMoneyTitle" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="kx-modal-window max-w-md w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="p-5 bg-bg border-b border-slate-100 flex items-center justify-between gap-3">
+                <h3 id="collegeMoneyTitle" class="text-base font-semibold text-navy min-w-0"></h3>
+                <button type="button" aria-label="Close" onclick="window.KambusAdmin.closeCollegeMoney()" class="text-ink-muted hover:text-ink">
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
+                </button>
+            </div>
+            <div id="collegeMoneyBody" class="p-5 overflow-y-auto space-y-4"></div>
         </div>
     </div>
 

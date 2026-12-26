@@ -43,7 +43,7 @@ test('fee cards offer Edit until waived, and Pay only while something is open', 
     });
     vm.runInContext(cut('function feeCard', 'function studentWithoutFeeCard'), ctx);
     const actions = status => [...ctx.feeCard({ id: 1, status, amount: 5, student_name: '<b>' }).matchAll(/KambusAdmin\.(\w+)/g)].map(m => m[1]);
-    assert.deepEqual(actions('pending'), ['recordFeePayment', 'editFee', 'waiveFee']);
+    assert.deepEqual(actions('pending'), ['openFeePayment', 'editFee', 'waiveFee']);
     assert.deepEqual(actions('paid'), ['editFee']);
     assert.deepEqual(actions('waived'), []);
     assert.doesNotMatch(ctx.feeCard({ id: 1, status: 'paid', amount: 5, student_name: '<b>' }), /<b>/);
