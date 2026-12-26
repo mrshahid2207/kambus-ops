@@ -190,7 +190,7 @@
         }
     }
 
-    function showToast(type, title, message) {
+    function showToast(type, title, message, duration = 5000) {
         const toast = document.createElement("div");
         toast.className = `fixed bottom-5 right-5 z-[9999] max-w-sm w-full p-4 rounded border flex items-start gap-3 transition-all duration-300 transform translate-y-2 opacity-0 ${
             type === "error"
@@ -223,7 +223,7 @@
         setTimeout(() => {
             toast.classList.add("opacity-0", "translate-y-2");
             setTimeout(() => toast.remove(), 350);
-        }, 5000);
+        }, duration);
     }
 
     async function apiRequest(endpoint, options = {}) {
@@ -653,7 +653,7 @@
                 loadSOSAlerts();
                 break;
             case "trip-replay":
-                loadReplayTrips();
+                replayTripsReady = loadReplayTrips();
                 break;
             case "fees":
                 reloadFees();
@@ -1133,6 +1133,7 @@
             const known = cachedBuses.find(b => Number(b.bus_id) === Number(busId));
             const quick = known && cachedDrivers.length > 0 && cachedRoutes.length > 0;
             if (quick) renderBusModal({ ...known, students: null });
+            loadRecords("vehicle", busId);
 
             const [bus] = await Promise.all([
                 apiRequest(`/admin/buses/${busId}`),
@@ -1177,6 +1178,9 @@
         document.getElementById("modalBusDriverName").textContent = bus.driver_name || "Unassigned";
         document.getElementById("modalBusDriverPhone").textContent = bus.driver_phone ? bus.driver_phone : "";
         setField("modalBusDriverSelect", bus.driver_id, shown?.driver_id);
+        const openDriver = document.getElementById("modalBusOpenDriver");
+        openDriver.classList.toggle("hidden", !bus.driver_id);
+        openDriver.onclick = () => openDriverModal(bus.driver_id);
 
         document.getElementById("modalBusRouteName").textContent = bus.route_name || "Unassigned";
         setField("modalBusRouteSelect", bus.route_id, shown?.route_id);
@@ -1209,11 +1213,11 @@
             btnDriver.onclick = async () => {
                 const newDriverId = document.getElementById("modalBusDriverSelect").value;
                 try {
-                    await apiRequest(`/admin/buses/${bus.bus_id}/assign-driver`, {
+                    const saved = await apiRequest(`/admin/buses/${bus.bus_id}/assign-driver`, {
                         method: "POST",
                         body: { driver_id: newDriverId ? parseInt(newDriverId) : null }
                     });
-                    showToast("success", "Driver Updated", `Assigned driver to Bus ${bus.bus_number}`);
+                    showSaved(saved, "Driver Updated", newDriverId ? `Assigned driver to Bus ${bus.bus_number}` : `Bus ${bus.bus_number} has no driver now`);
                     openBusModal(bus.bus_id);
                     loadBuses();
                 } catch (e) {
@@ -1303,7 +1307,7 @@
         const genderRestriction = form.gender_restriction ? form.gender_restriction.value || null : null;
 
         try {
-            await apiRequest("/admin/buses", {
+            const saved = await apiRequest("/admin/buses", {
                 method: "POST",
                 body: {
                     bus_number: busNumber,
@@ -1314,7 +1318,7 @@
                     gender_restriction: genderRestriction
                 }
             });
-            showToast("success", "Bus Added", `Bus ${busNumber} registered successfully.`);
+            showSaved(saved, "Bus Added", `Bus ${busNumber} registered successfully.`);
             document.getElementById("addBusModal")?.classList.add("hidden");
             form.reset();
             loadBuses();
@@ -1411,6 +1415,7 @@
             // Open at once with what the list knows; the trip history follows.
             const known = cachedDrivers.find(d => Number(d.driver_id) === Number(driverId));
             if (known) renderDriverModal(driverId, { ...known, trip_history: null });
+            loadRecords("driver", driverId);
 
             const driver = await apiRequest(`/admin/drivers/${driverId}`);
             if (viewingDriverId !== driverId) return;
@@ -1426,6 +1431,14 @@
         document.getElementById("modalDriverCode").textContent = `Code: ${driver.driver_code}`;
         document.getElementById("modalDriverPhone").textContent = driver.phone || "No phone";
         document.getElementById("modalDriverBus").textContent = driver.bus_number ? `Assigned to Bus ${driver.bus_number} (${driver.route_name || 'No route'})` : "No Bus Assigned";
+
+        document.getElementById("modalDriverLicense").textContent = `Licence: ${driver.license_number || "not entered"}`;
+        const openBus = document.getElementById("modalDriverOpenBus");
+        openBus.classList.toggle("hidden", !driver.bus_id);
+        openBus.onclick = () => {
+            document.getElementById("driverDetailsModal").classList.add("hidden");  // it lies above the bus window
+            openBusModal(driver.bus_id);
+        };
 
         const editBtn = document.getElementById("modalEditDriverBtn");
         if (editBtn) {
@@ -1449,8 +1462,11 @@
                         <span class="font-bold text-slate-800">Trip #${escapeHtml(t.trip_id)}</span>
                         <p class="text-[11px] text-slate-400">${formatDateTime(t.started_at)}</p>
                     </div>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-bold ${t.status === 'completed' ? 'bg-slate-100 text-slate-700' : 'bg-ok/10 text-ok'}">
-                        ${escapeHtml(t.status.toUpperCase())}
+                    <span class="flex items-center gap-2 shrink-0">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${t.status === 'completed' ? 'bg-slate-100 text-slate-700' : 'bg-ok/10 text-ok'}">
+                            ${escapeHtml(t.status.toUpperCase())}
+                        </span>
+                        ${replayButton(t.trip_id)}
                     </span>
                 </div>
             `).join("");
@@ -5374,7 +5390,8 @@
                 const isStudentSos = a.type === "sos_alert";
                 const isSpeeding = a.type === "overspeed_alert";
                 const isSos = a.type === "emergency_sos" || isStudentSos;
-                const isDetour = a.type === "detour_alert" || a.type === "delay_alert" || isSpeeding;
+                const isExpired = a.type === "documents_expired";
+                const isDetour = a.type === "detour_alert" || a.type === "delay_alert" || isSpeeding || isExpired;
                 const cardStyle = isBreakdown
                     ? "bg-danger/10 border-danger/40 ring-1 ring-danger/20"
                     : (isSos ? "bg-danger/10 border-danger/30" : (isDetour ? "bg-warn/10 border-warn/30" : ""));
@@ -5428,6 +5445,10 @@
                                 ${isStudentSos ? "Open SOS" : "Open speed alerts"}
                             </button>
                         ` : ''}
+                        ${isExpired && a.bus_id ? `
+                            <button type="button" onclick="window.KambusAdmin.openBusModal(${idArg(a.bus_id)})" class="px-2.5 py-1.5 bg-navy text-white hover:opacity-90 rounded text-xs font-bold shadow-xs">Open bus</button>
+                        ` : ''}
+                        ${isSpeeding && a.trip_id ? replayButton(a.trip_id) : ''}
                         ${!a.is_read ? `
                             <button onclick="window.KambusAdmin.acknowledgeAlert(${idArg(a.id)})" class="px-3 py-1.5 bg-white text-slate-800 border border-slate-200 hover:bg-slate-50 rounded text-xs font-bold shadow-2xs">
                                 Acknowledge
@@ -5529,7 +5550,7 @@
                             <p class="text-xs text-navy font-medium">Bus ${escapeHtml(a.bus_number || a.bus_id)} &middot; ${escapeHtml(a.driver_name || "Unknown driver")}</p>
                             <p class="text-[10px] text-ink-muted">${time}</p>
                         </div>
-                        <div class="shrink-0">${ackBtn}</div>
+                        <div class="shrink-0 flex flex-col items-end gap-2">${a.trip_id ? replayButton(a.trip_id) : ""}${ackBtn}</div>
                     </div>
                 </div>`;
             }).join("");
@@ -5702,7 +5723,7 @@
                                 ${a.resolution_note ? `<span class="text-green-600">Note: ${escapeHtml(a.resolution_note)}</span>` : ""}
                             </div>
                         </div>
-                        <div class="shrink-0">${resolveBtn}</div>
+                        <div class="shrink-0 flex flex-col items-end gap-2">${resolveBtn}${a.trip_id ? replayButton(a.trip_id) : ""}</div>
                     </div>
                 </div>`;
             }).join("");
@@ -5726,6 +5747,22 @@
     // =========================================================================
     // 9d. TRIP REPLAY
     // =========================================================================
+
+    let replayTripsReady = null;
+
+    const replayButton = tripId =>
+        `<button type="button" onclick="window.KambusAdmin.openTripReplay(${idArg(tripId)})" class="px-2.5 py-1.5 bg-white text-navy border border-line hover:bg-slate-50 rounded text-xs font-bold">Replay trip</button>`;
+
+    /** Straight to one trip, also one that is too old for the list. */
+    async function openTripReplay(tripId) {
+        showSection("trip-replay");
+        await replayTripsReady;
+        const select = document.getElementById("replayTripId");
+        if (activeSection !== "trip-replay" || !select) return;
+        if (![...select.options].some(option => option.value === String(tripId))) select.add(new Option(`Trip #${tripId}`, tripId));
+        select.value = String(tripId);
+        await loadTripReplay();
+    }
 
     async function loadReplayTrips() {
         try {
@@ -6266,7 +6303,7 @@
         license: "License", medical: "Medical", badge: "Badge", other: "Other",
     };
     const docOptions = keys => keys.map(value => ({ value, label: DOC_LABELS[value] }));
-    let shownDocs = [];
+    const shownDocs = new Map();  // "vehicle:12" -> document
 
     function showComplianceTab(tab) {
         document.querySelectorAll(".compliance-panel").forEach(p => p.classList.add("hidden"));
@@ -6285,14 +6322,23 @@
         return days === 0 ? "Expires today" : `${days} day${days === 1 ? "" : "s"} left`;
     }
 
+    const expiryColor = status => status === "expired" ? "text-rose-600" : status === "expiring_soon" ? "text-amber-600" : "text-emerald-600";
+
+    /** It is saved either way: expired documents only change what the message says. */
+    function showSaved(saved, title, message) {
+        const lines = saved?.document_warnings || [];
+        if (lines.length) showToast("warning", `${title}, but documents have expired`, lines.join(". "), 10000);
+        else showToast("success", title, message);
+    }
+
     function expiryListHtml(title, docs, border, color) {
         if (!docs.length) return "";
         return `<h3 class="text-sm font-semibold ${color} mt-2">${title} (${docs.length})</h3>` +
-            docs.map(e => `<div class="kx-card p-3 border-l-4 ${border} flex justify-between items-center gap-3">
+            docs.map(e => `<button type="button" onclick="window.KambusAdmin.${e.bus_id ? "openBusModal" : "openDriverModal"}(${idArg(e.bus_id || e.driver_id)})" class="w-full text-left kx-card p-3 border-l-4 ${border} flex justify-between items-center gap-3">
                 <div class="min-w-0"><span class="text-xs font-bold ${color}">${escapeHtml(DOC_LABELS[e.doc_type] || e.doc_type)}</span>
                 <p class="text-sm">${escapeHtml(e.bus_number ? `Bus ${e.bus_number}` : e.driver_name || "")}${e.doc_number ? `, ${escapeHtml(e.doc_number)}` : ""}</p></div>
                 <span class="text-xs ${color} shrink-0">${expiryText(e.days_until_expiry)}</span>
-            </div>`).join("");
+            </button>`).join("");
     }
 
     async function loadComplianceOverview() {
@@ -6311,11 +6357,54 @@
 
     // Vehicle and driver documents differ only in whose they are.
     const DOC_KINDS = {
-        vehicle: { picker: "compVehicleBusId", list: "vehicleDocsList", path: "/admin/vehicle-documents", owner: "bus_id",
+        vehicle: { window: "busDetailsModal", records: "modalBusRecords", shownId: () => currentViewingBusId, picker: "compVehicleBusId", list: "vehicleDocsList", path: "/admin/vehicle-documents", owner: "bus_id",
             options: busOptions, choose: "Choose a bus", types: ["rc", "insurance", "fitness", "permit", "puc", "other"] },
-        driver: { picker: "compDriverId", list: "driverDocsList", path: "/admin/driver-documents", owner: "driver_id",
+        driver: { window: "driverDetailsModal", records: "modalDriverRecords", shownId: () => viewingDriverId, picker: "compDriverId", list: "driverDocsList", path: "/admin/driver-documents", owner: "driver_id",
             options: driverOptions, choose: "Choose a driver", types: ["license", "medical", "badge", "other"] },
     };
+
+    function docCard(kindName, d) {
+        shownDocs.set(`${kindName}:${d.id}`, d);
+        return `<div class="kx-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="min-w-0">
+                <span class="text-xs font-bold ${expiryColor(d.expiry_status)}">${escapeHtml(DOC_LABELS[d.doc_type] || d.doc_type)}</span>
+                <span class="text-xs text-ink-muted ml-1">${escapeHtml(d.doc_number || "")}</span>
+                <p class="text-[11px] ${d.expiry_status === "expired" ? "text-rose-600 font-semibold" : "text-ink-muted"}">${d.expires_at ? `Valid until ${escapeHtml(d.expires_at)} (${expiryText(d.days_until_expiry)})` : "No expiry date"}</p>
+                ${d.notes ? `<p class="text-[10px] text-ink-muted mt-1">${escapeHtml(d.notes)}</p>` : ""}
+            </div>
+            <div class="flex gap-1">
+                <button type="button" onclick="window.KambusAdmin.${kindName === "vehicle" ? "editVehicleDoc" : "editDriverDoc"}(${idArg(d.id)})" class="text-xs kx-btn py-1 px-2">Edit</button>
+                ${kindName === "vehicle" ? `<button type="button" onclick="window.KambusAdmin.deleteVehicleDoc(${idArg(d.id)})" class="text-xs kx-btn py-1 px-2 text-rose-600">Delete</button>` : ""}
+            </div>
+        </div>`;
+    }
+
+    /** The documents and challans inside the window of one bus or one driver. */
+    async function loadRecords(kindName, ownerId) {
+        const kind = DOC_KINDS[kindName];
+        const el = document.getElementById(kind.records);
+        const current = () => Number(kind.shownId()) === Number(ownerId);
+        el.innerHTML = emptyLine("Loading…");
+        try {
+            const [docs, challans] = await Promise.all([
+                apiRequest(`${kind.path}/${ownerId}`),
+                apiRequest(`/admin/challans?${kind.owner}=${ownerId}`),
+            ]);
+            if (!current()) return;
+            el.innerHTML = (docs.map(d => docCard(kindName, d)).join("") || `<p class="text-ink-muted">No documents added yet.</p>`) +
+                (challans.map(challanCard).join("") || `<p class="text-ink-muted">No challans.</p>`);
+        } catch (err) {
+            if (current()) showLoadError(el, err);
+        }
+    }
+
+    /** After a change: whatever shows documents or challans now shows it. */
+    function refreshRecords() {
+        for (const [kindName, kind] of Object.entries(DOC_KINDS)) {
+            if (!document.getElementById(kind.window).classList.contains("hidden")) loadRecords(kindName, kind.shownId());
+        }
+        if (activeSection === "compliance") showComplianceTab(document.querySelector(".compliance-tab.active")?.dataset.ctab || "overview");
+    }
 
     async function loadDocs(kindName) {
         const kind = DOC_KINDS[kindName];
@@ -6326,36 +6415,20 @@
             if (!ownerId) { el.innerHTML = emptyLine(`${kind.choose} to see its documents.`.replace("driver to see its", "driver to see their")); return; }
             const docs = await apiRequest(`${kind.path}/${ownerId}`);
             if (document.getElementById(kind.picker).value !== ownerId) return;
-            shownDocs = docs;
-            if (!docs.length) { el.innerHTML = emptyLine("No documents added yet."); return; }
-            el.innerHTML = docs.map(d => {
-                const color = d.expiry_status === "expired" ? "text-rose-600" : d.expiry_status === "expiring_soon" ? "text-amber-600" : "text-emerald-600";
-                return `<div class="kx-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <span class="text-xs font-bold ${color}">${escapeHtml(DOC_LABELS[d.doc_type] || d.doc_type)}</span>
-                        <span class="text-xs text-ink-muted ml-1">${escapeHtml(d.doc_number || "")}</span>
-                        <p class="text-[11px] text-ink-muted">${d.expires_at ? `Expires ${escapeHtml(d.expires_at)} (${expiryText(d.days_until_expiry)})` : "No expiry date"}</p>
-                        ${d.notes ? `<p class="text-[10px] text-ink-muted mt-1">${escapeHtml(d.notes)}</p>` : ""}
-                    </div>
-                    <div class="flex gap-1">
-                        <button onclick="window.KambusAdmin.${kindName === "vehicle" ? "editVehicleDoc" : "editDriverDoc"}(${idArg(d.id)})" class="text-xs kx-btn py-1 px-2">Edit</button>
-                        ${kindName === "vehicle" ? `<button onclick="window.KambusAdmin.deleteVehicleDoc(${idArg(d.id)})" class="text-xs kx-btn py-1 px-2 text-rose-600">Delete</button>` : ""}
-                    </div>
-                </div>`;
-            }).join("");
+            el.innerHTML = docs.map(d => docCard(kindName, d)).join("") || emptyLine("No documents added yet.");
         } catch (err) { showLoadError(el, err); }
     }
 
-    async function showAddDoc(kindName) {
+    async function showAddDoc(kindName, ownerId) {
         const kind = DOC_KINDS[kindName];
         try {
             const owners = await kind.options();
             openQuickForm({
                 title: kindName === "vehicle" ? "Add vehicle document" : "Add driver document",
                 fields: [
-                    { name: "owner", label: kindName === "vehicle" ? "Bus" : "Driver", type: "select", required: true, options: owners, value: document.getElementById(kind.picker).value },
+                    { name: "owner", label: kindName === "vehicle" ? "Bus" : "Driver", type: "select", required: true, options: owners, value: ownerId || document.getElementById(kind.picker).value },
                     { name: "doc_type", label: "Document", type: "select", required: true, options: docOptions(kind.types) },
-                    { name: "doc_number", label: "Document number" },
+                    { name: "doc_number", label: "Document number", hint: kindName === "driver" ? "A licence takes the number from the driver’s profile when this is empty." : "" },
                     { name: "expires_at", label: "Expiry date", type: "date" },
                     { name: "notes", label: "Notes", maxlength: 500 },
                 ],
@@ -6364,7 +6437,7 @@
                     showToast("success", "Document added", DOC_LABELS[doc.doc_type]);
                     await fillPicker(kind.picker, kind.options, kind.choose);
                     document.getElementById(kind.picker).value = owner;
-                    loadDocs(kindName);
+                    refreshRecords();
                 },
             });
         } catch (err) { showToast("error", "Couldn’t open the form", err.message); }
@@ -6372,7 +6445,7 @@
 
     function editDoc(kindName, docId) {
         const kind = DOC_KINDS[kindName];
-        const doc = shownDocs.find(d => d.id === docId);
+        const doc = shownDocs.get(`${kindName}:${docId}`);
         if (!doc) return;
         openQuickForm({
             title: `Edit ${DOC_LABELS[doc.doc_type] || "document"}`,
@@ -6386,7 +6459,7 @@
                 const body = Object.fromEntries(Object.entries(v).map(([key, value]) => [key, value ?? ""]));
                 await apiRequest(`${kind.path}/${docId}`, { method: "PUT", body });
                 showToast("success", "Document updated", "");
-                loadDocs(kindName);
+                refreshRecords();
             },
         });
     }
@@ -6395,6 +6468,8 @@
     const loadDriverDocs = () => loadDocs("driver");
     const showAddVehicleDoc = () => showAddDoc("vehicle");
     const showAddDriverDoc = () => showAddDoc("driver");
+    const addDocHere = kindName => showAddDoc(kindName, DOC_KINDS[kindName].shownId());
+    const addChallanHere = kindName => showAddChallan({ [DOC_KINDS[kindName].owner]: DOC_KINDS[kindName].shownId() });
     const editVehicleDoc = docId => editDoc("vehicle", docId);
     const editDriverDoc = docId => editDoc("driver", docId);
 
@@ -6403,36 +6478,39 @@
         try {
             await apiRequest(`/admin/vehicle-documents/${docId}`, { method: "DELETE" });
             showToast("success", "Document deleted", "");
-            loadVehicleDocs();
+            refreshRecords();
         } catch (err) { showToast("error", "Couldn’t delete", err.message); }
     }
 
     // --- Challans ---
+    function challanCard(c) {
+        return `<div class="kx-card p-3 border-l-4 ${c.paid ? 'border-emerald-400' : 'border-rose-500'}">
+            <div class="flex justify-between items-start gap-3">
+                <div class="min-w-0">
+                    <span class="text-sm font-semibold">${escapeHtml(c.violation_type)}</span>
+                    ${c.challan_number ? `<span class="text-xs text-ink-muted ml-2">#${escapeHtml(c.challan_number)}</span>` : ""}
+                    <p class="text-[11px] text-ink-muted">${[c.violation_date, c.bus_number && `Bus ${c.bus_number}`, c.driver_name].filter(Boolean).map(escapeHtml).join(" · ")}</p>
+                    ${c.notes ? `<p class="text-[10px] text-ink-muted">${escapeHtml(c.notes)}</p>` : ""}
+                </div>
+                <div class="text-right shrink-0">
+                    <p class="text-sm font-bold ${c.paid ? 'text-emerald-600' : 'text-rose-600'}">${rupees(c.fine_amount)}</p>
+                    ${c.paid ? `<span class="text-[10px] text-emerald-600">Paid ${escapeHtml(c.paid_at || "")}</span>` :
+                    `<button type="button" onclick="window.KambusAdmin.markChallanPaid(${idArg(c.id)})" class="text-xs py-1 px-2 mt-1 bg-emerald-600 text-white hover:bg-emerald-700 rounded">Mark Paid</button>`}
+                </div>
+            </div>
+        </div>`;
+    }
+
     async function loadChallans() {
         const el = document.getElementById("challansList");
         const paid = document.getElementById("compChallanFilter")?.value || "all";
         try {
             const challans = await apiRequest(`/admin/challans?paid=${paid}`);
-            if (!challans.length) { el.innerHTML = emptyLine("No challans found."); return; }
-            el.innerHTML = challans.map(c => `<div class="kx-card p-3 border-l-4 ${c.paid ? 'border-emerald-400' : 'border-rose-500'}">
-                <div class="flex justify-between items-start gap-3">
-                    <div class="min-w-0">
-                        <span class="text-sm font-semibold">${escapeHtml(c.violation_type)}</span>
-                        ${c.challan_number ? `<span class="text-xs text-ink-muted ml-2">#${escapeHtml(c.challan_number)}</span>` : ""}
-                        <p class="text-[11px] text-ink-muted">${[c.violation_date, c.bus_number && `Bus ${c.bus_number}`, c.driver_name].filter(Boolean).map(escapeHtml).join(" · ")}</p>
-                        ${c.notes ? `<p class="text-[10px] text-ink-muted">${escapeHtml(c.notes)}</p>` : ""}
-                    </div>
-                    <div class="text-right shrink-0">
-                        <p class="text-sm font-bold ${c.paid ? 'text-emerald-600' : 'text-rose-600'}">${rupees(c.fine_amount)}</p>
-                        ${c.paid ? `<span class="text-[10px] text-emerald-600">Paid ${escapeHtml(c.paid_at || "")}</span>` :
-                        `<button onclick="window.KambusAdmin.markChallanPaid(${idArg(c.id)})" class="text-xs py-1 px-2 mt-1 bg-emerald-600 text-white hover:bg-emerald-700 rounded">Mark Paid</button>`}
-                    </div>
-                </div>
-            </div>`).join("");
+            el.innerHTML = challans.map(challanCard).join("") || emptyLine("No challans found.");
         } catch (err) { showLoadError(el, err); }
     }
 
-    async function showAddChallan() {
+    async function showAddChallan({ bus_id = "", driver_id = "" } = {}) {
         try {
             const [buses, drivers] = await Promise.all([busOptions(), driverOptions()]);
             openQuickForm({
@@ -6440,8 +6518,8 @@
                 fields: [
                     { name: "violation_type", label: "Violation", required: true, hint: "For example: Overspeeding, Signal jump" },
                     { name: "violation_date", label: "Violation date", type: "date", required: true },
-                    { name: "bus_id", label: "Bus", type: "select", options: buses },
-                    { name: "driver_id", label: "Driver", type: "select", options: drivers },
+                    { name: "bus_id", label: "Bus", type: "select", options: buses, value: bus_id },
+                    { name: "driver_id", label: "Driver", type: "select", options: drivers, value: driver_id },
                     { name: "fine_amount", label: "Fine amount (₹)", type: "number" },
                     { name: "challan_number", label: "Challan number" },
                 ],
@@ -6456,7 +6534,7 @@
                         },
                     });
                     showToast("success", "Challan added", v.violation_type);
-                    loadChallans();
+                    refreshRecords();
                 },
             });
         } catch (err) { showToast("error", "Couldn’t open the form", err.message); }
@@ -6467,9 +6545,36 @@
         try {
             await apiRequest(`/admin/challans/${challanId}/pay`, { method: "PUT" });
             showToast("success", "Challan marked as paid", "");
-            loadChallans();
+            refreshRecords();
         } catch (err) { showToast("error", "Couldn’t update", err.message); }
     }
+
+    // =========================================================================
+    // 9h. A TAPPED NOTIFICATION OPENS ITS SCREEN (notification-center.js)
+    // =========================================================================
+
+    const NOTIFICATION_SECTIONS = {
+        sos_alert: "sos-alerts", overspeed_alert: "speed-alerts", permanent_stop_request: "permanent-stop-requests",
+        emergency_sos: "alerts", detour_alert: "alerts", delay_alert: "alerts", bus_breakdown: "alerts",
+    };
+
+    async function openNotification(type, payload) {
+        const campusId = Number(payload.campus_id);
+        if (campusId && isPlatformSuperAdmin() && campusId !== Number(getSelectedCampusId())) await handleCampusContextChange(campusId);
+        const busId = Number(payload.bus_id);
+        if (type === "documents_expired" && busId) {
+            showSection("buses");
+            openBusModal(busId);
+        } else if (type === "group_request") {
+            showSection(payload.kind === "complaint" ? "complaints" : "messages");
+        } else if (Object.hasOwn(NOTIFICATION_SECTIONS, type)) {
+            showSection(NOTIFICATION_SECTIONS[type]);
+        } else {
+            return false;
+        }
+        return true;
+    }
+    window.kambusOpenNotification = openNotification;
 
     // =========================================================================
     // 10. TODAY'S OPERATIONS
@@ -6551,11 +6656,11 @@
 
     // "UPDATE_DRIVER" -> "Updated driver"
     function describeAction(action) {
-        const verbs = { add: "Added", create: "Added", update: "Updated", edit: "Updated", delete: "Deleted", remove: "Removed", assign: "Assigned", send: "Sent", reset: "Reset", approve: "Approved", reject: "Rejected", resolve: "Resolved" };
+        const verbs = { add: "Added", create: "Added", update: "Updated", edit: "Updated", delete: "Deleted", remove: "Removed", assign: "Assigned", send: "Sent", reset: "Reset", approve: "Approved", reject: "Rejected", resolve: "Resolved", record: "Recorded", waive: "Waived", pay: "Paid", review: "Reviewed" };
         const words = String(action || "").toLowerCase().split(/[_\s]+/).filter(Boolean);
         if (words.length === 0) return "Change";
         const first = verbs[words[0]] || words[0].charAt(0).toUpperCase() + words[0].slice(1);
-        return [first, ...words.slice(1)].join(" ");
+        return [first, ...words.slice(1)].join(" ").replace(/\bsos\b/, "SOS");
     }
 
     // The server writes "12 has started its trip."
@@ -6812,6 +6917,7 @@
         // Reset operational caches so no stale data from previous campus lingers
         clearResponseCache();
         cachedBuses = [];
+        cachedDrivers = [];
         cachedRoutes = [];
         cachedStops = [];
         cachedStudents = [];
@@ -8184,7 +8290,10 @@
         editDriverDoc,
         loadChallans,
         showAddChallan,
-        markChallanPaid
+        markChallanPaid,
+        addDocHere,
+        addChallanHere,
+        openTripReplay
     };
 
 })();

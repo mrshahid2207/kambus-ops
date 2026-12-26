@@ -52,6 +52,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var pendingCameraRequest: PermissionRequest? = null
     private var lastWindowInsets: WindowInsetsCompat? = null
 
+    /** The tapped notification, until the page of the signed-in user takes it. */
+    private val tappedNotification = java.util.concurrent.atomic.AtomicReference<String?>()
+
     private val fcmReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val title = org.json.JSONObject.quote(intent?.getStringExtra("title") ?: "KAMBUS update")
@@ -80,7 +83,12 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun clearSession() {
             sessionManager.clearSession()
+            tappedNotification.set(null)  // it was for the person who left
         }
+
+        /** The notification that was tapped, as JSON, once. */
+        @JavascriptInterface
+        fun takeTappedNotification(): String? = tappedNotification.getAndSet(null)
 
         @JavascriptInterface
         fun isSessionValid(): Boolean {
@@ -236,6 +244,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         sessionManager = SecureSessionManager(this)
+        if (savedInstanceState == null) rememberTappedNotification(intent)
         ContextCompat.registerReceiver(
             this,
             fcmReceiver,
@@ -670,6 +679,22 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         // Never keep the microphone open once the app is in the background.
         speechInput?.cancel()
         super.onPause()
+    }
+
+    /** The app was open already: the page stays, and shows what was tapped. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (!rememberTappedNotification(intent)) return
+        webView.evaluateJavascript("window.KambusNotificationCenter && KambusNotificationCenter.openTapped();", null)
+    }
+
+    private fun rememberTappedNotification(intent: Intent?): Boolean {
+        // Opened again from the list of recent apps, the old intent comes along.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
+        val extras = intent.extras ?: return false
+        val data = NotificationTap.data(extras.keySet().associateWith { extras.getString(it) }) ?: return false
+        tappedNotification.set(org.json.JSONObject(data).toString())
+        return true
     }
 
     override fun onDestroy() {
