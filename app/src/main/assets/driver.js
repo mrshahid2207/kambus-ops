@@ -281,6 +281,8 @@ const TRANSLATIONS = {
         toast_bus_not_assigned_msg: "No bus assignment found for your driver account.",
         toast_trip_started: "Trip started",
         toast_trip_started_msg: "Live GPS sharing has started.",
+        toast_documents_expired: "Expired documents",
+        toast_documents_expired_msg: "{list}. Please tell the transport office.",
         toast_unable_start_trip: "Unable to start trip",
         toast_unable_start_trip_msg: "Please check your connection.",
         toast_trip_ended: "Trip ended",
@@ -542,6 +544,8 @@ const TRANSLATIONS = {
         toast_bus_not_assigned_msg: "आपके ड्राइवर खाते के लिए कोई बस नहीं मिली।",
         toast_trip_started: "यात्रा शुरू हुई",
         toast_trip_started_msg: "लाइव जीपीएस शेयरिंग शुरू हो गई है।",
+        toast_documents_expired: "दस्तावेज़ों की वैधता समाप्त",
+        toast_documents_expired_msg: "{list}. कृपया परिवहन कार्यालय को बताएं।",
         toast_unable_start_trip: "यात्रा शुरू करने में असमर्थ",
         toast_unable_start_trip_msg: "कृपया अपना कनेक्शन जांचें।",
         toast_trip_ended: "यात्रा समाप्त",
@@ -803,6 +807,8 @@ const TRANSLATIONS = {
         toast_bus_not_assigned_msg: "మీ డ్రైవర్ ఖాతాకు బస్సు కేటాయింపు కనుగొనబడలేదు.",
         toast_trip_started: "ట్రిప్ ప్రారంభమైంది",
         toast_trip_started_msg: "లైవ్ GPS షేరింగ్ ప్రారంభమైంది.",
+        toast_documents_expired: "పత్రాల గడువు ముగిసింది",
+        toast_documents_expired_msg: "{list}. దయచేసి రవాణా కార్యాలయానికి తెలియజేయండి.",
         toast_unable_start_trip: "ట్రిప్ ప్రారంభించడం సాధ్యం కాలేదు",
         toast_unable_start_trip_msg: "దయచేసి మీ కనెక్షన్‌ని తనిఖీ చేయండి.",
         toast_trip_ended: "ట్రిప్ ముగిసింది",
@@ -1358,6 +1364,20 @@ async function releaseWakeLock() {
 // Android Back button: close an open pop-up first; during a trip, send the app
 // to the background instead of closing it, so location sharing continues.
 // Returns "closed", "background" or "root" to MainActivity.
+// A tapped notification (notification-center.js): everything a driver is told about is on this screen.
+window.kambusOpenNotification = function (type) {
+    if (type.startsWith("wait_")) {
+        if (isTripActive) loadActiveWaitRequests();
+    } else if (type === "bus_roster_changed") {
+        loadDriverBus();
+    } else {
+        return false;
+    }
+    for (let i = 0; i < 5 && window.kambusHandleBack() === "closed"; i += 1);  // whatever lies over it
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return true;
+};
+
 window.kambusHandleBack = function () {
     const langSheet = document.getElementById("languageSheetBackdrop");
     if (langSheet && !langSheet.classList.contains("hidden")) {
@@ -2461,6 +2481,15 @@ async function handleStartTrip() {
             title: t("toast_trip_started"),
             message: t("toast_trip_started_msg")
         });
+        // Only a warning: the trip is running.
+        if (data.document_warnings?.length) {
+            KambusNotify.notify({
+                type: "warning",
+                title: t("toast_documents_expired"),
+                message: t("toast_documents_expired_msg", { list: data.document_warnings.join(". ") }),
+                duration: 10000
+            });
+        }
     } catch (error) {
         console.error("Start trip failed:", error);
         KambusNotify.notify({

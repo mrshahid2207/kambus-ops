@@ -253,12 +253,12 @@
 
                             try {
 
-                                await request(
+                                const markedRead = request(
                                     `/notifications/${item.dataset.id}/read`,
                                     {
                                         method: "PATCH"
                                     }
-                                );
+                                ).catch(() => {});  // the screen opens all the same
 
                                 // For driver complaint polls, open the Yes/No widget
                                 // instead of just marking read and disappearing.
@@ -284,6 +284,13 @@
                                     return;
                                 }
 
+                                if (await openScreen(item.dataset.type, JSON.parse(item.dataset.payload || "{}"))) {
+                                    open = false;
+                                    const panel = document.getElementById("kambusNotificationPanel");
+                                    if (panel) panel.hidden = true;
+                                }
+
+                                await markedRead;
                                 await refresh();
 
                             } catch (error) {}
@@ -315,6 +322,26 @@
     }
 
 
+    /** Each page says in kambusOpenNotification which screen belongs to a type. */
+    async function openScreen(type, payload) {
+        try {
+            return Boolean(await window.kambusOpenNotification?.(type, payload || {}));
+        } catch (error) {
+            console.error("Opening a notification failed:", error);
+            return false;
+        }
+    }
+
+
+    /** The notification that was tapped in the phone's own list (MainActivity.kt). */
+    async function openTapped() {
+        const tapped = window.AndroidSession?.takeTappedNotification?.();
+        if (!tapped) return;
+        const payload = JSON.parse(tapped);
+        await openScreen(payload.type, payload);
+    }
+
+
     document.addEventListener(
         "DOMContentLoaded",
         () => {
@@ -322,6 +349,9 @@
             mount();
 
             refresh();
+
+            // After the page's own start, which chooses the first screen.
+            window.setTimeout(openTapped, 0);
 
             window.setInterval(
                 refresh,
@@ -333,7 +363,8 @@
 
 
     window.KambusNotificationCenter = {
-        refresh
+        refresh,
+        openTapped
     };
 
 })();
