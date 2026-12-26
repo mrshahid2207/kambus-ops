@@ -5465,7 +5465,7 @@
         container.innerHTML = `<div class="p-8 text-center text-xs text-ink-muted">Loading...</div>`;
 
         try {
-            const campusResp = await fetchWithAuth("/admin/campus-location");
+            const campusResp = await apiRequest("/admin/campus-location");
             if (campusResp.ok) {
                 const campusData = await campusResp.json();
                 const el = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
@@ -5476,7 +5476,7 @@
         } catch (_) {}
 
         try {
-            const resp = await fetchWithAuth(url);
+            const resp = await apiRequest(url);
             if (!resp.ok) throw new Error("Failed to load speed alerts");
             const alerts = await resp.json();
 
@@ -5523,7 +5523,7 @@
 
     async function acknowledgeSpeedAlert(alertId) {
         try {
-            const resp = await fetchWithAuth(`/admin/speed-alerts/${alertId}/acknowledge`, { method: "PUT" });
+            const resp = await apiRequest(`/admin/speed-alerts/${alertId}/acknowledge`, { method: "PUT" });
             if (!resp.ok) throw new Error("Failed to acknowledge");
             showToast("Speed alert marked as reviewed", "ok");
             loadSpeedAlerts();
@@ -5555,7 +5555,7 @@
             return;
         }
         try {
-            const resp = await fetchWithAuth(`/admin/speed-limit?${params}`, { method: "PUT" });
+            const resp = await apiRequest(`/admin/speed-limit?${params}`, { method: "PUT" });
             if (!resp.ok) {
                 const data = await resp.json().catch(() => null);
                 throw new Error(data?.detail || "Failed to update speed limits");
@@ -5575,7 +5575,7 @@
     async function loadAnalytics() {
         const days = document.getElementById("analyticsPeriod")?.value || 30;
         try {
-            const resp = await fetchWithAuth(`/admin/analytics/dashboard?days=${days}`);
+            const resp = await apiRequest(`/admin/analytics/dashboard?days=${days}`);
             if (!resp.ok) throw new Error("Failed to load analytics");
             const data = await resp.json();
             const s = data.summary;
@@ -5659,7 +5659,7 @@
         const container = document.getElementById("sosAlertsList");
         if (!container) return;
         try {
-            const resp = await fetchWithAuth(`/admin/sos-alerts?status=${status}`);
+            const resp = await apiRequest(`/admin/sos-alerts?status=${status}`);
             if (!resp.ok) throw new Error("Failed to load SOS alerts");
             const alerts = await resp.json();
             if (!alerts.length) {
@@ -5706,7 +5706,7 @@
         const note = prompt("Resolution note (optional):");
         if (note === null) return;
         try {
-            const resp = await fetchWithAuth(`/admin/sos-alerts/${alertId}/resolve`, {
+            const resp = await apiRequest(`/admin/sos-alerts/${alertId}/resolve`, {
                 method: "PUT",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({note: note || ""}),
@@ -5727,7 +5727,7 @@
         const tripId = document.getElementById("replayTripId")?.value;
         if (!tripId) { showToast("Enter a trip ID", "error"); return; }
         try {
-            const resp = await fetchWithAuth(`/admin/trip-replay/${tripId}`);
+            const resp = await apiRequest(`/admin/trip-replay/${tripId}`);
             if (!resp.ok) {
                 const err = await resp.json().catch(() => ({}));
                 throw new Error(err.detail || "Trip not found");
@@ -5813,7 +5813,7 @@
 
     async function loadFeeSummary() {
         try {
-            const resp = await fetchWithAuth("/admin/fee-summary");
+            const resp = await apiRequest("/admin/fee-summary");
             if (!resp.ok) throw new Error("Failed");
             const d = await resp.json();
             document.getElementById("feeTotalRecords").textContent = d.total_records;
@@ -5828,7 +5828,7 @@
 
     async function loadFeePlans() {
         try {
-            const resp = await fetchWithAuth("/admin/fee-plans");
+            const resp = await apiRequest("/admin/fee-plans");
             if (!resp.ok) throw new Error("Failed");
             const plans = await resp.json();
             const el = document.getElementById("feePlansList");
@@ -5864,7 +5864,7 @@
 
     async function loadComplianceOverview() {
         try {
-            const resp = await fetchWithAuth("/admin/compliance/overview");
+            const resp = await apiRequest("/admin/compliance/overview");
             if (!resp.ok) throw new Error("Failed to load");
             const d = await resp.json();
             document.getElementById("compVehicleDocs").textContent = d.total_vehicle_docs;
@@ -5902,7 +5902,7 @@
         const busId = document.getElementById("compVehicleBusId")?.value;
         if (!busId) { showToast("Enter a bus ID", "error"); return; }
         try {
-            const resp = await fetchWithAuth(`/admin/vehicle-documents/${busId}`);
+            const resp = await apiRequest(`/admin/vehicle-documents/${busId}`);
             if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Not found");
             const docs = await resp.json();
             const el = document.getElementById("vehicleDocsList");
@@ -5930,7 +5930,7 @@
         const amount = prompt("Amount (₹):");
         if (!amount) return;
         const desc = prompt("Description (optional):");
-        fetchWithAuth("/admin/fee-plans", {
+        apiRequest("/admin/fee-plans", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ name, period, amount: parseFloat(amount), description: desc || null })
         }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
@@ -5944,7 +5944,7 @@
         const body = {};
         if (name) body.name = name;
         if (amount) body.amount = parseFloat(amount);
-        fetchWithAuth(`/admin/fee-plans/${planId}`, {
+        apiRequest(`/admin/fee-plans/${planId}`, {
             method: "PUT", headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body)
         }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
@@ -5958,7 +5958,7 @@
         let url = `/admin/student-fees?status=${status}`;
         if (studentId) url += `&student_id=${studentId}`;
         try {
-            const resp = await fetchWithAuth(url);
+            const resp = await apiRequest(url);
             if (!resp.ok) throw new Error("Failed");
             const fees = await resp.json();
             const el = document.getElementById("feeRecordsList");
@@ -6000,7 +6000,7 @@
         const body = { student_id: parseInt(studentId), due_date: dueDate };
         if (amount) body.amount = parseFloat(amount);
         if (planId) body.plan_id = parseInt(planId);
-        fetchWithAuth("/admin/student-fees", {
+        apiRequest("/admin/student-fees", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body)
         }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
@@ -6014,7 +6014,7 @@
         const dueDate = prompt("Due date (YYYY-MM-DD):");
         if (!dueDate) return;
         if (!confirm("This will assign fees to ALL active students. Continue?")) return;
-        fetchWithAuth("/admin/student-fees/bulk", {
+        apiRequest("/admin/student-fees/bulk", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ plan_id: parseInt(planId), due_date: dueDate })
         }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
@@ -6027,7 +6027,7 @@
         if (!paid) return;
         const mode = prompt("Payment mode (UPI, Cash, Bank Transfer, etc.):");
         const receipt = prompt("Receipt number (optional):");
-        fetchWithAuth(`/admin/student-fees/${feeId}/pay`, {
+        apiRequest(`/admin/student-fees/${feeId}/pay`, {
             method: "PUT", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ paid_amount: parseFloat(paid), payment_mode: mode || null, receipt_number: receipt || null })
         }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
@@ -6038,7 +6038,7 @@
     function waiveFee(feeId) {
         const reason = prompt("Reason for waiver:");
         if (!reason) return;
-        fetchWithAuth(`/admin/student-fees/${feeId}/waive`, {
+        apiRequest(`/admin/student-fees/${feeId}/waive`, {
             method: "PUT", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ reason })
         }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
@@ -6053,7 +6053,7 @@
         if (!type) return;
         const num = prompt("Document number (optional):");
         const expires = prompt("Expiry date (YYYY-MM-DD):");
-        fetchWithAuth("/admin/vehicle-documents", {
+        apiRequest("/admin/vehicle-documents", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ bus_id: parseInt(busId), doc_type: type, doc_number: num || null, expires_at: expires || null })
         }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
@@ -6067,7 +6067,7 @@
         const body = {};
         if (expires) body.expires_at = expires;
         if (notes !== null) body.notes = notes;
-        fetchWithAuth(`/admin/vehicle-documents/${docId}`, {
+        apiRequest(`/admin/vehicle-documents/${docId}`, {
             method: "PUT", headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body)
         }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
@@ -6077,7 +6077,7 @@
 
     function deleteVehicleDoc(docId) {
         if (!confirm("Delete this document?")) return;
-        fetchWithAuth(`/admin/vehicle-documents/${docId}`, { method: "DELETE" })
+        apiRequest(`/admin/vehicle-documents/${docId}`, { method: "DELETE" })
             .then(r => { if (!r.ok) throw new Error("Delete failed"); showToast("Deleted", "success"); loadVehicleDocs(); })
             .catch(err => showToast(err.message, "error"));
     }
@@ -6087,7 +6087,7 @@
         const driverId = document.getElementById("compDriverId")?.value;
         if (!driverId) { showToast("Enter a driver ID", "error"); return; }
         try {
-            const resp = await fetchWithAuth(`/admin/driver-documents/${driverId}`);
+            const resp = await apiRequest(`/admin/driver-documents/${driverId}`);
             if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Not found");
             const docs = await resp.json();
             const el = document.getElementById("driverDocsList");
@@ -6111,7 +6111,7 @@
         if (!type) return;
         const num = prompt("Document number (optional):");
         const expires = prompt("Expiry date (YYYY-MM-DD):");
-        fetchWithAuth("/admin/driver-documents", {
+        apiRequest("/admin/driver-documents", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ driver_id: parseInt(driverId), doc_type: type, doc_number: num || null, expires_at: expires || null })
         }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
@@ -6125,7 +6125,7 @@
         const body = {};
         if (expires) body.expires_at = expires;
         if (notes !== null) body.notes = notes;
-        fetchWithAuth(`/admin/driver-documents/${docId}`, {
+        apiRequest(`/admin/driver-documents/${docId}`, {
             method: "PUT", headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body)
         }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
@@ -6137,7 +6137,7 @@
     async function loadChallans() {
         const paid = document.getElementById("compChallanFilter")?.value || "all";
         try {
-            const resp = await fetchWithAuth(`/admin/challans?paid=${paid}`);
+            const resp = await apiRequest(`/admin/challans?paid=${paid}`);
             if (!resp.ok) throw new Error("Failed to load challans");
             const challans = await resp.json();
             const el = document.getElementById("challansList");
@@ -6169,7 +6169,7 @@
         if (!vDate) return;
         const amount = prompt("Fine amount (₹):");
         const challanNo = prompt("Challan number (optional):");
-        fetchWithAuth("/admin/challans", {
+        apiRequest("/admin/challans", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 bus_id: busId ? parseInt(busId) : null, driver_id: driverId ? parseInt(driverId) : null,
@@ -6183,7 +6183,7 @@
 
     function markChallanPaid(challanId) {
         if (!confirm("Mark this challan as paid?")) return;
-        fetchWithAuth(`/admin/challans/${challanId}/pay`, { method: "PUT" })
+        apiRequest(`/admin/challans/${challanId}/pay`, { method: "PUT" })
             .then(r => { if (!r.ok) throw new Error("Failed"); showToast("Marked as paid", "success"); loadChallans(); })
             .catch(err => showToast(err.message, "error"));
     }
