@@ -653,6 +653,9 @@
                 break;
             case "trip-replay":
                 break;
+            case "fees":
+                loadFeeSummary();
+                break;
             case "today-operations":
                 loadTodayOperations();
                 break;
@@ -5791,6 +5794,182 @@
     }
 
     // =========================================================================
+    // 9f. BUS FEE MANAGEMENT
+    // =========================================================================
+
+    function showFeeTab(tab) {
+        document.querySelectorAll(".fee-panel").forEach(p => p.classList.add("hidden"));
+        document.querySelectorAll(".fee-tab").forEach(b => b.classList.remove("active", "kx-btn-primary"));
+        const panelMap = { summary: "feeSummary", plans: "feePlans", records: "feeRecords" };
+        document.getElementById(panelMap[tab])?.classList.remove("hidden");
+        document.querySelector(`.fee-tab[data-ftab="${tab}"]`)?.classList.add("active", "kx-btn-primary");
+        if (tab === "summary") loadFeeSummary();
+        if (tab === "plans") loadFeePlans();
+        if (tab === "records") loadFeeRecords();
+    }
+
+    async function loadFeeSummary() {
+        try {
+            const resp = await fetchWithAuth("/admin/fee-summary");
+            if (!resp.ok) throw new Error("Failed");
+            const d = await resp.json();
+            document.getElementById("feeTotalRecords").textContent = d.total_records;
+            document.getElementById("feePaidCount").textContent = d.paid;
+            document.getElementById("feePendingCount").textContent = d.pending;
+            document.getElementById("feeOverdueCount").textContent = d.overdue;
+            document.getElementById("feeExpected").textContent = "₹" + (d.total_expected || 0).toLocaleString("en-IN");
+            document.getElementById("feeCollected").textContent = "₹" + (d.total_collected || 0).toLocaleString("en-IN");
+            document.getElementById("feeOutstanding").textContent = "₹" + (d.total_outstanding || 0).toLocaleString("en-IN");
+        } catch (err) { showToast(err.message, "error"); }
+    }
+
+    async function loadFeePlans() {
+        try {
+            const resp = await fetchWithAuth("/admin/fee-plans");
+            if (!resp.ok) throw new Error("Failed");
+            const plans = await resp.json();
+            const el = document.getElementById("feePlansList");
+            if (!plans.length) { el.innerHTML = `<p class="text-sm text-ink-muted text-center py-6">No fee plans yet.</p>`; return; }
+            el.innerHTML = plans.map(p => `<div class="kx-card p-3 flex justify-between items-center">
+                <div>
+                    <span class="text-sm font-semibold">${p.name}</span>
+                    <span class="text-xs text-ink-muted ml-2">${p.period}</span>
+                    ${p.description ? `<p class="text-[10px] text-ink-muted">${p.description}</p>` : ""}
+                </div>
+                <div class="text-right">
+                    <p class="text-sm font-bold text-teal-600">₹${(p.amount || 0).toLocaleString("en-IN")}</p>
+                    <span class="text-[10px] ${p.is_active ? 'text-emerald-600' : 'text-ink-muted'}">${p.is_active ? "Active" : "Inactive"}</span>
+                    <button onclick="window.KambusAdmin.editFeePlan(${p.id})" class="text-xs kx-btn py-1 px-2 ml-2">Edit</button>
+                </div>
+            </div>`).join("");
+        } catch (err) { showToast(err.message, "error"); }
+    }
+
+    function showAddFeePlan() {
+        const name = prompt("Plan name (e.g. 'Semester 1 Bus Fee'):");
+        if (!name) return;
+        const period = prompt("Period (monthly, quarterly, semester, annual):");
+        if (!period) return;
+        const amount = prompt("Amount (₹):");
+        if (!amount) return;
+        const desc = prompt("Description (optional):");
+        fetchWithAuth("/admin/fee-plans", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, period, amount: parseFloat(amount), description: desc || null })
+        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
+        .then(() => { showToast("Plan created", "success"); loadFeePlans(); })
+        .catch(err => showToast(err.message, "error"));
+    }
+
+    function editFeePlan(planId) {
+        const name = prompt("New plan name (leave empty to keep):");
+        const amount = prompt("New amount (leave empty to keep):");
+        const body = {};
+        if (name) body.name = name;
+        if (amount) body.amount = parseFloat(amount);
+        fetchWithAuth(`/admin/fee-plans/${planId}`, {
+            method: "PUT", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
+        .then(() => { showToast("Updated", "success"); loadFeePlans(); })
+        .catch(err => showToast(err.message, "error"));
+    }
+
+    async function loadFeeRecords() {
+        const status = document.getElementById("feeStatusFilter")?.value || "all";
+        const studentId = document.getElementById("feeStudentIdFilter")?.value;
+        let url = `/admin/student-fees?status=${status}`;
+        if (studentId) url += `&student_id=${studentId}`;
+        try {
+            const resp = await fetchWithAuth(url);
+            if (!resp.ok) throw new Error("Failed");
+            const fees = await resp.json();
+            const el = document.getElementById("feeRecordsList");
+            if (!fees.length) { el.innerHTML = `<p class="text-sm text-ink-muted text-center py-6">No fee records found.</p>`; return; }
+            el.innerHTML = fees.map(f => {
+                const statusColors = { paid: "emerald", pending: "amber", partial: "blue", overdue: "rose", waived: "gray" };
+                const sc = statusColors[f.status] || "gray";
+                return `<div class="kx-card p-3 border-l-4 border-${sc}-500">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="text-sm font-semibold">${f.student_name || "Student #" + f.student_id}</span>
+                            ${f.roll_number ? `<span class="text-xs text-ink-muted ml-1">${f.roll_number}</span>` : ""}
+                            ${f.plan_name ? `<span class="text-xs text-teal-600 ml-2">${f.plan_name}</span>` : ""}
+                            <p class="text-[11px] text-ink-muted">Due: ${f.due_date || "-"} ${f.is_overdue ? '<span class="text-rose-600 font-bold">OVERDUE</span>' : ""}</p>
+                            ${f.receipt_number ? `<p class="text-[10px] text-ink-muted">Receipt: ${f.receipt_number}</p>` : ""}
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm font-bold">₹${(f.amount || 0).toLocaleString("en-IN")}</p>
+                            <span class="text-[10px] font-semibold uppercase text-${sc}-600">${f.status}</span>
+                            ${f.paid_amount > 0 ? `<p class="text-[10px] text-emerald-600">Paid: ₹${f.paid_amount.toLocaleString("en-IN")}</p>` : ""}
+                            ${f.status !== "paid" && f.status !== "waived" ? `<div class="flex gap-1 mt-1 justify-end">
+                                <button onclick="window.KambusAdmin.recordFeePayment(${f.id}, ${f.amount})" class="text-xs kx-btn py-1 px-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded">Pay</button>
+                                <button onclick="window.KambusAdmin.waiveFee(${f.id})" class="text-xs kx-btn py-1 px-2 text-ink-muted">Waive</button>
+                            </div>` : ""}
+                        </div>
+                    </div>
+                </div>`;
+            }).join("");
+        } catch (err) { showToast(err.message, "error"); }
+    }
+
+    function showAssignFee() {
+        const studentId = prompt("Student ID:");
+        if (!studentId) return;
+        const dueDate = prompt("Due date (YYYY-MM-DD):");
+        if (!dueDate) return;
+        const amount = prompt("Amount (₹) — leave empty to use plan amount:");
+        const planId = prompt("Plan ID (optional — from Fee Plans tab):");
+        const body = { student_id: parseInt(studentId), due_date: dueDate };
+        if (amount) body.amount = parseFloat(amount);
+        if (planId) body.plan_id = parseInt(planId);
+        fetchWithAuth("/admin/student-fees", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
+        .then(() => { showToast("Fee assigned", "success"); loadFeeRecords(); })
+        .catch(err => showToast(err.message, "error"));
+    }
+
+    function showBulkAssignFee() {
+        const planId = prompt("Plan ID (from Fee Plans tab):");
+        if (!planId) return;
+        const dueDate = prompt("Due date (YYYY-MM-DD):");
+        if (!dueDate) return;
+        if (!confirm("This will assign fees to ALL active students. Continue?")) return;
+        fetchWithAuth("/admin/student-fees/bulk", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ plan_id: parseInt(planId), due_date: dueDate })
+        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
+        .then(d => { showToast(`Created ${d.created} fee records for ${d.total_students} students`, "success"); loadFeeRecords(); })
+        .catch(err => showToast(err.message, "error"));
+    }
+
+    function recordFeePayment(feeId, amount) {
+        const paid = prompt(`Payment amount (₹${amount}):`, amount);
+        if (!paid) return;
+        const mode = prompt("Payment mode (UPI, Cash, Bank Transfer, etc.):");
+        const receipt = prompt("Receipt number (optional):");
+        fetchWithAuth(`/admin/student-fees/${feeId}/pay`, {
+            method: "PUT", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ paid_amount: parseFloat(paid), payment_mode: mode || null, receipt_number: receipt || null })
+        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
+        .then(() => { showToast("Payment recorded", "success"); loadFeeRecords(); })
+        .catch(err => showToast(err.message, "error"));
+    }
+
+    function waiveFee(feeId) {
+        const reason = prompt("Reason for waiver:");
+        if (!reason) return;
+        fetchWithAuth(`/admin/student-fees/${feeId}/waive`, {
+            method: "PUT", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reason })
+        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
+        .then(() => { showToast("Fee waived", "success"); loadFeeRecords(); })
+        .catch(err => showToast(err.message, "error"));
+    }
+
+    // =========================================================================
     // 10. TODAY'S OPERATIONS
     // =========================================================================
 
@@ -7472,7 +7651,17 @@
         loadAnalytics,
         loadSOSAlerts,
         resolveSOSAlert,
-        loadTripReplay
+        loadTripReplay,
+        showFeeTab,
+        loadFeeSummary,
+        loadFeePlans,
+        showAddFeePlan,
+        editFeePlan,
+        loadFeeRecords,
+        showAssignFee,
+        showBulkAssignFee,
+        recordFeePayment,
+        waiveFee
     };
 
 })();

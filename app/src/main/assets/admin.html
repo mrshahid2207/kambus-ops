@@ -859,6 +859,9 @@
                 <button type="button" data-section="trip-replay" onclick="window.KambusAdmin.showSection('trip-replay')" class="admin-nav-btn">
                     <svg class="w-4 h-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> <span>Trip Replay</span>
                 </button>
+                <button type="button" data-section="fees" onclick="window.KambusAdmin.showSection('fees')" class="admin-nav-btn">
+                    <svg class="w-4 h-4 shrink-0 text-teal-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"/></svg> <span>Bus Fees</span>
+                </button>
 
                 <div id="superAdminNavGroup" class="hidden">
                     <p class="sidebar-section-title">Super Admin</p>
@@ -1843,6 +1846,63 @@
                 <div id="replaySpeedChart" class="hidden kx-card p-4">
                     <h3 class="text-sm font-semibold text-navy mb-2">Speed Over Time</h3>
                     <div id="replaySpeedBars" class="h-48 flex items-end gap-0.5 overflow-x-auto"></div>
+                </div>
+            </section>
+
+            <!-- SECTION: BUS FEES -->
+            <section id="section-fees" class="admin-section space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Bus Fee Management</h2>
+                        <p class="text-xs text-ink-muted">Create fee plans, assign to students, track payments.</p>
+                    </div>
+                    <div class="flex gap-2 flex-wrap">
+                        <button onclick="window.KambusAdmin.showFeeTab('summary')" class="fee-tab kx-btn text-xs py-1.5 px-3 active kx-btn-primary" data-ftab="summary">Summary</button>
+                        <button onclick="window.KambusAdmin.showFeeTab('plans')" class="fee-tab kx-btn text-xs py-1.5 px-3" data-ftab="plans">Fee Plans</button>
+                        <button onclick="window.KambusAdmin.showFeeTab('records')" class="fee-tab kx-btn text-xs py-1.5 px-3" data-ftab="records">Fee Records</button>
+                    </div>
+                </div>
+
+                <!-- Summary Tab -->
+                <div id="feeSummary" class="fee-panel space-y-4">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="kx-card p-4 text-center"><p class="text-2xl font-bold text-navy" id="feeTotalRecords">-</p><p class="text-[10px] text-ink-muted uppercase">Total Records</p></div>
+                        <div class="kx-card p-4 text-center"><p class="text-2xl font-bold text-emerald-600" id="feePaidCount">-</p><p class="text-[10px] text-ink-muted uppercase">Paid</p></div>
+                        <div class="kx-card p-4 text-center"><p class="text-2xl font-bold text-amber-600" id="feePendingCount">-</p><p class="text-[10px] text-ink-muted uppercase">Pending</p></div>
+                        <div class="kx-card p-4 text-center"><p class="text-2xl font-bold text-rose-600" id="feeOverdueCount">-</p><p class="text-[10px] text-ink-muted uppercase">Overdue</p></div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="kx-card p-4 text-center"><p class="text-lg font-bold text-navy" id="feeExpected">-</p><p class="text-[10px] text-ink-muted uppercase">Expected</p></div>
+                        <div class="kx-card p-4 text-center"><p class="text-lg font-bold text-emerald-600" id="feeCollected">-</p><p class="text-[10px] text-ink-muted uppercase">Collected</p></div>
+                        <div class="kx-card p-4 text-center"><p class="text-lg font-bold text-rose-600" id="feeOutstanding">-</p><p class="text-[10px] text-ink-muted uppercase">Outstanding</p></div>
+                    </div>
+                </div>
+
+                <!-- Fee Plans Tab -->
+                <div id="feePlans" class="fee-panel hidden space-y-4">
+                    <div class="flex justify-end">
+                        <button onclick="window.KambusAdmin.showAddFeePlan()" class="kx-btn py-2 px-4 text-sm bg-teal-600 text-white hover:bg-teal-700 rounded">+ New Plan</button>
+                    </div>
+                    <div id="feePlansList" class="space-y-2"></div>
+                </div>
+
+                <!-- Fee Records Tab -->
+                <div id="feeRecords" class="fee-panel hidden space-y-4">
+                    <div class="flex flex-col sm:flex-row gap-3 items-end">
+                        <select id="feeStatusFilter" onchange="window.KambusAdmin.loadFeeRecords()" class="kx-input text-xs py-1.5 px-3">
+                            <option value="all">All</option>
+                            <option value="pending">Pending</option>
+                            <option value="paid">Paid</option>
+                            <option value="partial">Partial</option>
+                            <option value="overdue">Overdue</option>
+                            <option value="waived">Waived</option>
+                        </select>
+                        <input type="number" id="feeStudentIdFilter" class="kx-input text-xs py-1.5 px-3" placeholder="Student ID (optional)">
+                        <button onclick="window.KambusAdmin.loadFeeRecords()" class="kx-btn kx-btn-primary py-1.5 px-3 text-xs">Filter</button>
+                        <button onclick="window.KambusAdmin.showAssignFee()" class="kx-btn py-1.5 px-3 text-xs bg-teal-600 text-white hover:bg-teal-700 rounded">+ Assign Fee</button>
+                        <button onclick="window.KambusAdmin.showBulkAssignFee()" class="kx-btn py-1.5 px-3 text-xs bg-indigo-600 text-white hover:bg-indigo-700 rounded">Bulk Assign</button>
+                    </div>
+                    <div id="feeRecordsList" class="space-y-2"></div>
                 </div>
             </section>
 
