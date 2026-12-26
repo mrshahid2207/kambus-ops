@@ -1880,6 +1880,10 @@
                         <div class="kx-card p-4 text-center"><p class="text-lg font-bold text-emerald-600" id="feeCollected">-</p><p class="text-[10px] text-ink-muted uppercase">Collected</p></div>
                         <div class="kx-card p-4 text-center"><p class="text-lg font-bold text-rose-600" id="feeOutstanding">-</p><p class="text-[10px] text-ink-muted uppercase">Outstanding</p></div>
                     </div>
+                    <div id="feeWithoutRow" class="hidden kx-card p-3 flex items-center justify-between gap-3 border-l-4 border-amber-500">
+                        <p id="feeWithoutText" class="text-sm font-semibold text-navy"></p>
+                        <button type="button" onclick="window.KambusAdmin.showStudentsWithoutFee()" class="kx-btn text-xs py-1.5 px-3 shrink-0">See who</button>
+                    </div>
                 </div>
 
                 <!-- Fee Plans Tab -->
@@ -1900,6 +1904,7 @@
                             <option value="partial">Partial</option>
                             <option value="overdue">Overdue</option>
                             <option value="waived">Waived</option>
+                            <option value="none">No fee yet</option>
                         </select>
                         <input type="search" id="feeStudentSearch" onchange="window.KambusAdmin.loadFeeRecords()" class="kx-input text-xs py-1.5 px-3" placeholder="Name or roll number" aria-label="Search name or roll number">
                         <button onclick="window.KambusAdmin.loadFeeRecords()" class="kx-btn kx-btn-primary py-1.5 px-3 text-xs">Filter</button>
@@ -2378,6 +2383,14 @@
                     <label class="block font-semibold text-navy mb-1">Assign Stop (Optional)</label>
                     <select name="stop_id" class="w-full p-2.5 border border-line rounded stop-select-dropdown"></select>
                 </div>
+                <div>
+                    <label class="block font-semibold text-navy mb-1" for="addStudentFeePlan">Bus Fee (Optional)</label>
+                    <select name="fee_plan_id" id="addStudentFeePlan" onchange="window.KambusAdmin.toggleStudentFeeDate()" class="w-full p-2.5 border border-line rounded"></select>
+                </div>
+                <div id="addStudentFeeDateRow" class="hidden">
+                    <label class="block font-semibold text-navy mb-1" for="addStudentFeeDate">Fee Due Date</label>
+                    <input type="date" name="fee_due_date" id="addStudentFeeDate" class="w-full p-2.5 border border-line rounded">
+                </div>
                 <div class="pt-3 flex gap-2">
                     <button type="button" onclick="document.getElementById('addStudentModal').classList.add('hidden')" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Cancel</button>
                     <button type="submit" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow">Create Student</button>
@@ -2426,7 +2439,10 @@
                     <label class="block font-semibold text-navy mb-1">New Password <span class="text-ink-muted font-normal">(Leave blank to keep unchanged)</span></label>
                     <input type="password" name="password" id="editStudentPassword" placeholder="••••••••" class="w-full p-2.5 border border-line rounded">
                 </div>
-                <p class="text-[11px] text-ink-muted">Bus and stop are changed with the Assign button.</p>
+                <div class="flex items-center justify-between gap-3">
+                    <p class="text-[11px] text-ink-muted">Bus and stop are changed with the Assign button.</p>
+                    <button type="button" onclick="window.KambusAdmin.openFeesFromEdit()" class="btn-secondary shrink-0" style="padding: 4px 10px; font-size: 11px;">Open fees</button>
+                </div>
                 <div class="pt-3 flex gap-2">
                     <button type="button" onclick="document.getElementById('editStudentModal').classList.add('hidden')" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Cancel</button>
                     <button type="submit" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow">Save Changes</button>
@@ -3273,6 +3289,28 @@
     <script src="kambus-auth.js"></script>
     <script src="kambus-ui.js"></script>
     <script src="notification-center.js"></script>
+    <!-- ONE STUDENT'S FEES (the short forms open on top of it) -->
+    <div id="studentFeesModal" data-modal="true" role="dialog" aria-modal="true" aria-labelledby="studentFeesTitle" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="kx-modal-window max-w-md w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="p-5 bg-bg border-b border-slate-100 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <h3 id="studentFeesTitle" class="text-base font-semibold text-navy"></h3>
+                    <p id="studentFeesRoll" class="text-xs font-mono text-ink-muted"></p>
+                </div>
+                <button type="button" aria-label="Close" onclick="window.KambusAdmin.closeStudentFees()" class="text-ink-muted hover:text-ink">
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-3">
+                <div class="flex items-center justify-between gap-3">
+                    <p id="studentFeesTotal" class="text-sm font-semibold text-navy"></p>
+                    <button type="button" onclick="window.KambusAdmin.assignFeeToOpenStudent()" class="kx-btn py-1.5 px-3 text-xs bg-teal-600 text-white hover:bg-teal-700 rounded shrink-0">+ Assign fee</button>
+                </div>
+                <div id="studentFeesList" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
     <!-- Short forms: fees, documents, challans (openQuickForm in admin.js) -->
     <div id="quickFormModal" data-modal="true" role="dialog" aria-modal="true" aria-labelledby="quickFormTitle" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
         <div class="kx-modal-window max-w-md w-full p-6">
