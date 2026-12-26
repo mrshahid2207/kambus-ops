@@ -31,7 +31,7 @@ function world(answers) {
             return typeof answer === 'function' ? answer(options) : answer;
         },
     });
-    vm.runInContext(cut('let feePay = null;', '// ── Online payments: the college'), ctx);
+    vm.runInContext(cut('let feePay = null;', '// ── Online payments, for the KAMBUS team'), ctx);
     return { ctx, elements, calls, toasts, body: () => elements.feePayBody.innerHTML, tick: async () => { timers.splice(0).forEach(run => run()); await settled(); await settled(); } };
 }
 
@@ -88,7 +88,7 @@ test('a code that arrives after the window was closed is ended too', async () =>
     assert.ok(w.calls.includes('POST /admin/fee-payments/9/cancel'));
 });
 
-test('without Razorpay the office can still take cash', async () => {
+test('a college without QR payments can still take cash', async () => {
     const w = world({ '/admin/payment-settings': { ready: false } });
     await w.ctx.openFeePayment(1);
     assert.doesNotMatch(w.body(), /Show QR code/);
@@ -100,4 +100,20 @@ test('without Razorpay the office can still take cash', async () => {
 test('the cash form opens above the payment window', () => {
     assert.ok(HTML.indexOf('id="studentFeesModal"') < HTML.indexOf('id="feePayModal"'));
     assert.ok(HTML.indexOf('id="feePayModal"') < HTML.indexOf('id="quickFormModal"'));
+});
+
+test('only the KAMBUS team sees the account and the shares', () => {
+    assert.match(HTML, /class="[^"]*\bhidden\b[^"]*" data-ftab="online"/);
+    for (const superAdmin of [true, false]) {
+        let hidden;
+        const none = { classList: { add() {}, remove() {} } };
+        const ctx = vm.createContext({
+            isPlatformSuperAdmin: () => superAdmin, loadFeeRecords() {},
+            document: { querySelectorAll: () => [], getElementById: () => none,
+                querySelector: q => q.includes('online') ? { classList: { toggle: (_, on) => { hidden = on; } } } : none },
+        });
+        vm.runInContext(cut('function showFeeTab', 'function reloadFees'), ctx);
+        ctx.showFeeTab('records');
+        assert.equal(hidden, !superAdmin);
+    }
 });

@@ -5964,6 +5964,7 @@
     let feeRecordsRequest = 0;
 
     function showFeeTab(tab) {
+        document.querySelector('.fee-tab[data-ftab="online"]')?.classList.toggle("hidden", !isPlatformSuperAdmin());
         document.querySelectorAll(".fee-panel").forEach(p => p.classList.add("hidden"));
         document.querySelectorAll(".fee-tab").forEach(b => b.classList.remove("active", "kx-btn-primary"));
         const panelMap = { summary: "feeSummary", plans: "feePlans", records: "feeRecords", online: "feeOnline" };
@@ -5972,12 +5973,13 @@
         if (tab === "summary") loadFeeSummary();
         if (tab === "plans") loadFeePlans();
         if (tab === "records") loadFeeRecords();
-        if (tab === "online") loadPaymentSettings();
+        if (tab === "online") loadOnlinePayments();
     }
 
     function reloadFees() {
         const open = document.querySelector(".fee-tab.active")?.dataset.ftab || "summary";
-        showFeeTab(open);
+        // The other tabs belong to one college; without one chosen, the KAMBUS team starts here.
+        showFeeTab(isPlatformSuperAdmin() && !getSelectedCampusId() ? "online" : open);
     }
 
     // After a change: whatever shows fees now.
@@ -6323,7 +6325,7 @@
             </div>
             <p id="feePayError" role="alert" class="hidden text-xs text-rose-600 font-semibold"></p>
             ${online ? `<button type="submit" id="feePayShowQr" class="w-full py-3 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow text-sm">Show QR code</button>`
-                : `<p class="text-xs text-ink-muted">${settings ? 'To take payments by QR code, set it up under <button type="button" onclick="window.KambusAdmin.openPaymentSettings()" class="underline font-semibold">Online payments</button>.' : "Couldn’t check online payment. Cash still works."}</p>`}
+                : `<p class="text-xs text-ink-muted">${settings ? "KAMBUS has not switched on QR code payments for this college yet." : "Couldn’t check online payment. Cash still works."}</p>`}
             <div class="flex gap-2 text-xs">
                 <button type="button" onclick="window.KambusAdmin.recordOpenFeePayment()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Cash or other</button>
                 <button type="button" onclick="window.KambusAdmin.closeFeePayment()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Pay later</button>
@@ -6492,62 +6494,191 @@
         });
     }
 
-    // ── Online payments: the college's own Razorpay account ──
+    // ── Online payments, for the KAMBUS team: its Razorpay account, and what each college gets ──
 
-    let paymentSettings = null;
+    let paymentAccount = null;
+    let collegePayments = [];
+    let openCollege = null;  // the college whose money window is open
 
-    async function loadPaymentSettings() {
+    const shareWords = c => c.share_percent ? `${c.share_percent}% of each payment` : c.share_fixed ? `${rupees(c.share_fixed)} of each fee` : "Nothing";
+    const moneyRow = (label, value, strong = false) => `<div class="flex justify-between gap-3 text-sm"><span class="text-ink-muted">${label}</span><span class="${strong ? "font-bold" : "font-semibold"} text-navy text-right break-all">${value}</span></div>`;
+
+    async function loadOnlinePayments() {
         const el = document.getElementById("feeOnline");
         try {
-            const s = paymentSettings = await apiRequest("/admin/payment-settings");
-            const row = (label, value) => `<div class="flex justify-between gap-3 text-sm"><span class="text-ink-muted">${label}</span><span class="font-semibold text-navy text-right break-all">${value}</span></div>`;
-            el.innerHTML = `<div class="kx-card p-4 space-y-3 border-l-4 ${s.ready ? "border-emerald-500" : "border-amber-500"}">
-                <p class="text-sm font-semibold text-navy">${s.ready ? (s.is_test ? "On, in test mode: no real money is paid" : "On: parents can pay by scanning a QR code") : s.key_id ? (s.has_key_secret ? "Switched off" : "The saved keys can’t be read any more. Enter them again.") : "Not set up yet"}</p>
-                ${row("Razorpay Key ID", escapeHtml(s.key_id || "-"))}
-                ${row("Webhook secret", s.has_webhook_secret ? "Saved" : "Not set")}
-                ${row("Smallest part payment", s.min_part_amount ? rupees(s.min_part_amount) : "Any amount")}
-                <button type="button" onclick="window.KambusAdmin.editPaymentSettings()" class="w-full py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow text-xs">${s.key_id ? "Change" : "Set up"}</button>
-            </div>
-            <div class="kx-card p-4 space-y-2 text-xs text-ink-muted">
-                <p class="text-sm font-semibold text-navy">How to set it up</p>
-                <p>1. In the Razorpay dashboard, open Account &amp; Settings, then API Keys, and make a key. The money goes to that account.</p>
-                <p>2. Tap “${s.key_id ? "Change" : "Set up"}” here and enter the Key ID and Key Secret. Never send them in a message.</p>
-                <p>3. In Razorpay, open Webhooks and add the address below with the events qr_code.credited and refund.processed. Make up a long secret and enter the same one here. It lets KAMBUS hear of late payments and refunds.</p>
-                <p class="font-mono text-navy break-all select-all">${escapeHtml(s.webhook_url)}</p>
-            </div>`;
+            const [account, colleges] = await Promise.all([apiRequest("/super-admin/payment-account"), apiRequest("/super-admin/college-payments")]);
+            paymentAccount = account;
+            collegePayments = colleges;
+            el.innerHTML = accountCard(account) + colleges.map(collegePaymentCard).join("");
         } catch (err) { showLoadError(el, err); }
     }
 
+    function accountCard(a) {
+        const state = a.ready ? (a.is_test ? "Connected in test mode: no real money is paid" : "Connected") : a.key_id ? "The saved keys can’t be read any more. Enter them again." : "Not connected yet";
+        return `<div class="kx-card p-4 space-y-3 border-l-4 ${a.ready ? "border-emerald-500" : "border-amber-500"}">
+            <div><p class="text-sm font-semibold text-navy">KAMBUS’s Razorpay account</p><p class="text-xs text-ink-muted">${state}. Every online bus fee arrives here.</p></div>
+            ${moneyRow("Key ID", escapeHtml(a.key_id || "-"))}
+            ${moneyRow("Webhook secret", a.has_webhook_secret ? "Saved" : "Not set")}
+            <button type="button" onclick="window.KambusAdmin.editPaymentAccount()" class="w-full py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow text-xs">${a.key_id ? "Change" : "Connect"}</button>
+            <details class="text-xs text-ink-muted"${a.ready ? "" : " open"}><summary class="font-semibold text-navy">How to connect it</summary>
+                <div class="space-y-2 pt-2">
+                    <p>1. In the Razorpay dashboard, open Account &amp; Settings, then API Keys, and make a key.</p>
+                    <p>2. Enter the Key ID and Key Secret here. Never send them in a message.</p>
+                    <p>3. In Razorpay, open Webhooks and add the address below with the events qr_code.credited and refund.processed. Make up a long secret and enter the same one here. It lets KAMBUS hear of late payments and refunds.</p>
+                    <p class="font-mono text-navy break-all select-all">${escapeHtml(a.webhook_url)}</p>
+                </div>
+            </details>
+        </div>`;
+    }
+
+    function collegePaymentCard(c) {
+        return `<div class="kx-card p-4 flex items-center justify-between gap-3 border-l-4 ${c.enabled ? "border-emerald-500" : "border-slate-300"}">
+            <div class="min-w-0">
+                <p class="text-sm font-semibold text-navy">${escapeHtml(c.name)}</p>
+                <p class="text-xs text-ink-muted">QR code payments ${c.enabled ? "on" : "off"} · KAMBUS keeps: ${shareWords(c)}</p>
+                <p class="text-xs text-ink-muted">Received ${rupees(c.online)} · Sent to the college ${rupees(c.sent)}</p>
+                ${c.to_send > 0 ? `<p class="text-xs font-semibold text-amber-600">${rupees(c.to_send)} still to send</p>` : ""}
+            </div>
+            <button type="button" onclick="window.KambusAdmin.openCollegeMoney(${idArg(c.campus_id)})" class="kx-btn text-xs py-1.5 px-3 shrink-0">Open</button>
+        </div>`;
+    }
+
     function openPaymentSettings() {
-        closeFeePayment();
-        closeStudentFees();
         showSection("fees");
         showFeeTab("online");
     }
 
-    function editPaymentSettings() {
-        const s = paymentSettings;
-        if (!s) return;
-        const keep = saved => saved ? "Saved. Leave empty to keep it." : "";
+    function editPaymentAccount() {
+        const a = paymentAccount;
+        if (!a) return;
         openQuickForm({
-            title: "Online payments",
+            title: "KAMBUS’s Razorpay account",
             fields: [
-                { name: "enabled", label: "QR code payments", type: "select", required: true, value: String(s.enabled || !s.key_id), options: [{ value: "true", label: "On" }, { value: "false", label: "Off" }] },
-                { name: "key_id", label: "Razorpay Key ID", required: true, value: s.key_id, maxlength: 60, hint: "Starts with rzp_live_, or rzp_test_ for trying it out." },
-                { name: "key_secret", label: "Razorpay Key Secret", type: "password", required: !s.has_key_secret, maxlength: 200, hint: keep(s.has_key_secret) },
-                { name: "webhook_secret", label: "Webhook secret", type: "password", maxlength: 200, hint: keep(s.has_webhook_secret) || "At least 12 characters, the same as in Razorpay." },
-                { name: "min_part_amount", label: "Smallest part payment (₹)", type: "number", value: s.min_part_amount, hint: "Leave empty to allow any amount." },
+                { name: "key_id", label: "Key ID", required: true, value: a.key_id, maxlength: 60, hint: "Starts with rzp_live_, or rzp_test_ for trying it out." },
+                { name: "key_secret", label: "Key Secret", type: "password", required: !a.ready, maxlength: 200, hint: a.ready ? "Saved. Leave empty to keep it." : "" },
+                { name: "webhook_secret", label: "Webhook secret", type: "password", maxlength: 200, hint: a.has_webhook_secret ? "Saved. Leave empty to keep it." : "At least 12 characters, the same as in Razorpay." },
             ],
             onSubmit: async v => {
-                const body = { enabled: v.enabled === "true", key_id: v.key_id, min_part_amount: v.min_part_amount ? Number(v.min_part_amount) : null };
-                if (v.key_secret) body.key_secret = v.key_secret;
-                if (v.webhook_secret) body.webhook_secret = v.webhook_secret;
-                await apiRequest("/admin/payment-settings", { method: "PUT", body });
-                showToast("success", "Saved", "Online payment settings were saved.");
-                loadPaymentSettings();
+                const body = Object.fromEntries(Object.entries(v).filter(([, value]) => value));
+                await apiRequest("/super-admin/payment-account", { method: "PUT", body });
+                showToast("success", "Saved", "The Razorpay account is connected.");
+                loadOnlinePayments();
             },
         });
         document.querySelectorAll('#quickForm input[type="password"]').forEach(input => { input.autocomplete = "new-password"; });
+    }
+
+    async function openCollegeMoney(campusId) {
+        const college = collegePayments.find(c => c.campus_id === campusId);
+        if (!college) return;
+        openCollege = college;
+        document.getElementById("collegeMoneyTitle").textContent = college.name;
+        document.getElementById("collegeMoneyBody").innerHTML = emptyLine("Loading…");
+        document.getElementById("collegeMoneyModal").classList.remove("hidden");
+        lockScroll();
+        try {
+            const fresh = await apiRequest(`/super-admin/college-payments/${campusId}`);
+            if (openCollege?.campus_id === campusId) drawCollegeMoney(fresh);
+        } catch (err) { if (openCollege?.campus_id === campusId) showLoadError(document.getElementById("collegeMoneyBody"), err); }
+    }
+
+    function drawCollegeMoney(c) {
+        openCollege = c;
+        const payout = p => `<div class="flex items-center justify-between gap-3 text-xs py-2 border-t border-line">
+            <div class="min-w-0"><p class="font-semibold text-navy">${rupees(p.amount)} <span class="font-normal text-ink-muted">${escapeHtml(p.paid_on)}</span></p>
+                <p class="font-mono text-ink-muted break-all">${p.status === "sent" ? escapeHtml(p.reference || "") : "Razorpay has not answered yet"}${p.by_razorpay ? " · by Razorpay" : ""}</p></div>
+            ${p.by_razorpay ? "" : `<button type="button" onclick="window.KambusAdmin.removeCollegePayout(${idArg(p.id)})" class="kx-btn text-xs py-1 px-2 text-ink-muted shrink-0">Remove</button>`}
+        </div>`;
+        document.getElementById("collegeMoneyBody").innerHTML = `
+            ${paymentAccount?.is_test ? '<p class="text-xs font-semibold text-amber-600">Test mode: these are test payments, no real money.</p>' : ""}
+            <div class="space-y-2">
+                ${moneyRow("Received online", rupees(c.online))}
+                ${moneyRow(`KAMBUS’s share (${shareWords(c)})`, rupees(c.kambus_share))}
+                ${moneyRow("The college’s part", rupees(c.college_part))}
+                ${moneyRow("Already sent", rupees(c.sent + c.sending))}
+                <div class="pt-2 border-t border-line">${moneyRow(c.to_send < 0 ? "Sent too much (after a refund)" : "Still to send", rupees(Math.abs(c.to_send)), true)}</div>
+            </div>
+            <p class="text-[11px] text-ink-muted">Razorpay’s charges so far: ${rupees(c.gateway_fees)}, paid from KAMBUS’s share.${c.cash > 0 ? ` The college’s office also took ${rupees(c.cash)} in cash, of which ${rupees(c.cash_kambus_share)} is KAMBUS’s share. Settle that with the college; it is not counted above.` : ""}</p>
+            <div class="flex gap-2 text-xs">
+                <button type="button" onclick="window.KambusAdmin.editCollegeAgreement()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Settings</button>
+                ${c.linked_account && c.to_send > 0 ? '<button type="button" id="collegeSendNow" onclick="window.KambusAdmin.sendCollegeMoney()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Send by Razorpay</button>' : ""}
+                ${c.to_send > 0 ? '<button type="button" onclick="window.KambusAdmin.recordCollegePayout()" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow">I sent money</button>' : ""}
+            </div>
+            <div><p class="text-xs font-semibold text-navy pb-1">Sent to the college</p>${c.payouts.length ? c.payouts.map(payout).join("") : '<p class="text-xs text-ink-muted">Nothing yet.</p>'}</div>`;
+    }
+
+    function closeCollegeMoney() {
+        openCollege = null;
+        document.getElementById("collegeMoneyModal")?.classList.add("hidden");
+        unlockScroll();
+    }
+
+    function editCollegeAgreement() {
+        const c = openCollege;
+        const kind = c.share_fixed ? "fixed" : c.share_percent || !c.enabled ? "percent" : "none";
+        openQuickForm({
+            title: `Online payments of ${c.name}`,
+            fields: [
+                { name: "enabled", label: "QR code payments", type: "select", required: true, value: String(c.enabled), options: [{ value: "true", label: "On" }, { value: "false", label: "Off" }] },
+                { name: "kind", label: "KAMBUS keeps", type: "select", required: true, value: kind, options: [
+                    { value: "percent", label: "A percentage of each payment" }, { value: "fixed", label: "A fixed amount (₹) of each student’s fee" }, { value: "none", label: "Nothing" }] },
+                { name: "share", label: "How much (% or ₹)", type: "number", value: c.share_percent || c.share_fixed, hint: "Counts for payments from now on. A fixed amount is taken from the first payments of a fee." },
+                { name: "min_part_amount", label: "Smallest part payment (₹)", type: "number", value: c.min_part_amount, hint: "Leave empty to allow any amount." },
+                { name: "linked_account", label: "Razorpay Route account of the college", value: c.linked_account, maxlength: 60, hint: "Starts with acc_. With it, Razorpay sends the college’s part by itself. Leave empty if you send it by bank transfer." },
+            ],
+            onSubmit: async v => {
+                if (v.kind !== "none" && !v.share) throw new Error("Enter how much KAMBUS keeps.");
+                const fresh = await apiRequest(`/super-admin/college-payments/${c.campus_id}`, { method: "PUT", body: {
+                    enabled: v.enabled === "true", no_share: v.kind === "none",
+                    share_percent: v.kind === "percent" ? Number(v.share) : null, share_fixed: v.kind === "fixed" ? Number(v.share) : null,
+                    min_part_amount: v.min_part_amount ? Number(v.min_part_amount) : null, linked_account: v.linked_account,
+                } });
+                collegeMoneyChanged(fresh);
+            },
+        });
+    }
+
+    function collegeMoneyChanged(fresh) {
+        if (openCollege?.campus_id === fresh.campus_id) drawCollegeMoney(fresh);
+        loadOnlinePayments();
+    }
+
+    function recordCollegePayout() {
+        const c = openCollege;
+        openQuickForm({
+            title: `Money sent to ${c.name}`,
+            submitLabel: "Write down",
+            fields: [
+                { name: "amount", label: "Amount sent (₹)", type: "number", required: true, value: c.to_send, max: c.to_send, hint: "This only writes down a bank transfer you already made. It does not move money." },
+                { name: "reference", label: "Bank reference (UTR)", required: true, maxlength: 100 },
+                { name: "paid_on", label: "Date (today if empty)", type: "date" },
+            ],
+            onSubmit: async v => collegeMoneyChanged(await apiRequest(`/super-admin/college-payments/${c.campus_id}/payouts`, { method: "POST", body: { ...v, amount: Number(v.amount) } })),
+        });
+    }
+
+    async function removeCollegePayout(payoutId) {
+        const c = openCollege;
+        if (!await confirm("Remove this transfer from the list? Only do this if it was written down by mistake.")) return;
+        try {
+            collegeMoneyChanged(await apiRequest(`/super-admin/college-payments/${c.campus_id}/payouts/${payoutId}`, { method: "DELETE" }));
+        } catch (err) { showToast("error", "Not removed", err.message); }
+    }
+
+    async function sendCollegeMoney() {
+        const c = openCollege;
+        if (!await confirm(`Send ${rupees(c.to_send)} from KAMBUS’s Razorpay account to ${c.name}?`)) return;
+        const button = document.getElementById("collegeSendNow");
+        if (button) button.disabled = true;
+        try {
+            const fresh = await apiRequest(`/super-admin/college-payments/${c.campus_id}/send`, { method: "POST" });
+            if (fresh.problem) showToast("error", "Not everything was sent", fresh.problem);
+            else showToast("success", "Sent", `${fresh.sent_now} payments were passed on to ${c.name}.`);
+            collegeMoneyChanged(fresh);
+        } catch (err) {
+            if (button) button.disabled = false;
+            showToast("error", "Not sent", err.message);
+        }
     }
 
     function waiveFee(feeId) {
@@ -8547,8 +8678,13 @@
         closeFeePayment,
         cancelFeeQr,
         feeQrMissing,
-        openPaymentSettings,
-        editPaymentSettings,
+        editPaymentAccount,
+        openCollegeMoney,
+        closeCollegeMoney,
+        editCollegeAgreement,
+        recordCollegePayout,
+        removeCollegePayout,
+        sendCollegeMoney,
         waiveFee,
         editFee,
         assignFeeTo,
