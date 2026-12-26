@@ -867,6 +867,8 @@
         document.getElementById("addStudentFeeDateRow")?.classList.toggle("hidden", !chosen);
         const due = document.getElementById("addStudentFeeDate");
         if (due) due.required = chosen;
+        const submit = document.getElementById("addStudentSubmit");
+        if (submit) submit.textContent = chosen ? "Create and go to payment" : "Create Student";
     }
 
     async function openAddStudentModal() {
@@ -2094,7 +2096,7 @@
         const feePlanId = form.fee_plan_id.value;
 
         try {
-            await apiRequest("/admin/students", {
+            const created = await apiRequest("/admin/students", {
                 method: "POST",
                 body: {
                     name,
@@ -2108,9 +2110,14 @@
                     ...(feePlanId ? { fee_plan_id: Number(feePlanId), fee_due_date: form.fee_due_date.value } : {})
                 }
             });
-            showToast("success", "Student Created", `Student ${rollNumber} created${feePlanId ? " with their bus fee" : ""}.`);
             document.getElementById("addStudentModal")?.classList.add("hidden");
             form.reset();
+            if (created.fee) {
+                feesById.set(created.fee.id, created.fee);
+                openFeePayment(created.fee.id, true);
+            } else {
+                showToast("success", "Student Created", `Student ${rollNumber} created.`);
+            }
             loadStudents();
             loadDashboard();
         } catch (e) {
@@ -5959,12 +5966,13 @@
     function showFeeTab(tab) {
         document.querySelectorAll(".fee-panel").forEach(p => p.classList.add("hidden"));
         document.querySelectorAll(".fee-tab").forEach(b => b.classList.remove("active", "kx-btn-primary"));
-        const panelMap = { summary: "feeSummary", plans: "feePlans", records: "feeRecords" };
+        const panelMap = { summary: "feeSummary", plans: "feePlans", records: "feeRecords", online: "feeOnline" };
         document.getElementById(panelMap[tab])?.classList.remove("hidden");
         document.querySelector(`.fee-tab[data-ftab="${tab}"]`)?.classList.add("active", "kx-btn-primary");
         if (tab === "summary") loadFeeSummary();
         if (tab === "plans") loadFeePlans();
         if (tab === "records") loadFeeRecords();
+        if (tab === "online") loadPaymentSettings();
     }
 
     function reloadFees() {
@@ -6064,6 +6072,13 @@
         overdue: ["border-rose-500", "text-rose-600"],
     };
 
+    // Opens in the browser, where it can be printed or saved as PDF.
+    function receiptLink(p) {
+        const returned = p.refunded_amount > 0 ? ` · ${rupees(p.refunded_amount)} returned` : "";
+        return `<p class="text-[11px]"><a href="${escapeHtml(API_BASE + p.receipt_path)}" target="_blank" rel="noopener" class="text-teal-600 font-semibold underline">Receipt ${escapeHtml(p.office_receipt || p.receipt_number)}</a>
+            <span class="text-ink-muted">${rupees(p.amount)}${p.mode ? ` · ${escapeHtml(p.mode)}` : ""}${p.is_test ? " · TEST" : ""}${returned}</span></p>`;
+    }
+
     // named: also show whose fee it is
     function feeCard(f, named = true) {
         feesById.set(f.id, f);
@@ -6076,7 +6091,7 @@
                     ${f.roll_number ? `<span class="text-xs text-ink-muted ml-1">${escapeHtml(f.roll_number)}</span>` : ""}` : ""}
                     ${f.plan_name ? `<p class="text-xs text-teal-600">${escapeHtml(f.plan_name)}</p>` : named ? "" : '<p class="text-xs text-teal-600">Bus fee</p>'}
                     <p class="text-[11px] text-ink-muted">Due: ${escapeHtml(f.due_date || "-")} ${f.is_overdue ? '<span class="text-rose-600 font-bold">OVERDUE</span>' : ""}</p>
-                    ${f.receipt_number ? `<p class="text-[10px] text-ink-muted">Receipt: ${escapeHtml(f.receipt_number)}</p>` : ""}
+                    ${f.payments?.length ? f.payments.map(receiptLink).join("") : f.receipt_number ? `<p class="text-[10px] text-ink-muted">Receipt: ${escapeHtml(f.receipt_number)}</p>` : ""}
                     ${f.notes ? `<p class="text-[10px] text-ink-muted">${escapeHtml(f.notes)}</p>` : ""}
                 </div>
                 <div class="text-right shrink-0">
@@ -6084,7 +6099,7 @@
                     <span class="text-[10px] font-semibold uppercase ${color}">${escapeHtml(f.status)}</span>
                     ${f.paid_amount > 0 ? `<p class="text-[10px] text-emerald-600">Paid: ${rupees(f.paid_amount)}</p>` : ""}
                     <div class="flex gap-1 mt-1 justify-end">
-                        ${open ? `<button type="button" onclick="window.KambusAdmin.recordFeePayment(${idArg(f.id)})" class="text-xs py-1 px-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded">Pay</button>` : ""}
+                        ${open ? `<button type="button" onclick="window.KambusAdmin.openFeePayment(${idArg(f.id)})" class="text-xs py-1 px-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded">Pay</button>` : ""}
                         ${f.status !== "waived" ? `<button type="button" onclick="window.KambusAdmin.editFee(${idArg(f.id)})" class="text-xs kx-btn py-1 px-2">Edit</button>` : ""}
                         ${open ? `<button type="button" onclick="window.KambusAdmin.waiveFee(${idArg(f.id)})" class="text-xs kx-btn py-1 px-2 text-ink-muted">Waive</button>` : ""}
                     </div>
@@ -6260,24 +6275,279 @@
         } catch (err) { showToast("error", "Couldn’t open the form", err.message); }
     }
 
-    function recordFeePayment(feeId) {
+    // The payment window: choose the amount, show the QR code or take cash, receipt.
+    // `feePay` is the payment on the screen now; an answer about an older one is dropped.
+    let feePay = null;
+
+    const feeLeft = fee => Math.max(0, Math.round((fee.amount - (fee.paid_amount || 0)) * 100) / 100);
+
+    function drawFeePay(html) {
+        const { fee } = feePay;
+        document.getElementById("feePayTitle").textContent = `Bus fee of ${fee.student_name || "student"}`;
+        document.getElementById("feePayRoll").textContent = [fee.roll_number, fee.plan_name].filter(Boolean).join(" · ");
+        document.getElementById("feePayBody").innerHTML = html;
+    }
+
+    function feePayError(message) {
+        const box = document.getElementById("feePayError");
+        if (!box) return;
+        box.textContent = message || "";
+        box.classList.toggle("hidden", !message);
+    }
+
+    async function openFeePayment(feeId, isNew = false) {
         const fee = feesById.get(feeId);
         if (!fee) return;
-        const balance = Math.round((fee.amount - (fee.paid_amount || 0)) * 100) / 100;
+        const mine = feePay = { fee, step: "amount" };
+        drawFeePay(emptyLine("Loading…"));
+        document.getElementById("feePayModal").classList.remove("hidden");
+        lockScroll();
+        const settings = await apiRequest("/admin/payment-settings").catch(() => null);
+        if (feePay !== mine) return;
+        mine.settings = settings;
+        drawAmountStep(isNew);
+    }
+
+    function drawAmountStep(isNew = false) {
+        const { fee, settings } = feePay;
+        const left = feeLeft(fee);
+        const smallest = Math.min(left, settings?.min_part_amount || 1);
+        const online = Boolean(settings?.ready);
+        drawFeePay(`<form id="feePayForm" class="space-y-4">
+            ${isNew ? '<p class="text-xs font-semibold text-emerald-600">Student created. Now the bus fee:</p>' : ""}
+            <div class="space-y-2 text-sm">
+                <label class="flex items-center gap-2 p-3 border border-line rounded"><input type="radio" name="part" value="" checked><span class="flex-1 font-semibold text-navy">Full amount</span><span class="font-bold">${rupees(left)}</span></label>
+                <label class="flex items-center gap-2 p-3 border border-line rounded"><input type="radio" name="part" value="1"><span class="flex-1 font-semibold text-navy">Part of it</span>
+                    <input id="feePayAmount" type="number" inputmode="decimal" step="0.01" min="${smallest}" max="${left}" placeholder="Amount (₹)" aria-label="Part amount in rupees" disabled class="p-2 border border-line rounded text-navy w-32"></label>
+                ${online && smallest > 1 && smallest < left ? `<p class="text-[11px] text-ink-muted">Smallest part by QR code: ${rupees(smallest)}</p>` : ""}
+            </div>
+            <p id="feePayError" role="alert" class="hidden text-xs text-rose-600 font-semibold"></p>
+            ${online ? `<button type="submit" id="feePayShowQr" class="w-full py-3 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow text-sm">Show QR code</button>`
+                : `<p class="text-xs text-ink-muted">${settings ? 'To take payments by QR code, set it up under <button type="button" onclick="window.KambusAdmin.openPaymentSettings()" class="underline font-semibold">Online payments</button>.' : "Couldn’t check online payment. Cash still works."}</p>`}
+            <div class="flex gap-2 text-xs">
+                <button type="button" onclick="window.KambusAdmin.recordOpenFeePayment()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Cash or other</button>
+                <button type="button" onclick="window.KambusAdmin.closeFeePayment()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Pay later</button>
+            </div>
+        </form>`);
+        const form = document.getElementById("feePayForm");
+        const amount = document.getElementById("feePayAmount");
+        form.onchange = () => {
+            amount.disabled = !form.part.value;
+            amount.required = Boolean(form.part.value);
+            if (form.part.value && !amount.value) amount.focus();
+        };
+        form.onsubmit = event => { event.preventDefault(); if (online) showFeeQr(form.part.value ? Number(amount.value) : left); };
+    }
+
+    async function showFeeQr(amount) {
+        const mine = feePay;
+        const button = document.getElementById("feePayShowQr");
+        if (button.disabled) return;
+        button.disabled = true;
+        button.textContent = "Making the QR code…";
+        feePayError("");
+        let payment;
+        try {
+            payment = await apiRequest(`/admin/student-fees/${mine.fee.id}/qr`, { method: "POST", body: { amount } });
+        } catch (err) {
+            if (feePay !== mine) return;
+            button.disabled = false;
+            button.textContent = "Show QR code";
+            feePayError(err.message);
+            return;
+        }
+        if (feePay !== mine) {  // the window was closed meanwhile: nobody sees this code
+            apiRequest(`/admin/fee-payments/${payment.id}/cancel`, { method: "POST" }).catch(() => {});
+            return;
+        }
+        mine.step = "qr";
+        mine.payment = payment;
+        mine.endsAt = Date.now() + payment.seconds_left * 1000;
+        drawFeePay(`<div class="text-center space-y-3">
+            ${payment.is_test ? '<p class="text-xs font-semibold text-amber-600">TEST MODE: no real money is paid.</p>' : ""}
+            <p class="text-3xl font-bold text-navy">${rupees(payment.amount)}</p>
+            <img src="${escapeHtml(payment.qr_image_url)}" alt="QR code to pay ${rupees(payment.amount)}" class="fee-qr" onerror="window.KambusAdmin.feeQrMissing()">
+            <p class="text-sm font-semibold text-navy">Scan with any UPI app and pay</p>
+            <p class="text-xs text-ink-muted"><span id="feePayWait">Waiting for the payment…</span> <span id="feePayTime" class="font-mono"></span></p>
+            <p id="feePayError" role="alert" class="hidden text-xs text-rose-600 font-semibold"></p>
+            <button type="button" onclick="window.KambusAdmin.cancelFeeQr()" id="feePayCancel" class="w-full py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded text-xs">Cancel this QR code</button>
+        </div>`);
+        mine.clock = setInterval(() => feeQrTick(mine), 1000);
+        feeQrTick(mine);
+        watchFeeQr(mine);
+    }
+
+    function feeQrMissing() {
+        feePayError("The QR code picture did not load. Check the internet, then cancel and make a new one.");
+    }
+
+    function feeQrTick(mine) {
+        if (feePay !== mine) { clearInterval(mine.clock); return; }
+        if (document.getElementById("feePayModal").classList.contains("hidden")) { closeFeePayment(); return; }  // closed with Escape or Back
+        const left = Math.max(0, Math.round((mine.endsAt - Date.now()) / 1000));
+        const time = document.getElementById("feePayTime");
+        if (time) time.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    }
+
+    // Asks until the money is there. A failed question is asked again.
+    async function watchFeeQr(mine) {
+        while (feePay === mine && mine.step === "qr") {
+            await new Promise(done => setTimeout(done, 3000));
+            if (feePay !== mine || mine.step !== "qr") return;
+            try {
+                const payment = await apiRequest(`/admin/fee-payments/${mine.payment.id}`);
+                if (feePay !== mine || mine.step !== "qr") return;
+                if (payment.status !== "waiting") { feeQrEnded(mine, payment); return; }
+                feePayError(payment.problem);
+            } catch (err) {
+                if (feePay === mine && mine.step === "qr") feePayError("No connection. Trying again…");
+            }
+        }
+    }
+
+    function feeQrEnded(mine, payment) {
+        clearInterval(mine.clock);
+        mine.fee = payment.fee;
+        feesById.set(payment.fee.id, payment.fee);
+        if (payment.status === "paid") { showFeePaid(payment); return; }
+        mine.step = "amount";
+        drawAmountStep();
+        feePayError(payment.status === "expired" ? "The time for this QR code is over and nobody paid. Make a new one." : "");
+    }
+
+    async function cancelFeeQr() {
+        const mine = feePay;
+        const button = document.getElementById("feePayCancel");
+        button.disabled = true;
+        try {
+            const payment = await apiRequest(`/admin/fee-payments/${mine.payment.id}/cancel`, { method: "POST" });
+            if (feePay === mine && mine.step === "qr") feeQrEnded(mine, payment);
+        } catch (err) {
+            if (feePay !== mine || mine.step !== "qr") return;
+            button.disabled = false;
+            feePayError(err.message);
+        }
+    }
+
+    function showFeePaid(payment) {
+        const { fee } = feePay;
+        const left = feeLeft(fee);
+        const extra = Math.round((fee.paid_amount - fee.amount) * 100) / 100;
+        feePay.step = "done";
+        drawFeePay(`<div class="text-center space-y-3">
+            <p class="text-xs font-semibold uppercase text-emerald-600">Payment received</p>
+            <p class="text-3xl font-bold text-emerald-600">${rupees(payment.amount)}</p>
+            <p class="text-sm text-navy">Receipt <span class="font-mono font-semibold">${escapeHtml(payment.receipt_number)}</span></p>
+            <p class="text-xs text-ink-muted">${left > 0 ? `${rupees(left)} left to pay` : "Bus fee fully paid"}. The student sees the receipt in the KAMBUS app, and so do parents linked to them.</p>
+            ${extra > 0 ? `<p class="text-xs font-semibold text-rose-600">${rupees(extra)} more than the fee was paid. Return it to the parent.</p>` : ""}
+            <a href="${escapeHtml(API_BASE + payment.receipt_path)}" target="_blank" rel="noopener" class="block w-full py-3 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow text-sm">Open receipt to print or save</a>
+            <button type="button" onclick="window.KambusAdmin.closeFeePayment()" class="w-full py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded text-xs">Done</button>
+        </div>`);
+        refreshFees();
+    }
+
+    // Closing the window ends the QR code: nobody is left to look at it.
+    function closeFeePayment() {
+        const mine = feePay;
+        feePay = null;
+        if (mine) clearInterval(mine.clock);
+        document.getElementById("feePayModal")?.classList.add("hidden");
+        unlockScroll();
+        if (mine?.step !== "qr") return;
+        apiRequest(`/admin/fee-payments/${mine.payment.id}/cancel`, { method: "POST" }).then(payment => {
+            if (payment.status !== "paid") return;
+            showToast("success", "Payment received", `${rupees(payment.amount)} from ${payment.fee.student_name || "student"} came just before closing.`);
+            refreshFees();
+        }).catch(() => {});  // it ends by itself, and money that came is counted later
+    }
+
+    function recordOpenFeePayment() {
+        const form = document.getElementById("feePayForm");
+        recordFeePayment(feePay.fee.id, form.part.value ? Number(document.getElementById("feePayAmount").value) || null : null);
+    }
+
+    function recordFeePayment(feeId, amount = null) {
+        const fee = feesById.get(feeId);
+        if (!fee) return;
+        const balance = feeLeft(fee);
         openQuickForm({
             title: `Payment from ${fee.student_name || "student"}`,
             submitLabel: "Record payment",
             fields: [
-                { name: "paid_amount", label: "Amount received (₹)", type: "number", required: true, value: balance, max: balance, hint: `${rupees(balance)} left to pay.` },
-                { name: "payment_mode", label: "Payment mode", type: "select", options: ["UPI", "Cash", "Bank Transfer", "Card", "Cheque", "Other"].map(m => ({ value: m, label: m })), required: true },
-                { name: "receipt_number", label: "Receipt number", maxlength: 40 },
+                { name: "paid_amount", label: "Amount received (₹)", type: "number", required: true, value: amount ?? balance, max: balance, hint: `${rupees(balance)} left to pay.` },
+                { name: "payment_mode", label: "Payment mode", type: "select", options: ["Cash", "UPI", "Bank Transfer", "Card", "Cheque", "Other"].map(m => ({ value: m, label: m })), required: true },
+                { name: "receipt_number", label: "Your own receipt number", maxlength: 40, hint: "KAMBUS makes a receipt by itself." },
             ],
             onSubmit: async v => {
-                await apiRequest(`/admin/student-fees/${feeId}/pay`, { method: "PUT", body: { ...v, paid_amount: Number(v.paid_amount) } });
+                const paid = await apiRequest(`/admin/student-fees/${feeId}/pay`, { method: "PUT", body: { ...v, paid_amount: Number(v.paid_amount) } });
+                feesById.set(feeId, paid);
+                if (feePay?.fee.id === feeId) {
+                    feePay.fee = paid;
+                    showFeePaid(paid.payment);
+                    return;
+                }
                 showToast("success", "Payment recorded", `${rupees(v.paid_amount)} from ${fee.student_name || "student"}.`);
                 refreshFees();
             },
         });
+    }
+
+    // ── Online payments: the college's own Razorpay account ──
+
+    let paymentSettings = null;
+
+    async function loadPaymentSettings() {
+        const el = document.getElementById("feeOnline");
+        try {
+            const s = paymentSettings = await apiRequest("/admin/payment-settings");
+            const row = (label, value) => `<div class="flex justify-between gap-3 text-sm"><span class="text-ink-muted">${label}</span><span class="font-semibold text-navy text-right break-all">${value}</span></div>`;
+            el.innerHTML = `<div class="kx-card p-4 space-y-3 border-l-4 ${s.ready ? "border-emerald-500" : "border-amber-500"}">
+                <p class="text-sm font-semibold text-navy">${s.ready ? (s.is_test ? "On, in test mode: no real money is paid" : "On: parents can pay by scanning a QR code") : s.key_id ? (s.has_key_secret ? "Switched off" : "The saved keys can’t be read any more. Enter them again.") : "Not set up yet"}</p>
+                ${row("Razorpay Key ID", escapeHtml(s.key_id || "-"))}
+                ${row("Webhook secret", s.has_webhook_secret ? "Saved" : "Not set")}
+                ${row("Smallest part payment", s.min_part_amount ? rupees(s.min_part_amount) : "Any amount")}
+                <button type="button" onclick="window.KambusAdmin.editPaymentSettings()" class="w-full py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow text-xs">${s.key_id ? "Change" : "Set up"}</button>
+            </div>
+            <div class="kx-card p-4 space-y-2 text-xs text-ink-muted">
+                <p class="text-sm font-semibold text-navy">How to set it up</p>
+                <p>1. In the Razorpay dashboard, open Account &amp; Settings, then API Keys, and make a key. The money goes to that account.</p>
+                <p>2. Tap “${s.key_id ? "Change" : "Set up"}” here and enter the Key ID and Key Secret. Never send them in a message.</p>
+                <p>3. In Razorpay, open Webhooks and add the address below with the events qr_code.credited and refund.processed. Make up a long secret and enter the same one here. It lets KAMBUS hear of late payments and refunds.</p>
+                <p class="font-mono text-navy break-all select-all">${escapeHtml(s.webhook_url)}</p>
+            </div>`;
+        } catch (err) { showLoadError(el, err); }
+    }
+
+    function openPaymentSettings() {
+        closeFeePayment();
+        closeStudentFees();
+        showSection("fees");
+        showFeeTab("online");
+    }
+
+    function editPaymentSettings() {
+        const s = paymentSettings;
+        if (!s) return;
+        const keep = saved => saved ? "Saved. Leave empty to keep it." : "";
+        openQuickForm({
+            title: "Online payments",
+            fields: [
+                { name: "enabled", label: "QR code payments", type: "select", required: true, value: String(s.enabled || !s.key_id), options: [{ value: "true", label: "On" }, { value: "false", label: "Off" }] },
+                { name: "key_id", label: "Razorpay Key ID", required: true, value: s.key_id, maxlength: 60, hint: "Starts with rzp_live_, or rzp_test_ for trying it out." },
+                { name: "key_secret", label: "Razorpay Key Secret", type: "password", required: !s.has_key_secret, maxlength: 200, hint: keep(s.has_key_secret) },
+                { name: "webhook_secret", label: "Webhook secret", type: "password", maxlength: 200, hint: keep(s.has_webhook_secret) || "At least 12 characters, the same as in Razorpay." },
+                { name: "min_part_amount", label: "Smallest part payment (₹)", type: "number", value: s.min_part_amount, hint: "Leave empty to allow any amount." },
+            ],
+            onSubmit: async v => {
+                const body = { enabled: v.enabled === "true", key_id: v.key_id, min_part_amount: v.min_part_amount ? Number(v.min_part_amount) : null };
+                if (v.key_secret) body.key_secret = v.key_secret;
+                if (v.webhook_secret) body.webhook_secret = v.webhook_secret;
+                await apiRequest("/admin/payment-settings", { method: "PUT", body });
+                showToast("success", "Saved", "Online payment settings were saved.");
+                loadPaymentSettings();
+            },
+        });
+        document.querySelectorAll('#quickForm input[type="password"]').forEach(input => { input.autocomplete = "new-password"; });
     }
 
     function waiveFee(feeId) {
@@ -6565,6 +6835,8 @@
         if (type === "documents_expired" && busId) {
             showSection("buses");
             openBusModal(busId);
+        } else if (type === "payment_settings") {
+            openPaymentSettings();
         } else if (type === "group_request") {
             showSection(payload.kind === "complaint" ? "complaints" : "messages");
         } else if (Object.hasOwn(NOTIFICATION_SECTIONS, type)) {
@@ -8270,6 +8542,13 @@
         showAssignFee,
         showBulkAssignFee,
         recordFeePayment,
+        recordOpenFeePayment,
+        openFeePayment,
+        closeFeePayment,
+        cancelFeeQr,
+        feeQrMissing,
+        openPaymentSettings,
+        editPaymentSettings,
         waiveFee,
         editFee,
         assignFeeTo,

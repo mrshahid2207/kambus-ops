@@ -148,3 +148,6 @@ button, a, label { touch-action: manipulation; }
 .aic-choice { min-height: 44px; padding: 0 14px; border: 1.5px solid #1f7a6c; border-radius: 12px; color: #17343f; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
 .aic-report { min-height: 36px; color: #1f6b5e; font-size: 13px; font-weight: 700; cursor: pointer; }
 .aic-report:disabled { color: #52707a; font-weight: 400; cursor: default; }
+
+/* The payment QR code: as large as the screen allows, so a phone can scan it from across the desk. */
+.fee-qr { display: block; margin: 0 auto; width: 100%; height: min(56vh, 460px); object-fit: contain; background: #fff; border-radius: 12px; }
