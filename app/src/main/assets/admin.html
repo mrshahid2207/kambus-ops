@@ -660,6 +660,7 @@
         .admin-section button.bg-brand:hover, [data-modal="true"] button.bg-brand:hover {
             background-color: var(--navy-700) !important;
         }
+        .fee-tab.active, .compliance-tab.active { background: #173541; color: #ffffff; }
         .admin-section button.rounded, [data-modal="true"] button.rounded { border-radius: 8px; }
         .admin-section button { white-space: nowrap; flex-shrink: 0; }
 
@@ -1817,10 +1818,10 @@
                     </div>
                 </div>
                 <div class="kx-card p-4">
-                    <div class="flex flex-col sm:flex-row gap-3 items-end">
+                    <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
                         <div class="flex-1">
-                            <label class="text-xs font-medium text-ink-muted block mb-1">Trip ID</label>
-                            <input type="number" id="replayTripId" class="kx-input text-sm py-2 px-3 w-full" placeholder="Enter trip ID">
+                            <label for="replayTripId" class="text-xs font-medium text-ink-muted block mb-1">Trip</label>
+                            <select id="replayTripId" class="kx-input text-sm py-2 px-3 w-full"><option value="">Loading trips…</option></select>
                         </div>
                         <button onclick="window.KambusAdmin.loadTripReplay()" class="kx-btn kx-btn-primary py-2 px-5 text-sm">Load Trip</button>
                     </div>
@@ -1891,7 +1892,7 @@
 
                 <!-- Fee Records Tab -->
                 <div id="feeRecords" class="fee-panel hidden space-y-4">
-                    <div class="flex flex-col sm:flex-row gap-3 items-end">
+                    <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
                         <select id="feeStatusFilter" onchange="window.KambusAdmin.loadFeeRecords()" class="kx-input text-xs py-1.5 px-3">
                             <option value="all">All</option>
                             <option value="pending">Pending</option>
@@ -1900,7 +1901,7 @@
                             <option value="overdue">Overdue</option>
                             <option value="waived">Waived</option>
                         </select>
-                        <input type="number" id="feeStudentIdFilter" class="kx-input text-xs py-1.5 px-3" placeholder="Student ID (optional)">
+                        <input type="search" id="feeStudentSearch" onchange="window.KambusAdmin.loadFeeRecords()" class="kx-input text-xs py-1.5 px-3" placeholder="Name or roll number" aria-label="Search name or roll number">
                         <button onclick="window.KambusAdmin.loadFeeRecords()" class="kx-btn kx-btn-primary py-1.5 px-3 text-xs">Filter</button>
                         <button onclick="window.KambusAdmin.showAssignFee()" class="kx-btn py-1.5 px-3 text-xs bg-teal-600 text-white hover:bg-teal-700 rounded">+ Assign Fee</button>
                         <button onclick="window.KambusAdmin.showBulkAssignFee()" class="kx-btn py-1.5 px-3 text-xs bg-indigo-600 text-white hover:bg-indigo-700 rounded">Bulk Assign</button>
@@ -1916,8 +1917,8 @@
                         <h2 class="text-xl font-semibold text-navy tracking-tight">Compliance & Documents</h2>
                         <p class="text-xs text-ink-muted">Vehicle RC, insurance, driver license, challans — track expiry and fines.</p>
                     </div>
-                    <div class="flex gap-2">
-                        <button onclick="window.KambusAdmin.showComplianceTab('overview')" class="compliance-tab kx-btn text-xs py-1.5 px-3 active" data-ctab="overview">Overview</button>
+                    <div class="flex gap-2 flex-wrap">
+                        <button onclick="window.KambusAdmin.showComplianceTab('overview')" class="compliance-tab kx-btn text-xs py-1.5 px-3 active kx-btn-primary" data-ctab="overview">Overview</button>
                         <button onclick="window.KambusAdmin.showComplianceTab('vehicle')" class="compliance-tab kx-btn text-xs py-1.5 px-3" data-ctab="vehicle">Vehicle Docs</button>
                         <button onclick="window.KambusAdmin.showComplianceTab('driver')" class="compliance-tab kx-btn text-xs py-1.5 px-3" data-ctab="driver">Driver Docs</button>
                         <button onclick="window.KambusAdmin.showComplianceTab('challans')" class="compliance-tab kx-btn text-xs py-1.5 px-3" data-ctab="challans">Challans</button>
@@ -1938,12 +1939,11 @@
 
                 <!-- Vehicle Docs Tab -->
                 <div id="complianceVehicle" class="compliance-panel hidden space-y-4">
-                    <div class="flex flex-col sm:flex-row gap-3 items-end">
+                    <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
                         <div class="flex-1">
-                            <label class="text-xs font-medium text-ink-muted block mb-1">Bus ID</label>
-                            <input type="number" id="compVehicleBusId" class="kx-input text-sm py-2 px-3 w-full" placeholder="Bus ID">
+                            <label for="compVehicleBusId" class="text-xs font-medium text-ink-muted block mb-1">Bus</label>
+                            <select id="compVehicleBusId" onchange="window.KambusAdmin.loadVehicleDocs()" class="kx-input text-sm py-2 px-3 w-full"><option value="">Choose a bus</option></select>
                         </div>
-                        <button onclick="window.KambusAdmin.loadVehicleDocs()" class="kx-btn kx-btn-primary py-2 px-4 text-sm">Load</button>
                         <button onclick="window.KambusAdmin.showAddVehicleDoc()" class="kx-btn py-2 px-4 text-sm bg-emerald-600 text-white hover:bg-emerald-700 rounded">+ Add Doc</button>
                     </div>
                     <div id="vehicleDocsList" class="space-y-2"></div>
@@ -1951,12 +1951,11 @@
 
                 <!-- Driver Docs Tab -->
                 <div id="complianceDriver" class="compliance-panel hidden space-y-4">
-                    <div class="flex flex-col sm:flex-row gap-3 items-end">
+                    <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
                         <div class="flex-1">
-                            <label class="text-xs font-medium text-ink-muted block mb-1">Driver ID</label>
-                            <input type="number" id="compDriverId" class="kx-input text-sm py-2 px-3 w-full" placeholder="Driver ID">
+                            <label for="compDriverId" class="text-xs font-medium text-ink-muted block mb-1">Driver</label>
+                            <select id="compDriverId" onchange="window.KambusAdmin.loadDriverDocs()" class="kx-input text-sm py-2 px-3 w-full"><option value="">Choose a driver</option></select>
                         </div>
-                        <button onclick="window.KambusAdmin.loadDriverDocs()" class="kx-btn kx-btn-primary py-2 px-4 text-sm">Load</button>
                         <button onclick="window.KambusAdmin.showAddDriverDoc()" class="kx-btn py-2 px-4 text-sm bg-emerald-600 text-white hover:bg-emerald-700 rounded">+ Add Doc</button>
                     </div>
                     <div id="driverDocsList" class="space-y-2"></div>
@@ -1964,7 +1963,7 @@
 
                 <!-- Challans Tab -->
                 <div id="complianceChallans" class="compliance-panel hidden space-y-4">
-                    <div class="flex flex-col sm:flex-row gap-3 items-end">
+                    <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
                         <select id="compChallanFilter" onchange="window.KambusAdmin.loadChallans()" class="kx-input text-xs py-1.5 px-3">
                             <option value="all">All Challans</option>
                             <option value="false" selected>Unpaid</option>
@@ -3274,6 +3273,26 @@
     <script src="kambus-auth.js"></script>
     <script src="kambus-ui.js"></script>
     <script src="notification-center.js"></script>
+    <!-- Short forms: fees, documents, challans (openQuickForm in admin.js) -->
+    <div id="quickFormModal" data-modal="true" role="dialog" aria-modal="true" aria-labelledby="quickFormTitle" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="kx-modal-window max-w-md w-full p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="quickFormTitle" class="text-base font-semibold text-navy"></h3>
+                <button type="button" aria-label="Close" onclick="window.KambusAdmin.closeQuickForm()" class="text-ink-muted hover:text-ink">
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
+                </button>
+            </div>
+            <form id="quickForm" class="space-y-3.5 text-xs">
+                <div id="quickFormFields" class="space-y-3.5"></div>
+                <p id="quickFormError" role="alert" class="hidden text-xs text-rose-600 font-semibold"></p>
+                <div class="pt-3 flex gap-2">
+                    <button type="button" onclick="window.KambusAdmin.closeQuickForm()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Cancel</button>
+                    <button type="submit" id="quickFormSubmit" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow"></button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Speed-limit modal -->
     <div id="setSpeedLimitModal" data-modal="true" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
         <div class="bg-bg rounded-lg shadow-xl w-full max-w-sm">
