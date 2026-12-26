@@ -266,7 +266,8 @@
                     window.location.href = "index.html";
                     return;
                 }
-                const errorMsg = data.detail || `Server responded with status ${res.status}`;
+                // A rejected form sends `detail` as a list and one readable line in `message`.
+                const errorMsg = (typeof data.detail === "string" && data.detail) || data.message || `Server responded with status ${res.status}`;
                 throw new Error(errorMsg);
             }
             if (changesData) {
@@ -652,12 +653,13 @@
                 loadSOSAlerts();
                 break;
             case "trip-replay":
+                loadReplayTrips();
                 break;
             case "fees":
-                loadFeeSummary();
+                reloadFees();
                 break;
             case "compliance":
-                loadComplianceOverview();
+                showComplianceTab(document.querySelector(".compliance-tab.active")?.dataset.ctab || "overview");
                 break;
             case "today-operations":
                 loadTodayOperations();
@@ -5465,20 +5467,17 @@
         container.innerHTML = `<div class="p-8 text-center text-xs text-ink-muted">Loading...</div>`;
 
         try {
-            const campusResp = await apiRequest("/admin/campus-location");
-            if (campusResp.ok) {
-                const campusData = await campusResp.json();
-                const el = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-                el("speedLimitDisplay", campusData.speed_limit_kmh || 30);
-                el("highwaySpeedLimitDisplay", campusData.highway_speed_limit_kmh || 80);
-                el("campusZoneRadiusDisplay", campusData.campus_zone_radius_m || 1000);
-            }
+            const campusId = isPlatformSuperAdmin() ? getSelectedCampusId() : null;
+            const campusData = await apiRequest(`/admin/campus-location${campusId ? `?campus_id=${encodeURIComponent(campusId)}` : ""}`);
+            const el = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+            el("speedLimitDisplay", campusData.speed_limit_kmh || 30);
+            el("highwaySpeedLimitDisplay", campusData.highway_speed_limit_kmh || 80);
+            el("campusZoneRadiusDisplay", campusData.campus_zone_radius_m || 1000);
+            await fillPicker("speedAlertBusFilter", busOptions, "All buses");
         } catch (_) {}
 
         try {
-            const resp = await apiRequest(url);
-            if (!resp.ok) throw new Error("Failed to load speed alerts");
-            const alerts = await resp.json();
+            const alerts = await apiRequest(url);
 
             if (alerts.length === 0) {
                 container.innerHTML = `<div class="p-8 text-center text-xs text-ink-muted">No speed alerts in the last 30 days</div>`;
@@ -5486,7 +5485,7 @@
             }
 
             container.innerHTML = alerts.map(a => {
-                const time = new Date(a.created_at + "Z").toLocaleString("en-IN", {
+                const time = parseServerTime(a.created_at).toLocaleString("en-IN", {
                     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: true
                 });
                 const badge = a.acknowledged
@@ -5508,7 +5507,7 @@
                                 <span class="text-xs text-ink-muted">(limit ${a.threshold_kmh} km/h, +${overPct}%)</span>
                                 ${zoneBadge} ${badge}
                             </div>
-                            <p class="text-xs text-navy font-medium">${a.bus_number || "Bus " + a.bus_id} &middot; ${a.driver_name || "Unknown driver"}</p>
+                            <p class="text-xs text-navy font-medium">Bus ${escapeHtml(a.bus_number || a.bus_id)} &middot; ${escapeHtml(a.driver_name || "Unknown driver")}</p>
                             <p class="text-[10px] text-ink-muted">${time}</p>
                         </div>
                         <div class="shrink-0">${ackBtn}</div>
@@ -5517,18 +5516,17 @@
             }).join("");
 
         } catch (err) {
-            container.innerHTML = `<div class="p-8 text-center text-xs text-rose-600">${err.message}</div>`;
+            container.innerHTML = `<div class="p-8 text-center text-xs text-rose-600">${escapeHtml(err.message)}</div>`;
         }
     }
 
     async function acknowledgeSpeedAlert(alertId) {
         try {
-            const resp = await apiRequest(`/admin/speed-alerts/${alertId}/acknowledge`, { method: "PUT" });
-            if (!resp.ok) throw new Error("Failed to acknowledge");
-            showToast("Speed alert marked as reviewed", "ok");
+            await apiRequest(`/admin/speed-alerts/${alertId}/acknowledge`, { method: "PUT" });
+            showToast("success", "Speed alert reviewed", "");
             loadSpeedAlerts();
         } catch (err) {
-            showToast(err.message, "error");
+            showToast("error", "Couldn’t update", err.message);
         }
     }
 
@@ -5551,20 +5549,16 @@
         if (radius) params.set("campus_zone_radius_m", radius);
 
         if (!params.toString()) {
-            showToast("Enter at least one value", "error");
+            showToast("error", "Nothing to save", "Enter at least one value.");
             return;
         }
         try {
-            const resp = await apiRequest(`/admin/speed-limit?${params}`, { method: "PUT" });
-            if (!resp.ok) {
-                const data = await resp.json().catch(() => null);
-                throw new Error(data?.detail || "Failed to update speed limits");
-            }
+            const res = await apiRequest(`/admin/speed-limit?${params}`, { method: "PUT" });
             document.getElementById("setSpeedLimitModal").classList.add("hidden");
-            showToast("Speed limits updated", "ok");
+            showToast("success", "Speed limits saved", res.message);
             loadSpeedAlerts();
         } catch (err) {
-            showToast(err.message, "error");
+            showToast("error", "Couldn’t save", err.message);
         }
     }
 
@@ -5575,9 +5569,7 @@
     async function loadAnalytics() {
         const days = document.getElementById("analyticsPeriod")?.value || 30;
         try {
-            const resp = await apiRequest(`/admin/analytics/dashboard?days=${days}`);
-            if (!resp.ok) throw new Error("Failed to load analytics");
-            const data = await resp.json();
+            const data = await apiRequest(`/admin/analytics/dashboard?days=${days}`);
             const s = data.summary;
 
             document.getElementById("statTotalTrips").textContent = s.total_trips;
@@ -5646,7 +5638,7 @@
                 busEl.innerHTML = `<p class="text-xs text-ink-muted text-center py-4">No bus data</p>`;
             }
         } catch (err) {
-            showToast(err.message, "error");
+            showToast("error", "Couldn’t load analytics", err.message);
         }
     }
 
@@ -5659,15 +5651,13 @@
         const container = document.getElementById("sosAlertsList");
         if (!container) return;
         try {
-            const resp = await apiRequest(`/admin/sos-alerts?status=${status}`);
-            if (!resp.ok) throw new Error("Failed to load SOS alerts");
-            const alerts = await resp.json();
+            const alerts = await apiRequest(`/admin/sos-alerts?status=${status}`);
             if (!alerts.length) {
                 container.innerHTML = `<div class="kx-card p-6 text-center"><p class="text-sm text-ink-muted">No ${status === "all" ? "" : status + " "}SOS alerts</p></div>`;
                 return;
             }
             container.innerHTML = alerts.map(a => {
-                const time = a.created_at ? new Date(a.created_at).toLocaleString() : "";
+                const time = a.created_at ? parseServerTime(a.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
                 const isActive = a.status === "active";
                 const statusBadge = isActive
                     ? `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-red-100 text-red-700 animate-pulse">ACTIVE</span>`
@@ -5698,24 +5688,19 @@
                 </div>`;
             }).join("");
         } catch (err) {
-            showToast(err.message, "error");
+            showLoadError(container, err);
         }
     }
 
     async function resolveSOSAlert(alertId) {
-        const note = prompt("Resolution note (optional):");
+        const note = await prompt("Resolution note (optional):");
         if (note === null) return;
         try {
-            const resp = await apiRequest(`/admin/sos-alerts/${alertId}/resolve`, {
-                method: "PUT",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({note: note || ""}),
-            });
-            if (!resp.ok) throw new Error((await resp.json()).detail || "Failed to resolve");
-            showToast("SOS alert resolved", "success");
+            await apiRequest(`/admin/sos-alerts/${alertId}/resolve`, { method: "PUT", body: { note: note || "" } });
+            showToast("success", "SOS alert resolved", "");
             loadSOSAlerts();
         } catch (err) {
-            showToast(err.message, "error");
+            showToast("error", "Couldn’t resolve", err.message);
         }
     }
 
@@ -5723,16 +5708,22 @@
     // 9d. TRIP REPLAY
     // =========================================================================
 
+    async function loadReplayTrips() {
+        try {
+            await fillPicker("replayTripId", async () => (await apiRequest("/admin/trip-replay?days=30")).map(t => ({
+                value: t.trip_id,
+                label: [parseServerTime(t.started_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
+                    t.bus_number && `Bus ${t.bus_number}`, t.trip_type, t.driver_name].filter(Boolean).join(", "),
+            })), "Choose a trip from the last 30 days");
+        } catch (err) { showToast("error", "Couldn’t load trips", err.message); }
+    }
+
     async function loadTripReplay() {
         const tripId = document.getElementById("replayTripId")?.value;
-        if (!tripId) { showToast("Enter a trip ID", "error"); return; }
+        if (!tripId) { showToast("warning", "Choose a trip", "Pick a trip from the list first."); return; }
+        ["replayStops", "replayPath", "replaySpeedChart"].forEach(id => document.getElementById(id)?.classList.add("hidden"));
         try {
-            const resp = await apiRequest(`/admin/trip-replay/${tripId}`);
-            if (!resp.ok) {
-                const err = await resp.json().catch(() => ({}));
-                throw new Error(err.detail || "Trip not found");
-            }
-            const data = await resp.json();
+            const data = await apiRequest(`/admin/trip-replay/${tripId}`);
 
             const info = document.getElementById("replayInfo");
             info?.classList.remove("hidden");
@@ -5741,8 +5732,8 @@
             document.getElementById("replayRoute").textContent = data.route_name || "-";
             document.getElementById("replayPoints").textContent = data.total_points;
             document.getElementById("replayStatus").textContent = data.status;
-            document.getElementById("replayStarted").textContent = data.started_at ? `Started: ${new Date(data.started_at).toLocaleString()}` : "";
-            document.getElementById("replayEnded").textContent = data.ended_at ? `Ended: ${new Date(data.ended_at).toLocaleString()}` : "";
+            document.getElementById("replayStarted").textContent = data.started_at ? `Started: ${parseServerTime(data.started_at).toLocaleString()}` : "";
+            document.getElementById("replayEnded").textContent = data.ended_at ? `Ended: ${parseServerTime(data.ended_at).toLocaleString()}` : "";
 
             const stopsEl = document.getElementById("replayStops");
             const stopsList = document.getElementById("replayStopsList");
@@ -5760,7 +5751,7 @@
             if (data.points.length && pathEl && pathList) {
                 pathEl.classList.remove("hidden");
                 pathList.innerHTML = data.points.map((p, i) => {
-                    const t = p.timestamp ? new Date(p.timestamp).toLocaleTimeString() : "";
+                    const t = p.timestamp ? parseServerTime(p.timestamp).toLocaleTimeString() : "";
                     const spd = p.speed != null ? `${Math.round(p.speed)} km/h` : "";
                     const color = p.speed > 60 ? "text-rose-600" : p.speed > 40 ? "text-amber-600" : "text-green-600";
                     return `<div class="flex items-center gap-3 text-xs py-1 border-b border-slate-100 dark:border-slate-800">
@@ -5781,14 +5772,14 @@
                     const spd = p.speed || 0;
                     const pct = Math.max((spd / maxSpeed) * 100, 2);
                     const color = spd > 60 ? "bg-rose-500" : spd > 40 ? "bg-amber-400" : "bg-green-500";
-                    const t = p.timestamp ? new Date(p.timestamp).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
+                    const t = p.timestamp ? parseServerTime(p.timestamp).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
                     return `<div class="flex flex-col items-center flex-1 min-w-[8px]" title="${Math.round(spd)} km/h at ${t}">
                         <div class="w-full rounded-t ${color}" style="height:${pct}%;min-height:2px"></div>
                     </div>`;
                 }).join("");
             }
         } catch (err) {
-            showToast(err.message, "error");
+            showToast("error", "Couldn’t load the trip", err.message);
             document.getElementById("replayInfo")?.classList.add("hidden");
             document.getElementById("replayStops")?.classList.add("hidden");
             document.getElementById("replayPath")?.classList.add("hidden");
@@ -5797,8 +5788,116 @@
     }
 
     // =========================================================================
+    // 9e. SHORT FORMS (fees, documents, challans)
+    // =========================================================================
+    // fields: [{ name, label, type, value, options, required, search, hint }]
+    // onSubmit gets the typed values; an error it throws is shown in the form,
+    // which stays open so nothing has to be typed again.
+
+    function openQuickForm({ title, fields, submitLabel = "Save", onSubmit }) {
+        const modal = document.getElementById("quickFormModal");
+        const form = document.getElementById("quickForm");
+        const errorBox = document.getElementById("quickFormError");
+        const submit = document.getElementById("quickFormSubmit");
+        document.getElementById("quickFormTitle").textContent = title;
+        submit.textContent = submitLabel;
+        submit.disabled = false;
+        errorBox.classList.add("hidden");
+
+        const inputClass = "w-full p-2.5 border border-line rounded text-navy";
+        const optionsHtml = (field, options) =>
+            (field.required && field.value ? "" : `<option value="">${escapeHtml(field.placeholder || (field.required ? "Choose…" : "None"))}</option>`) +
+            options.map(o => `<option value="${escapeHtml(o.value)}"${String(o.value) === String(field.value ?? "") ? " selected" : ""}>${escapeHtml(o.label)}</option>`).join("");
+
+        document.getElementById("quickFormFields").innerHTML = fields.map(field => {
+            const id = `quickField_${field.name}`;
+            const required = field.required ? " required" : "";
+            let control;
+            if (field.type === "select") {
+                control = (field.search ? `<input type="search" id="${id}_search" class="${inputClass} mb-1" placeholder="${escapeHtml(field.search)}" aria-label="${escapeHtml(field.search)}">` : "") +
+                    `<select id="${id}" name="${field.name}" class="${inputClass}"${required}>${optionsHtml(field, field.options)}</select>`;
+            } else {
+                const number = field.type === "number" ? ` inputmode="decimal" min="0.01" step="0.01"${field.max ? ` max="${escapeHtml(field.max)}"` : ""}` : "";
+                control = `<input id="${id}" name="${field.name}" type="${field.type || "text"}"${number} maxlength="${field.maxlength || 100}" value="${escapeHtml(field.value ?? "")}" class="${inputClass}"${required}>`;
+            }
+            return `<div>
+                <label class="block font-semibold text-navy mb-1" for="${id}">${escapeHtml(field.label)}${field.required ? "" : " (optional)"}</label>
+                ${control}
+                ${field.hint ? `<p class="text-[10px] text-ink-muted mt-1">${escapeHtml(field.hint)}</p>` : ""}
+            </div>`;
+        }).join("");
+
+        fields.filter(field => field.search).forEach(field => {
+            const select = document.getElementById(`quickField_${field.name}`);
+            document.getElementById(`quickField_${field.name}_search`).oninput = event => {
+                const words = event.target.value.trim().toLowerCase();
+                const matches = field.options.filter(o => o.label.toLowerCase().includes(words));
+                select.innerHTML = optionsHtml({ ...field, value: matches.length === 1 ? matches[0].value : select.value }, matches);
+            };
+        });
+
+        form.onsubmit = async event => {
+            event.preventDefault();
+            if (submit.disabled) return;
+            submit.disabled = true;
+            errorBox.classList.add("hidden");
+            const values = Object.fromEntries(new FormData(form));
+            Object.keys(values).forEach(key => { values[key] = values[key].trim() || null; });
+            try {
+                await onSubmit(values);
+                closeQuickForm();
+            } catch (error) {
+                errorBox.textContent = error.message || "Something went wrong. Please try again.";
+                errorBox.classList.remove("hidden");
+            } finally {
+                submit.disabled = false;
+            }
+        };
+        modal.classList.remove("hidden");
+        lockScroll();
+    }
+
+    function closeQuickForm() {
+        document.getElementById("quickFormModal")?.classList.add("hidden");
+        unlockScroll();
+    }
+
+    const emptyLine = text => `<p class="text-sm text-ink-muted text-center py-6">${escapeHtml(text)}</p>`;
+    const rupees = amount => "₹" + Number(amount || 0).toLocaleString("en-IN");
+
+    // The list says why it is empty: a toast alone disappears.
+    function showLoadError(container, error) {
+        if (container) container.innerHTML = `<p class="text-sm text-rose-600 text-center py-6">${escapeHtml(error.message)}</p>`;
+    }
+
+    async function busOptions() {
+        const data = await cachedGet("/admin/buses");
+        return (data.buses || []).map(b => ({ value: b.bus_id, label: `Bus ${b.bus_number}${b.route_name ? ` (${b.route_name})` : ""}` }));
+    }
+
+    async function driverOptions() {
+        const data = await cachedGet("/admin/drivers");
+        return (data.drivers || []).map(d => ({ value: d.driver_id, label: `${d.name || "Driver"} (${d.driver_code})` }));
+    }
+
+    // Fills a picker on the page and keeps what was chosen.
+    async function fillPicker(id, loadOptions, placeholder) {
+        const select = document.getElementById(id);
+        if (!select) return;
+        const options = await loadOptions();
+        const chosen = select.value;
+        select.innerHTML = `<option value="">${escapeHtml(placeholder)}</option>` +
+            options.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+        if (options.some(o => String(o.value) === chosen)) select.value = chosen;
+    }
+
+    // =========================================================================
     // 9f. BUS FEE MANAGEMENT
     // =========================================================================
+
+    let feePlans = [];
+    let feeRecords = [];
+    let feeRecordsRequest = 0;
 
     function showFeeTab(tab) {
         document.querySelectorAll(".fee-panel").forEach(p => p.classList.add("hidden"));
@@ -5811,46 +5910,226 @@
         if (tab === "records") loadFeeRecords();
     }
 
+    function reloadFees() {
+        const open = document.querySelector(".fee-tab.active")?.dataset.ftab || "summary";
+        showFeeTab(open);
+    }
+
     async function loadFeeSummary() {
         try {
-            const resp = await apiRequest("/admin/fee-summary");
-            if (!resp.ok) throw new Error("Failed");
-            const d = await resp.json();
+            const d = await apiRequest("/admin/fee-summary");
             document.getElementById("feeTotalRecords").textContent = d.total_records;
             document.getElementById("feePaidCount").textContent = d.paid;
-            document.getElementById("feePendingCount").textContent = d.pending;
+            document.getElementById("feePendingCount").textContent = d.pending + (d.partial || 0);
             document.getElementById("feeOverdueCount").textContent = d.overdue;
-            document.getElementById("feeExpected").textContent = "₹" + (d.total_expected || 0).toLocaleString("en-IN");
-            document.getElementById("feeCollected").textContent = "₹" + (d.total_collected || 0).toLocaleString("en-IN");
-            document.getElementById("feeOutstanding").textContent = "₹" + (d.total_outstanding || 0).toLocaleString("en-IN");
-        } catch (err) { showToast(err.message, "error"); }
+            document.getElementById("feeExpected").textContent = rupees(d.total_expected);
+            document.getElementById("feeCollected").textContent = rupees(d.total_collected);
+            document.getElementById("feeOutstanding").textContent = rupees(d.total_outstanding);
+        } catch (err) { showToast("error", "Couldn’t load fees", err.message); }
     }
 
     async function loadFeePlans() {
+        const el = document.getElementById("feePlansList");
         try {
-            const resp = await apiRequest("/admin/fee-plans");
-            if (!resp.ok) throw new Error("Failed");
-            const plans = await resp.json();
-            const el = document.getElementById("feePlansList");
-            if (!plans.length) { el.innerHTML = `<p class="text-sm text-ink-muted text-center py-6">No fee plans yet.</p>`; return; }
-            el.innerHTML = plans.map(p => `<div class="kx-card p-3 flex justify-between items-center">
-                <div>
-                    <span class="text-sm font-semibold">${p.name}</span>
-                    <span class="text-xs text-ink-muted ml-2">${p.period}</span>
-                    ${p.description ? `<p class="text-[10px] text-ink-muted">${p.description}</p>` : ""}
+            feePlans = await apiRequest("/admin/fee-plans");
+            if (!feePlans.length) { el.innerHTML = emptyLine("No fee plans yet. Tap “New Plan” to add one."); return; }
+            el.innerHTML = feePlans.map(p => `<div class="kx-card p-3 flex justify-between items-center gap-3">
+                <div class="min-w-0">
+                    <span class="text-sm font-semibold">${escapeHtml(p.name)}</span>
+                    <span class="text-xs text-ink-muted ml-2">${escapeHtml(p.period)}</span>
+                    ${p.description ? `<p class="text-[10px] text-ink-muted">${escapeHtml(p.description)}</p>` : ""}
                 </div>
-                <div class="text-right">
-                    <p class="text-sm font-bold text-teal-600">₹${(p.amount || 0).toLocaleString("en-IN")}</p>
+                <div class="text-right shrink-0">
+                    <p class="text-sm font-bold text-teal-600">${rupees(p.amount)}</p>
                     <span class="text-[10px] ${p.is_active ? 'text-emerald-600' : 'text-ink-muted'}">${p.is_active ? "Active" : "Inactive"}</span>
-                    <button onclick="window.KambusAdmin.editFeePlan(${p.id})" class="text-xs kx-btn py-1 px-2 ml-2">Edit</button>
+                    <button onclick="window.KambusAdmin.editFeePlan(${idArg(p.id)})" class="text-xs kx-btn py-1 px-2 ml-2">Edit</button>
                 </div>
             </div>`).join("");
-        } catch (err) { showToast(err.message, "error"); }
+        } catch (err) { showLoadError(el, err); }
+    }
+
+    const FEE_PERIOD_OPTIONS = [["monthly", "Monthly"], ["quarterly", "Quarterly"], ["semester", "Semester"], ["annual", "Annual"]]
+        .map(([value, label]) => ({ value, label }));
+
+    function showAddFeePlan() {
+        openQuickForm({
+            title: "New fee plan",
+            fields: [
+                { name: "name", label: "Plan name", required: true, maxlength: 200, hint: "For example: Semester 1 Bus Fee" },
+                { name: "period", label: "Period", type: "select", options: FEE_PERIOD_OPTIONS, value: "semester", required: true },
+                { name: "amount", label: "Amount (₹)", type: "number", required: true },
+                { name: "description", label: "Description", maxlength: 500 },
+            ],
+            onSubmit: async v => {
+                await apiRequest("/admin/fee-plans", { method: "POST", body: { ...v, amount: Number(v.amount) } });
+                showToast("success", "Fee plan saved", v.name);
+                loadFeePlans();
+            },
+        });
+    }
+
+    function editFeePlan(planId) {
+        const plan = feePlans.find(p => p.id === planId);
+        if (!plan) return;
+        openQuickForm({
+            title: "Edit fee plan",
+            fields: [
+                { name: "name", label: "Plan name", required: true, value: plan.name, maxlength: 200 },
+                { name: "amount", label: "Amount (₹)", type: "number", required: true, value: plan.amount, hint: "Fees already assigned keep their amount." },
+                { name: "description", label: "Description", value: plan.description, maxlength: 500 },
+                { name: "is_active", label: "Status", type: "select", required: true, value: String(plan.is_active), options: [{ value: "true", label: "Active" }, { value: "false", label: "Inactive" }] },
+            ],
+            onSubmit: async v => {
+                await apiRequest(`/admin/fee-plans/${planId}`, {
+                    method: "PUT",
+                    body: { name: v.name, amount: Number(v.amount), description: v.description || "", is_active: v.is_active === "true" },
+                });
+                showToast("success", "Fee plan updated", v.name);
+                loadFeePlans();
+            },
+        });
+    }
+
+    const FEE_STATUS_STYLE = {
+        paid: ["border-emerald-500", "text-emerald-600"],
+        pending: ["border-amber-500", "text-amber-600"],
+        partial: ["border-blue-500", "text-blue-600"],
+        waived: ["border-slate-300", "text-ink-muted"],
+        overdue: ["border-rose-500", "text-rose-600"],
+    };
+
+    async function loadFeeRecords() {
+        const el = document.getElementById("feeRecordsList");
+        const status = document.getElementById("feeStatusFilter")?.value || "all";
+        const search = (document.getElementById("feeStudentSearch")?.value || "").trim();
+        const request = ++feeRecordsRequest;
+        try {
+            const fees = await apiRequest(`/admin/student-fees?status=${encodeURIComponent(status)}${search ? `&search=${encodeURIComponent(search)}` : ""}`);
+            if (request !== feeRecordsRequest) return;  // a newer filter is on its way
+            feeRecords = fees;
+            if (!fees.length) { el.innerHTML = emptyLine("No fee records found."); return; }
+            el.innerHTML = fees.map(f => {
+                const [border, color] = FEE_STATUS_STYLE[f.is_overdue ? "overdue" : f.status] || FEE_STATUS_STYLE.waived;
+                const open = f.status !== "paid" && f.status !== "waived";
+                return `<div class="kx-card p-3 border-l-4 ${border}">
+                    <div class="flex justify-between items-start gap-3">
+                        <div class="min-w-0">
+                            <span class="text-sm font-semibold">${escapeHtml(f.student_name || "Student")}</span>
+                            ${f.roll_number ? `<span class="text-xs text-ink-muted ml-1">${escapeHtml(f.roll_number)}</span>` : ""}
+                            ${f.plan_name ? `<p class="text-xs text-teal-600">${escapeHtml(f.plan_name)}</p>` : ""}
+                            <p class="text-[11px] text-ink-muted">Due: ${escapeHtml(f.due_date || "-")} ${f.is_overdue ? '<span class="text-rose-600 font-bold">OVERDUE</span>' : ""}</p>
+                            ${f.receipt_number ? `<p class="text-[10px] text-ink-muted">Receipt: ${escapeHtml(f.receipt_number)}</p>` : ""}
+                        </div>
+                        <div class="text-right shrink-0">
+                            <p class="text-sm font-bold">${rupees(f.amount)}</p>
+                            <span class="text-[10px] font-semibold uppercase ${color}">${escapeHtml(f.status)}</span>
+                            ${f.paid_amount > 0 ? `<p class="text-[10px] text-emerald-600">Paid: ${rupees(f.paid_amount)}</p>` : ""}
+                            ${open ? `<div class="flex gap-1 mt-1 justify-end">
+                                <button onclick="window.KambusAdmin.recordFeePayment(${idArg(f.id)})" class="text-xs py-1 px-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded">Pay</button>
+                                <button onclick="window.KambusAdmin.waiveFee(${idArg(f.id)})" class="text-xs kx-btn py-1 px-2 text-ink-muted">Waive</button>
+                            </div>` : ""}
+                        </div>
+                    </div>
+                </div>`;
+            }).join("");
+        } catch (err) { if (request === feeRecordsRequest) showLoadError(el, err); }
+    }
+
+    async function activePlanOptions() {
+        feePlans = await apiRequest("/admin/fee-plans");
+        return feePlans.filter(p => p.is_active).map(p => ({ value: p.id, label: `${p.name} (${rupees(p.amount)})` }));
+    }
+
+    async function showAssignFee() {
+        try {
+            const [students, plans] = await Promise.all([cachedGet("/admin/students?status=active"), activePlanOptions()]);
+            openQuickForm({
+                title: "Assign fee to a student",
+                submitLabel: "Assign fee",
+                fields: [
+                    { name: "student_id", label: "Student", type: "select", required: true, search: "Search name or roll number",
+                      options: (students.students || []).filter(s => s.is_active !== false).map(s => ({ value: s.student_id, label: `${s.name || "Student"} (${s.roll_number})` })) },
+                    { name: "plan_id", label: "Fee plan", type: "select", options: plans, placeholder: "No plan, enter an amount" },
+                    { name: "amount", label: "Amount (₹)", type: "number", hint: "Leave empty to use the plan’s amount." },
+                    { name: "due_date", label: "Due date", type: "date", required: true },
+                ],
+                onSubmit: async v => {
+                    if (!v.plan_id && !v.amount) throw new Error("Choose a fee plan or enter an amount.");
+                    const body = { student_id: Number(v.student_id), due_date: v.due_date };
+                    if (v.plan_id) body.plan_id = Number(v.plan_id);
+                    if (v.amount) body.amount = Number(v.amount);
+                    const fee = await apiRequest("/admin/student-fees", { method: "POST", body });
+                    showToast("success", "Fee assigned", `${fee.student_name || "Student"}: ${rupees(fee.amount)}`);
+                    reloadFees();
+                },
+            });
+        } catch (err) { showToast("error", "Couldn’t open the form", err.message); }
+    }
+
+    async function showBulkAssignFee() {
+        try {
+            const plans = await activePlanOptions();
+            if (!plans.length) { showToast("warning", "No active fee plan", "Add a fee plan first, then assign it to everyone."); return; }
+            openQuickForm({
+                title: "Assign fee to all students",
+                submitLabel: "Assign to all",
+                fields: [
+                    { name: "plan_id", label: "Fee plan", type: "select", options: plans, required: true },
+                    { name: "due_date", label: "Due date", type: "date", required: true, hint: "Every active student gets this fee. Students who already have it for this date are skipped." },
+                ],
+                onSubmit: async v => {
+                    const d = await apiRequest("/admin/student-fees/bulk", { method: "POST", body: { plan_id: Number(v.plan_id), due_date: v.due_date } });
+                    showToast("success", "Fees assigned", `${d.created} new fee records for ${d.total_students} students.`);
+                    reloadFees();
+                },
+            });
+        } catch (err) { showToast("error", "Couldn’t open the form", err.message); }
+    }
+
+    function recordFeePayment(feeId) {
+        const fee = feeRecords.find(f => f.id === feeId);
+        if (!fee) return;
+        const balance = Math.round((fee.amount - (fee.paid_amount || 0)) * 100) / 100;
+        openQuickForm({
+            title: `Payment from ${fee.student_name || "student"}`,
+            submitLabel: "Record payment",
+            fields: [
+                { name: "paid_amount", label: "Amount received (₹)", type: "number", required: true, value: balance, max: balance, hint: `${rupees(balance)} left to pay.` },
+                { name: "payment_mode", label: "Payment mode", type: "select", options: ["UPI", "Cash", "Bank Transfer", "Card", "Cheque", "Other"].map(m => ({ value: m, label: m })), required: true },
+                { name: "receipt_number", label: "Receipt number", maxlength: 40 },
+            ],
+            onSubmit: async v => {
+                await apiRequest(`/admin/student-fees/${feeId}/pay`, { method: "PUT", body: { ...v, paid_amount: Number(v.paid_amount) } });
+                showToast("success", "Payment recorded", `${rupees(v.paid_amount)} from ${fee.student_name || "student"}.`);
+                loadFeeRecords();
+            },
+        });
+    }
+
+    function waiveFee(feeId) {
+        const fee = feeRecords.find(f => f.id === feeId);
+        openQuickForm({
+            title: `Waive fee${fee?.student_name ? ` for ${fee.student_name}` : ""}`,
+            submitLabel: "Waive fee",
+            fields: [{ name: "reason", label: "Reason", required: true, maxlength: 500 }],
+            onSubmit: async v => {
+                await apiRequest(`/admin/student-fees/${feeId}/waive`, { method: "PUT", body: { reason: v.reason } });
+                showToast("success", "Fee waived", "");
+                loadFeeRecords();
+            },
+        });
     }
 
     // =========================================================================
-    // 9e. COMPLIANCE — Vehicle Docs, Driver Docs, Challans
+    // 9g. COMPLIANCE — Vehicle Docs, Driver Docs, Challans
     // =========================================================================
+
+    const DOC_LABELS = {
+        rc: "RC", insurance: "Insurance", fitness: "Fitness", permit: "Permit", puc: "PUC",
+        license: "License", medical: "Medical", badge: "Badge", other: "Other",
+    };
+    const docOptions = keys => keys.map(value => ({ value, label: DOC_LABELS[value] }));
+    let shownDocs = [];
 
     function showComplianceTab(tab) {
         document.querySelectorAll(".compliance-panel").forEach(p => p.classList.add("hidden"));
@@ -5859,333 +6138,200 @@
         document.getElementById(panelMap[tab])?.classList.remove("hidden");
         document.querySelector(`.compliance-tab[data-ctab="${tab}"]`)?.classList.add("active", "kx-btn-primary");
         if (tab === "overview") loadComplianceOverview();
+        if (tab === "vehicle") loadVehicleDocs();
+        if (tab === "driver") loadDriverDocs();
         if (tab === "challans") loadChallans();
+    }
+
+    function expiryText(days) {
+        if (days < 0) return `Expired ${-days} day${days === -1 ? "" : "s"} ago`;
+        return days === 0 ? "Expires today" : `${days} day${days === 1 ? "" : "s"} left`;
+    }
+
+    function expiryListHtml(title, docs, border, color) {
+        if (!docs.length) return "";
+        return `<h3 class="text-sm font-semibold ${color} mt-2">${title} (${docs.length})</h3>` +
+            docs.map(e => `<div class="kx-card p-3 border-l-4 ${border} flex justify-between items-center gap-3">
+                <div class="min-w-0"><span class="text-xs font-bold ${color}">${escapeHtml(DOC_LABELS[e.doc_type] || e.doc_type)}</span>
+                <p class="text-sm">${escapeHtml(e.bus_number ? `Bus ${e.bus_number}` : e.driver_name || "")}${e.doc_number ? `, ${escapeHtml(e.doc_number)}` : ""}</p></div>
+                <span class="text-xs ${color} shrink-0">${expiryText(e.days_until_expiry)}</span>
+            </div>`).join("");
     }
 
     async function loadComplianceOverview() {
         try {
-            const resp = await apiRequest("/admin/compliance/overview");
-            if (!resp.ok) throw new Error("Failed to load");
-            const d = await resp.json();
+            const d = await apiRequest("/admin/compliance/overview");
             document.getElementById("compVehicleDocs").textContent = d.total_vehicle_docs;
             document.getElementById("compDriverDocs").textContent = d.total_driver_docs;
             document.getElementById("compUnpaidChallans").textContent = d.unpaid_challans;
-            document.getElementById("compUnpaidFines").textContent = "₹" + (d.unpaid_fine_total || 0).toLocaleString("en-IN");
-
-            const expiredEl = document.getElementById("compExpiredList");
-            const expiringEl = document.getElementById("compExpiringList");
-            const all_expired = [...(d.expired_vehicle_docs || []).map(x => ({...x, _kind: "Vehicle"})), ...(d.expired_driver_docs || []).map(x => ({...x, _kind: "Driver"}))];
-            const all_expiring = [...(d.expiring_vehicle_docs || []).map(x => ({...x, _kind: "Vehicle"})), ...(d.expiring_driver_docs || []).map(x => ({...x, _kind: "Driver"}))];
-
-            if (all_expired.length) {
-                expiredEl.innerHTML = `<h3 class="text-sm font-semibold text-rose-600 mt-2">Expired Documents (${all_expired.length})</h3>` +
-                    all_expired.map(e => `<div class="kx-card p-3 border-l-4 border-rose-500 flex justify-between items-center">
-                        <div><span class="text-xs font-bold uppercase text-rose-600">${e.doc_type}</span> <span class="text-xs text-ink-muted">(${e._kind})</span>
-                        <p class="text-sm">${e.bus_number || e.driver_name || ""} — ${e.doc_number || "No number"}</p></div>
-                        <span class="text-xs text-rose-600 font-mono">${e.days_until_expiry}d</span>
-                    </div>`).join("");
-            } else { expiredEl.innerHTML = ""; }
-
-            if (all_expiring.length) {
-                expiringEl.innerHTML = `<h3 class="text-sm font-semibold text-amber-600 mt-2">Expiring Soon (${all_expiring.length})</h3>` +
-                    all_expiring.map(e => `<div class="kx-card p-3 border-l-4 border-amber-400 flex justify-between items-center">
-                        <div><span class="text-xs font-bold uppercase text-amber-600">${e.doc_type}</span> <span class="text-xs text-ink-muted">(${e._kind})</span>
-                        <p class="text-sm">${e.bus_number || e.driver_name || ""} — ${e.doc_number || "No number"}</p></div>
-                        <span class="text-xs text-amber-700 font-mono">${e.days_until_expiry}d left</span>
-                    </div>`).join("");
-            } else { expiringEl.innerHTML = ""; }
-        } catch (err) { showToast(err.message, "error"); }
+            document.getElementById("compUnpaidFines").textContent = rupees(d.unpaid_fine_total);
+            document.getElementById("compExpiredList").innerHTML = expiryListHtml("Expired documents",
+                [...(d.expired_vehicle_docs || []), ...(d.expired_driver_docs || [])], "border-rose-500", "text-rose-600");
+            document.getElementById("compExpiringList").innerHTML = expiryListHtml("Expiring soon",
+                [...(d.expiring_vehicle_docs || []), ...(d.expiring_driver_docs || [])], "border-amber-400", "text-amber-600");
+        } catch (err) { showToast("error", "Couldn’t load compliance", err.message); }
     }
 
-    // --- Vehicle Docs ---
-    async function loadVehicleDocs() {
-        const busId = document.getElementById("compVehicleBusId")?.value;
-        if (!busId) { showToast("Enter a bus ID", "error"); return; }
+    // Vehicle and driver documents differ only in whose they are.
+    const DOC_KINDS = {
+        vehicle: { picker: "compVehicleBusId", list: "vehicleDocsList", path: "/admin/vehicle-documents", owner: "bus_id",
+            options: busOptions, choose: "Choose a bus", types: ["rc", "insurance", "fitness", "permit", "puc", "other"] },
+        driver: { picker: "compDriverId", list: "driverDocsList", path: "/admin/driver-documents", owner: "driver_id",
+            options: driverOptions, choose: "Choose a driver", types: ["license", "medical", "badge", "other"] },
+    };
+
+    async function loadDocs(kindName) {
+        const kind = DOC_KINDS[kindName];
+        const el = document.getElementById(kind.list);
         try {
-            const resp = await apiRequest(`/admin/vehicle-documents/${busId}`);
-            if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Not found");
-            const docs = await resp.json();
-            const el = document.getElementById("vehicleDocsList");
-            if (!docs.length) { el.innerHTML = `<p class="text-sm text-ink-muted text-center py-6">No documents for this bus.</p>`; return; }
-            el.innerHTML = docs.map(d => `<div class="kx-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                    <span class="text-xs font-bold uppercase ${d.expiry_status === 'expired' ? 'text-rose-600' : d.expiry_status === 'expiring_soon' ? 'text-amber-600' : 'text-emerald-600'}">${d.doc_type}</span>
-                    <span class="text-xs text-ink-muted ml-1">${d.doc_number || ""}</span>
-                    <p class="text-[11px] text-ink-muted">${d.expires_at ? "Expires: " + d.expires_at : "No expiry"} ${d.days_until_expiry !== undefined ? "(" + d.days_until_expiry + "d)" : ""}</p>
-                    ${d.notes ? `<p class="text-[10px] text-ink-muted italic mt-1">${d.notes}</p>` : ""}
-                </div>
-                <div class="flex gap-1">
-                    <button onclick="window.KambusAdmin.editVehicleDoc(${d.id})" class="text-xs kx-btn py-1 px-2">Edit</button>
-                    <button onclick="window.KambusAdmin.deleteVehicleDoc(${d.id})" class="text-xs kx-btn py-1 px-2 text-rose-600">Delete</button>
-                </div>
-            </div>`).join("");
-        } catch (err) { showToast(err.message, "error"); }
-    }
-
-    function showAddFeePlan() {
-        const name = prompt("Plan name (e.g. 'Semester 1 Bus Fee'):");
-        if (!name) return;
-        const period = prompt("Period (monthly, quarterly, semester, annual):");
-        if (!period) return;
-        const amount = prompt("Amount (₹):");
-        if (!amount) return;
-        const desc = prompt("Description (optional):");
-        apiRequest("/admin/fee-plans", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, period, amount: parseFloat(amount), description: desc || null })
-        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
-        .then(() => { showToast("Plan created", "success"); loadFeePlans(); })
-        .catch(err => showToast(err.message, "error"));
-    }
-
-    function editFeePlan(planId) {
-        const name = prompt("New plan name (leave empty to keep):");
-        const amount = prompt("New amount (leave empty to keep):");
-        const body = {};
-        if (name) body.name = name;
-        if (amount) body.amount = parseFloat(amount);
-        apiRequest(`/admin/fee-plans/${planId}`, {
-            method: "PUT", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body)
-        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
-        .then(() => { showToast("Updated", "success"); loadFeePlans(); })
-        .catch(err => showToast(err.message, "error"));
-    }
-
-    async function loadFeeRecords() {
-        const status = document.getElementById("feeStatusFilter")?.value || "all";
-        const studentId = document.getElementById("feeStudentIdFilter")?.value;
-        let url = `/admin/student-fees?status=${status}`;
-        if (studentId) url += `&student_id=${studentId}`;
-        try {
-            const resp = await apiRequest(url);
-            if (!resp.ok) throw new Error("Failed");
-            const fees = await resp.json();
-            const el = document.getElementById("feeRecordsList");
-            if (!fees.length) { el.innerHTML = `<p class="text-sm text-ink-muted text-center py-6">No fee records found.</p>`; return; }
-            el.innerHTML = fees.map(f => {
-                const statusColors = { paid: "emerald", pending: "amber", partial: "blue", overdue: "rose", waived: "gray" };
-                const sc = statusColors[f.status] || "gray";
-                return `<div class="kx-card p-3 border-l-4 border-${sc}-500">
-                    <div class="flex justify-between items-start">
-                        <div>
-                            <span class="text-sm font-semibold">${f.student_name || "Student #" + f.student_id}</span>
-                            ${f.roll_number ? `<span class="text-xs text-ink-muted ml-1">${f.roll_number}</span>` : ""}
-                            ${f.plan_name ? `<span class="text-xs text-teal-600 ml-2">${f.plan_name}</span>` : ""}
-                            <p class="text-[11px] text-ink-muted">Due: ${f.due_date || "-"} ${f.is_overdue ? '<span class="text-rose-600 font-bold">OVERDUE</span>' : ""}</p>
-                            ${f.receipt_number ? `<p class="text-[10px] text-ink-muted">Receipt: ${f.receipt_number}</p>` : ""}
-                        </div>
-                        <div class="text-right">
-                            <p class="text-sm font-bold">₹${(f.amount || 0).toLocaleString("en-IN")}</p>
-                            <span class="text-[10px] font-semibold uppercase text-${sc}-600">${f.status}</span>
-                            ${f.paid_amount > 0 ? `<p class="text-[10px] text-emerald-600">Paid: ₹${f.paid_amount.toLocaleString("en-IN")}</p>` : ""}
-                            ${f.status !== "paid" && f.status !== "waived" ? `<div class="flex gap-1 mt-1 justify-end">
-                                <button onclick="window.KambusAdmin.recordFeePayment(${f.id}, ${f.amount})" class="text-xs kx-btn py-1 px-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded">Pay</button>
-                                <button onclick="window.KambusAdmin.waiveFee(${f.id})" class="text-xs kx-btn py-1 px-2 text-ink-muted">Waive</button>
-                            </div>` : ""}
-                        </div>
+            await fillPicker(kind.picker, kind.options, kind.choose);
+            const ownerId = document.getElementById(kind.picker).value;
+            if (!ownerId) { el.innerHTML = emptyLine(`${kind.choose} to see its documents.`.replace("driver to see its", "driver to see their")); return; }
+            const docs = await apiRequest(`${kind.path}/${ownerId}`);
+            if (document.getElementById(kind.picker).value !== ownerId) return;
+            shownDocs = docs;
+            if (!docs.length) { el.innerHTML = emptyLine("No documents added yet."); return; }
+            el.innerHTML = docs.map(d => {
+                const color = d.expiry_status === "expired" ? "text-rose-600" : d.expiry_status === "expiring_soon" ? "text-amber-600" : "text-emerald-600";
+                return `<div class="kx-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="text-xs font-bold ${color}">${escapeHtml(DOC_LABELS[d.doc_type] || d.doc_type)}</span>
+                        <span class="text-xs text-ink-muted ml-1">${escapeHtml(d.doc_number || "")}</span>
+                        <p class="text-[11px] text-ink-muted">${d.expires_at ? `Expires ${escapeHtml(d.expires_at)} (${expiryText(d.days_until_expiry)})` : "No expiry date"}</p>
+                        ${d.notes ? `<p class="text-[10px] text-ink-muted mt-1">${escapeHtml(d.notes)}</p>` : ""}
+                    </div>
+                    <div class="flex gap-1">
+                        <button onclick="window.KambusAdmin.${kindName === "vehicle" ? "editVehicleDoc" : "editDriverDoc"}(${idArg(d.id)})" class="text-xs kx-btn py-1 px-2">Edit</button>
+                        ${kindName === "vehicle" ? `<button onclick="window.KambusAdmin.deleteVehicleDoc(${idArg(d.id)})" class="text-xs kx-btn py-1 px-2 text-rose-600">Delete</button>` : ""}
                     </div>
                 </div>`;
             }).join("");
-        } catch (err) { showToast(err.message, "error"); }
+        } catch (err) { showLoadError(el, err); }
     }
 
-    function showAssignFee() {
-        const studentId = prompt("Student ID:");
-        if (!studentId) return;
-        const dueDate = prompt("Due date (YYYY-MM-DD):");
-        if (!dueDate) return;
-        const amount = prompt("Amount (₹) — leave empty to use plan amount:");
-        const planId = prompt("Plan ID (optional — from Fee Plans tab):");
-        const body = { student_id: parseInt(studentId), due_date: dueDate };
-        if (amount) body.amount = parseFloat(amount);
-        if (planId) body.plan_id = parseInt(planId);
-        apiRequest("/admin/student-fees", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body)
-        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
-        .then(() => { showToast("Fee assigned", "success"); loadFeeRecords(); })
-        .catch(err => showToast(err.message, "error"));
-    }
-
-    function showBulkAssignFee() {
-        const planId = prompt("Plan ID (from Fee Plans tab):");
-        if (!planId) return;
-        const dueDate = prompt("Due date (YYYY-MM-DD):");
-        if (!dueDate) return;
-        if (!confirm("This will assign fees to ALL active students. Continue?")) return;
-        apiRequest("/admin/student-fees/bulk", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ plan_id: parseInt(planId), due_date: dueDate })
-        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
-        .then(d => { showToast(`Created ${d.created} fee records for ${d.total_students} students`, "success"); loadFeeRecords(); })
-        .catch(err => showToast(err.message, "error"));
-    }
-
-    function recordFeePayment(feeId, amount) {
-        const paid = prompt(`Payment amount (₹${amount}):`, amount);
-        if (!paid) return;
-        const mode = prompt("Payment mode (UPI, Cash, Bank Transfer, etc.):");
-        const receipt = prompt("Receipt number (optional):");
-        apiRequest(`/admin/student-fees/${feeId}/pay`, {
-            method: "PUT", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ paid_amount: parseFloat(paid), payment_mode: mode || null, receipt_number: receipt || null })
-        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
-        .then(() => { showToast("Payment recorded", "success"); loadFeeRecords(); })
-        .catch(err => showToast(err.message, "error"));
-    }
-
-    function waiveFee(feeId) {
-        const reason = prompt("Reason for waiver:");
-        if (!reason) return;
-        apiRequest(`/admin/student-fees/${feeId}/waive`, {
-            method: "PUT", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ reason })
-        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
-        .then(() => { showToast("Fee waived", "success"); loadFeeRecords(); })
-        .catch(err => showToast(err.message, "error"));
-    }
-
-    function showAddVehicleDoc() {
-        const busId = document.getElementById("compVehicleBusId")?.value;
-        if (!busId) { showToast("Select a bus first", "error"); return; }
-        const type = prompt("Document type (rc, insurance, fitness, permit, puc, other):");
-        if (!type) return;
-        const num = prompt("Document number (optional):");
-        const expires = prompt("Expiry date (YYYY-MM-DD):");
-        apiRequest("/admin/vehicle-documents", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ bus_id: parseInt(busId), doc_type: type, doc_number: num || null, expires_at: expires || null })
-        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
-        .then(() => { showToast("Document added", "success"); loadVehicleDocs(); })
-        .catch(err => showToast(err.message, "error"));
-    }
-
-    function editVehicleDoc(docId) {
-        const expires = prompt("New expiry date (YYYY-MM-DD):");
-        const notes = prompt("Notes (optional):");
-        const body = {};
-        if (expires) body.expires_at = expires;
-        if (notes !== null) body.notes = notes;
-        apiRequest(`/admin/vehicle-documents/${docId}`, {
-            method: "PUT", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body)
-        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
-        .then(() => { showToast("Updated", "success"); loadVehicleDocs(); })
-        .catch(err => showToast(err.message, "error"));
-    }
-
-    function deleteVehicleDoc(docId) {
-        if (!confirm("Delete this document?")) return;
-        apiRequest(`/admin/vehicle-documents/${docId}`, { method: "DELETE" })
-            .then(r => { if (!r.ok) throw new Error("Delete failed"); showToast("Deleted", "success"); loadVehicleDocs(); })
-            .catch(err => showToast(err.message, "error"));
-    }
-
-    // --- Driver Docs ---
-    async function loadDriverDocs() {
-        const driverId = document.getElementById("compDriverId")?.value;
-        if (!driverId) { showToast("Enter a driver ID", "error"); return; }
+    async function showAddDoc(kindName) {
+        const kind = DOC_KINDS[kindName];
         try {
-            const resp = await apiRequest(`/admin/driver-documents/${driverId}`);
-            if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Not found");
-            const docs = await resp.json();
-            const el = document.getElementById("driverDocsList");
-            if (!docs.length) { el.innerHTML = `<p class="text-sm text-ink-muted text-center py-6">No documents for this driver.</p>`; return; }
-            el.innerHTML = docs.map(d => `<div class="kx-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                    <span class="text-xs font-bold uppercase ${d.expiry_status === 'expired' ? 'text-rose-600' : d.expiry_status === 'expiring_soon' ? 'text-amber-600' : 'text-emerald-600'}">${d.doc_type}</span>
-                    <span class="text-xs text-ink-muted ml-1">${d.doc_number || ""}</span>
-                    <p class="text-[11px] text-ink-muted">${d.expires_at ? "Expires: " + d.expires_at : "No expiry"} ${d.days_until_expiry !== undefined ? "(" + d.days_until_expiry + "d)" : ""}</p>
-                    ${d.notes ? `<p class="text-[10px] text-ink-muted italic mt-1">${d.notes}</p>` : ""}
-                </div>
-                <button onclick="window.KambusAdmin.editDriverDoc(${d.id})" class="text-xs kx-btn py-1 px-2">Edit</button>
-            </div>`).join("");
-        } catch (err) { showToast(err.message, "error"); }
+            const owners = await kind.options();
+            openQuickForm({
+                title: kindName === "vehicle" ? "Add vehicle document" : "Add driver document",
+                fields: [
+                    { name: "owner", label: kindName === "vehicle" ? "Bus" : "Driver", type: "select", required: true, options: owners, value: document.getElementById(kind.picker).value },
+                    { name: "doc_type", label: "Document", type: "select", required: true, options: docOptions(kind.types) },
+                    { name: "doc_number", label: "Document number" },
+                    { name: "expires_at", label: "Expiry date", type: "date" },
+                    { name: "notes", label: "Notes", maxlength: 500 },
+                ],
+                onSubmit: async ({ owner, ...doc }) => {
+                    await apiRequest(kind.path, { method: "POST", body: { ...doc, [kind.owner]: Number(owner) } });
+                    showToast("success", "Document added", DOC_LABELS[doc.doc_type]);
+                    await fillPicker(kind.picker, kind.options, kind.choose);
+                    document.getElementById(kind.picker).value = owner;
+                    loadDocs(kindName);
+                },
+            });
+        } catch (err) { showToast("error", "Couldn’t open the form", err.message); }
     }
 
-    function showAddDriverDoc() {
-        const driverId = document.getElementById("compDriverId")?.value;
-        if (!driverId) { showToast("Select a driver first", "error"); return; }
-        const type = prompt("Document type (license, medical, badge, other):");
-        if (!type) return;
-        const num = prompt("Document number (optional):");
-        const expires = prompt("Expiry date (YYYY-MM-DD):");
-        apiRequest("/admin/driver-documents", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ driver_id: parseInt(driverId), doc_type: type, doc_number: num || null, expires_at: expires || null })
-        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
-        .then(() => { showToast("Document added", "success"); loadDriverDocs(); })
-        .catch(err => showToast(err.message, "error"));
+    function editDoc(kindName, docId) {
+        const kind = DOC_KINDS[kindName];
+        const doc = shownDocs.find(d => d.id === docId);
+        if (!doc) return;
+        openQuickForm({
+            title: `Edit ${DOC_LABELS[doc.doc_type] || "document"}`,
+            fields: [
+                { name: "doc_number", label: "Document number", value: doc.doc_number },
+                { name: "expires_at", label: "Expiry date", type: "date", value: doc.expires_at },
+                { name: "notes", label: "Notes", value: doc.notes, maxlength: 500 },
+            ],
+            onSubmit: async v => {
+                // "" clears a value; the server leaves out what is null.
+                const body = Object.fromEntries(Object.entries(v).map(([key, value]) => [key, value ?? ""]));
+                await apiRequest(`${kind.path}/${docId}`, { method: "PUT", body });
+                showToast("success", "Document updated", "");
+                loadDocs(kindName);
+            },
+        });
     }
 
-    function editDriverDoc(docId) {
-        const expires = prompt("New expiry date (YYYY-MM-DD):");
-        const notes = prompt("Notes (optional):");
-        const body = {};
-        if (expires) body.expires_at = expires;
-        if (notes !== null) body.notes = notes;
-        apiRequest(`/admin/driver-documents/${docId}`, {
-            method: "PUT", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body)
-        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
-        .then(() => { showToast("Updated", "success"); loadDriverDocs(); })
-        .catch(err => showToast(err.message, "error"));
+    const loadVehicleDocs = () => loadDocs("vehicle");
+    const loadDriverDocs = () => loadDocs("driver");
+    const showAddVehicleDoc = () => showAddDoc("vehicle");
+    const showAddDriverDoc = () => showAddDoc("driver");
+    const editVehicleDoc = docId => editDoc("vehicle", docId);
+    const editDriverDoc = docId => editDoc("driver", docId);
+
+    async function deleteVehicleDoc(docId) {
+        if (!await confirm("Delete this document?")) return;
+        try {
+            await apiRequest(`/admin/vehicle-documents/${docId}`, { method: "DELETE" });
+            showToast("success", "Document deleted", "");
+            loadVehicleDocs();
+        } catch (err) { showToast("error", "Couldn’t delete", err.message); }
     }
 
     // --- Challans ---
     async function loadChallans() {
+        const el = document.getElementById("challansList");
         const paid = document.getElementById("compChallanFilter")?.value || "all";
         try {
-            const resp = await apiRequest(`/admin/challans?paid=${paid}`);
-            if (!resp.ok) throw new Error("Failed to load challans");
-            const challans = await resp.json();
-            const el = document.getElementById("challansList");
-            if (!challans.length) { el.innerHTML = `<p class="text-sm text-ink-muted text-center py-6">No challans found.</p>`; return; }
+            const challans = await apiRequest(`/admin/challans?paid=${paid}`);
+            if (!challans.length) { el.innerHTML = emptyLine("No challans found."); return; }
             el.innerHTML = challans.map(c => `<div class="kx-card p-3 border-l-4 ${c.paid ? 'border-emerald-400' : 'border-rose-500'}">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <span class="text-sm font-semibold">${c.violation_type}</span>
-                        ${c.challan_number ? `<span class="text-xs text-ink-muted ml-2">#${c.challan_number}</span>` : ""}
-                        <p class="text-[11px] text-ink-muted">${c.violation_date} | ${c.bus_number || "—"} | ${c.driver_name || "—"}</p>
-                        ${c.notes ? `<p class="text-[10px] text-ink-muted italic">${c.notes}</p>` : ""}
+                <div class="flex justify-between items-start gap-3">
+                    <div class="min-w-0">
+                        <span class="text-sm font-semibold">${escapeHtml(c.violation_type)}</span>
+                        ${c.challan_number ? `<span class="text-xs text-ink-muted ml-2">#${escapeHtml(c.challan_number)}</span>` : ""}
+                        <p class="text-[11px] text-ink-muted">${[c.violation_date, c.bus_number && `Bus ${c.bus_number}`, c.driver_name].filter(Boolean).map(escapeHtml).join(" · ")}</p>
+                        ${c.notes ? `<p class="text-[10px] text-ink-muted">${escapeHtml(c.notes)}</p>` : ""}
                     </div>
-                    <div class="text-right">
-                        <p class="text-sm font-bold ${c.paid ? 'text-emerald-600' : 'text-rose-600'}">₹${(c.fine_amount || 0).toLocaleString("en-IN")}</p>
-                        ${c.paid ? `<span class="text-[10px] text-emerald-600">Paid ${c.paid_at || ""}</span>` :
-                        `<button onclick="window.KambusAdmin.markChallanPaid(${c.id})" class="text-xs kx-btn py-1 px-2 mt-1 bg-emerald-600 text-white hover:bg-emerald-700 rounded">Mark Paid</button>`}
+                    <div class="text-right shrink-0">
+                        <p class="text-sm font-bold ${c.paid ? 'text-emerald-600' : 'text-rose-600'}">${rupees(c.fine_amount)}</p>
+                        ${c.paid ? `<span class="text-[10px] text-emerald-600">Paid ${escapeHtml(c.paid_at || "")}</span>` :
+                        `<button onclick="window.KambusAdmin.markChallanPaid(${idArg(c.id)})" class="text-xs py-1 px-2 mt-1 bg-emerald-600 text-white hover:bg-emerald-700 rounded">Mark Paid</button>`}
                     </div>
                 </div>
             </div>`).join("");
-        } catch (err) { showToast(err.message, "error"); }
+        } catch (err) { showLoadError(el, err); }
     }
 
-    function showAddChallan() {
-        const busId = prompt("Bus ID (optional):");
-        const driverId = prompt("Driver ID (optional):");
-        const type = prompt("Violation type (e.g., Overspeeding, Signal Jump):");
-        if (!type) return;
-        const vDate = prompt("Violation date (YYYY-MM-DD):");
-        if (!vDate) return;
-        const amount = prompt("Fine amount (₹):");
-        const challanNo = prompt("Challan number (optional):");
-        apiRequest("/admin/challans", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                bus_id: busId ? parseInt(busId) : null, driver_id: driverId ? parseInt(driverId) : null,
-                violation_type: type, violation_date: vDate, fine_amount: amount ? parseFloat(amount) : null,
-                challan_number: challanNo || null
-            })
-        }).then(r => { if (!r.ok) return r.json().then(e => { throw new Error(e.detail); }); return r.json(); })
-        .then(() => { showToast("Challan added", "success"); loadChallans(); })
-        .catch(err => showToast(err.message, "error"));
+    async function showAddChallan() {
+        try {
+            const [buses, drivers] = await Promise.all([busOptions(), driverOptions()]);
+            openQuickForm({
+                title: "Add challan",
+                fields: [
+                    { name: "violation_type", label: "Violation", required: true, hint: "For example: Overspeeding, Signal jump" },
+                    { name: "violation_date", label: "Violation date", type: "date", required: true },
+                    { name: "bus_id", label: "Bus", type: "select", options: buses },
+                    { name: "driver_id", label: "Driver", type: "select", options: drivers },
+                    { name: "fine_amount", label: "Fine amount (₹)", type: "number" },
+                    { name: "challan_number", label: "Challan number" },
+                ],
+                onSubmit: async v => {
+                    await apiRequest("/admin/challans", {
+                        method: "POST",
+                        body: {
+                            ...v,
+                            bus_id: v.bus_id ? Number(v.bus_id) : null,
+                            driver_id: v.driver_id ? Number(v.driver_id) : null,
+                            fine_amount: v.fine_amount ? Number(v.fine_amount) : null,
+                        },
+                    });
+                    showToast("success", "Challan added", v.violation_type);
+                    loadChallans();
+                },
+            });
+        } catch (err) { showToast("error", "Couldn’t open the form", err.message); }
     }
 
-    function markChallanPaid(challanId) {
-        if (!confirm("Mark this challan as paid?")) return;
-        apiRequest(`/admin/challans/${challanId}/pay`, { method: "PUT" })
-            .then(r => { if (!r.ok) throw new Error("Failed"); showToast("Marked as paid", "success"); loadChallans(); })
-            .catch(err => showToast(err.message, "error"));
+    async function markChallanPaid(challanId) {
+        if (!await confirm("Mark this challan as paid?")) return;
+        try {
+            await apiRequest(`/admin/challans/${challanId}/pay`, { method: "PUT" });
+            showToast("success", "Challan marked as paid", "");
+            loadChallans();
+        } catch (err) { showToast("error", "Couldn’t update", err.message); }
     }
 
     // =========================================================================
@@ -7871,6 +8017,7 @@
         loadSOSAlerts,
         resolveSOSAlert,
         loadTripReplay,
+        closeQuickForm,
         showFeeTab,
         loadFeeSummary,
         loadFeePlans,
