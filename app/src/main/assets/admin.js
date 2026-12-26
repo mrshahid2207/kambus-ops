@@ -636,7 +636,7 @@
                     );
                     break;
                 }
-                initAnnouncementComposer();
+                composerReady = initAnnouncementComposer();
                 loadAnnouncementHistory();
                 loadAdminBusChanges();
                 break;
@@ -852,10 +852,28 @@
         document.getElementById("addBusModal")?.classList.remove("hidden");
     }
 
+    // A student can be added even when the plans cannot be read.
+    async function loadStudentFeePlans() {
+        const select = document.getElementById("addStudentFeePlan");
+        if (!select) return;
+        const plans = await activePlanOptions().catch(() => null);
+        const none = plans === null ? "Couldn’t load fee plans" : plans.length ? "No fee for now" : "No fee plan yet (add one in Bus Fees)";
+        select.innerHTML = `<option value="">${none}</option>` +
+            (plans || []).map(p => `<option value="${escapeHtml(p.value)}">${escapeHtml(p.label)}</option>`).join("");
+    }
+
+    function toggleStudentFeeDate() {
+        const chosen = Boolean(document.getElementById("addStudentFeePlan")?.value);
+        document.getElementById("addStudentFeeDateRow")?.classList.toggle("hidden", !chosen);
+        const due = document.getElementById("addStudentFeeDate");
+        if (due) due.required = chosen;
+    }
+
     async function openAddStudentModal() {
-        await Promise.all([loadBusesDropdown(), loadStopsDropdown()]);
+        await Promise.all([loadBusesDropdown(), loadStopsDropdown(), loadStudentFeePlans()]);
         const form = document.querySelector("#addStudentModal form");
         if (form) form.reset();
+        toggleStudentFeeDate();
         document.getElementById("addStudentModal")?.classList.remove("hidden");
     }
 
@@ -993,7 +1011,7 @@
                     <div class="py-2.5 flex items-start justify-between gap-3 text-xs" style="border-bottom: 1px solid var(--border);">
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5">
-                                <span class="w-4 h-4 shrink-0 flex items-center justify-center">${alert.type === 'emergency_sos' ? '<svg class="w-4 h-4" style="color: var(--danger);"><use href="icons.svg#icon-alert"/></svg>' : '<svg class="w-4 h-4" style="color: var(--warning);"><use href="icons.svg#icon-alert"/></svg>'}</span>
+                                <span class="w-4 h-4 shrink-0 flex items-center justify-center">${alert.type === 'emergency_sos' || alert.type === 'sos_alert' ? '<svg class="w-4 h-4" style="color: var(--danger);"><use href="icons.svg#icon-alert"/></svg>' : '<svg class="w-4 h-4" style="color: var(--warning);"><use href="icons.svg#icon-alert"/></svg>'}</span>
                                 <span class="font-bold truncate" style="color: var(--text);">${escapeHtml(alert.title)}</span>
                             </div>
                             <p class="text-[11px] truncate mt-0.5" style="color: var(--text-muted);">${escapeHtml(alert.message)}</p>
@@ -1259,20 +1277,20 @@
         const busId = currentViewingBusId;
         document.getElementById("busDetailsModal")?.classList.add("hidden");
         unlockScroll();
-        showSection("section-announcements");
-        const templateSelect = document.getElementById("announcementTemplateSelect");
-        if (templateSelect) {
-            templateSelect.value = "TEMPLATE_B";
-            updateAnnouncementTemplateFields();
-            setTimeout(() => {
-                const sourceSelect = document.getElementById("annFieldSourceBus");
-                if (sourceSelect) {
-                    sourceSelect.value = String(busId);
-                    previewAnnouncementText();
-                    calculateAffectedStudents();
-                }
-            }, 100);
-        }
+        openBusReplacement(busId);
+    }
+
+    // Announcements, ready to move this bus's students to another bus.
+    async function openBusReplacement(busId) {
+        const template = document.getElementById("announcementTemplateSelect");
+        if (template) template.value = "TEMPLATE_B";
+        showSection("notifications");
+        await composerReady;  // it rebuilds the fields once the bus list is in
+        const source = document.getElementById("annFieldSourceBus");
+        if (!source) return;
+        source.value = String(busId);
+        previewAnnouncementText();
+        calculateAffectedStudents();
     }
 
     async function submitAddBus(event) {
@@ -1641,6 +1659,9 @@
                                             </span>
                                         </td>
                                         <td class="p-3.5 text-right space-x-1">
+                                            <button type="button" onclick="window.KambusAdmin.openStudentFees(${Number(s.student_id)}, ${jsArg(s.name)}, ${jsArg(s.roll_number)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px;">
+                                                Fees
+                                            </button>
                                             ${s.is_active === false ? `
                                                 <button type="button" onclick="window.KambusAdmin.reactivateStudent(${Number(s.student_id)}, ${jsArg(s.roll_number)})" class="btn-secondary" style="padding: 4px 10px; font-size: 11px; border-color: #256B4C; color: #256B4C; background-color: #E4F2EB;" title="Reactivate Student">
                                                     Reactivate
@@ -2054,6 +2075,7 @@
         const password = form.password.value;
         const busId = form.bus_id.value ? parseInt(form.bus_id.value) : null;
         const stopId = form.stop_id.value ? parseInt(form.stop_id.value) : null;
+        const feePlanId = form.fee_plan_id.value;
 
         try {
             await apiRequest("/admin/students", {
@@ -2066,10 +2088,11 @@
                     phone,
                     password,
                     bus_id: busId,
-                    stop_id: stopId
+                    stop_id: stopId,
+                    ...(feePlanId ? { fee_plan_id: Number(feePlanId), fee_due_date: form.fee_due_date.value } : {})
                 }
             });
-            showToast("success", "Student Created", `Student ${rollNumber} created.`);
+            showToast("success", "Student Created", `Student ${rollNumber} created${feePlanId ? " with their bus fee" : ""}.`);
             document.getElementById("addStudentModal")?.classList.add("hidden");
             form.reset();
             loadStudents();
@@ -4843,6 +4866,8 @@
         }
     };
 
+    let composerReady = Promise.resolve();
+
     async function initAnnouncementComposer() {
         await Promise.all([loadBusesDropdown(), loadRoutesDropdown()]);
         onAnnouncementTargetTypeChanged();
@@ -5346,8 +5371,10 @@
 
             container.innerHTML = alerts.map(a => {
                 const isBreakdown = a.type === "bus_breakdown";
-                const isSos = a.type === "emergency_sos";
-                const isDetour = a.type === "detour_alert" || a.type === "delay_alert";
+                const isStudentSos = a.type === "sos_alert";
+                const isSpeeding = a.type === "overspeed_alert";
+                const isSos = a.type === "emergency_sos" || isStudentSos;
+                const isDetour = a.type === "detour_alert" || a.type === "delay_alert" || isSpeeding;
                 const cardStyle = isBreakdown
                     ? "bg-danger/10 border-danger/40 ring-1 ring-danger/20"
                     : (isSos ? "bg-danger/10 border-danger/30" : (isDetour ? "bg-warn/10 border-warn/30" : ""));
@@ -5365,7 +5392,7 @@
                         </div>
                         <p class="text-xs text-slate-700 mt-1">${escapeHtml(withBusWord(a.message))}</p>
 
-                        ${isBreakdown && (a.latitude != null && a.longitude != null) ? `
+                        ${(isBreakdown || isStudentSos) && (a.latitude != null && a.longitude != null) ? `
                             <div class="mt-2 text-xs">
                                 <a href="https://maps.google.com/?q=${a.latitude},${a.longitude}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-danger hover:underline">
                                     <span>Map: (${Number(a.latitude).toFixed(4)}, ${Number(a.longitude).toFixed(4)})</span>
@@ -5396,6 +5423,11 @@
                                 <span>Dispatch Replacement</span>
                             </button>
                         ` : ''}
+                        ${isStudentSos || isSpeeding ? `
+                            <button type="button" onclick="window.KambusAdmin.showSection('${isStudentSos ? "sos-alerts" : "speed-alerts"}')" class="px-2.5 py-1.5 ${isStudentSos ? "bg-danger" : "bg-navy"} text-white hover:opacity-90 rounded text-xs font-bold shadow-xs">
+                                ${isStudentSos ? "Open SOS" : "Open speed alerts"}
+                            </button>
+                        ` : ''}
                         ${!a.is_read ? `
                             <button onclick="window.KambusAdmin.acknowledgeAlert(${idArg(a.id)})" class="px-3 py-1.5 bg-white text-slate-800 border border-slate-200 hover:bg-slate-50 rounded text-xs font-bold shadow-2xs">
                                 Acknowledge
@@ -5411,20 +5443,7 @@
     }
 
     function dispatchReplacementForBreakdown(busId) {
-        showSection("section-announcements");
-        const templateSelect = document.getElementById("announcementTemplateSelect");
-        if (templateSelect) {
-            templateSelect.value = "TEMPLATE_B";
-            updateAnnouncementTemplateFields();
-            setTimeout(() => {
-                const sourceSelect = document.getElementById("annFieldSourceBus");
-                if (sourceSelect) {
-                    sourceSelect.value = String(busId);
-                    previewAnnouncementText();
-                    calculateAffectedStudents();
-                }
-            }, 100);
-        }
+        openBusReplacement(busId);
     }
 
     async function resolveBreakdownIncident(incidentId, underRepair = false) {
@@ -5896,7 +5915,8 @@
     // =========================================================================
 
     let feePlans = [];
-    let feeRecords = [];
+    const feesById = new Map();   // every fee on screen, for its buttons
+    let feesOfStudent = null;     // the student whose fees are open
     let feeRecordsRequest = 0;
 
     function showFeeTab(tab) {
@@ -5915,6 +5935,12 @@
         showFeeTab(open);
     }
 
+    // After a change: whatever shows fees now.
+    function refreshFees() {
+        if (!document.getElementById("studentFeesModal")?.classList.contains("hidden")) loadStudentFees();
+        if (activeSection === "fees") reloadFees();
+    }
+
     async function loadFeeSummary() {
         try {
             const d = await apiRequest("/admin/fee-summary");
@@ -5925,6 +5951,9 @@
             document.getElementById("feeExpected").textContent = rupees(d.total_expected);
             document.getElementById("feeCollected").textContent = rupees(d.total_collected);
             document.getElementById("feeOutstanding").textContent = rupees(d.total_outstanding);
+            const without = d.students_without_fee || 0;
+            document.getElementById("feeWithoutRow").classList.toggle("hidden", !without);
+            document.getElementById("feeWithoutText").textContent = `${without} student${without === 1 ? " has" : "s have"} no fee yet`;
         } catch (err) { showToast("error", "Couldn’t load fees", err.message); }
     }
 
@@ -5998,41 +6027,99 @@
         overdue: ["border-rose-500", "text-rose-600"],
     };
 
+    // named: also show whose fee it is
+    function feeCard(f, named = true) {
+        feesById.set(f.id, f);
+        const [border, color] = FEE_STATUS_STYLE[f.is_overdue ? "overdue" : f.status] || FEE_STATUS_STYLE.waived;
+        const open = f.status !== "paid" && f.status !== "waived";
+        return `<div class="kx-card p-3 border-l-4 ${border}">
+            <div class="flex justify-between items-start gap-3">
+                <div class="min-w-0">
+                    ${named ? `<span class="text-sm font-semibold">${escapeHtml(f.student_name || "Student")}</span>
+                    ${f.roll_number ? `<span class="text-xs text-ink-muted ml-1">${escapeHtml(f.roll_number)}</span>` : ""}` : ""}
+                    ${f.plan_name ? `<p class="text-xs text-teal-600">${escapeHtml(f.plan_name)}</p>` : named ? "" : '<p class="text-xs text-teal-600">Bus fee</p>'}
+                    <p class="text-[11px] text-ink-muted">Due: ${escapeHtml(f.due_date || "-")} ${f.is_overdue ? '<span class="text-rose-600 font-bold">OVERDUE</span>' : ""}</p>
+                    ${f.receipt_number ? `<p class="text-[10px] text-ink-muted">Receipt: ${escapeHtml(f.receipt_number)}</p>` : ""}
+                    ${f.notes ? `<p class="text-[10px] text-ink-muted">${escapeHtml(f.notes)}</p>` : ""}
+                </div>
+                <div class="text-right shrink-0">
+                    <p class="text-sm font-bold">${rupees(f.amount)}</p>
+                    <span class="text-[10px] font-semibold uppercase ${color}">${escapeHtml(f.status)}</span>
+                    ${f.paid_amount > 0 ? `<p class="text-[10px] text-emerald-600">Paid: ${rupees(f.paid_amount)}</p>` : ""}
+                    <div class="flex gap-1 mt-1 justify-end">
+                        ${open ? `<button type="button" onclick="window.KambusAdmin.recordFeePayment(${idArg(f.id)})" class="text-xs py-1 px-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded">Pay</button>` : ""}
+                        ${f.status !== "waived" ? `<button type="button" onclick="window.KambusAdmin.editFee(${idArg(f.id)})" class="text-xs kx-btn py-1 px-2">Edit</button>` : ""}
+                        ${open ? `<button type="button" onclick="window.KambusAdmin.waiveFee(${idArg(f.id)})" class="text-xs kx-btn py-1 px-2 text-ink-muted">Waive</button>` : ""}
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    function studentWithoutFeeCard(s) {
+        return `<div class="kx-card p-3 flex justify-between items-center gap-3">
+            <div class="min-w-0">
+                <span class="text-sm font-semibold">${escapeHtml(s.student_name || "Student")}</span>
+                <span class="text-xs text-ink-muted ml-1">${escapeHtml(s.roll_number)}</span>
+            </div>
+            <button type="button" onclick="window.KambusAdmin.assignFeeTo(${idArg(s.student_id)}, ${jsArg(s.student_name || "Student")}, ${jsArg(s.roll_number)})" class="text-xs py-1 px-2 bg-teal-600 text-white hover:bg-teal-700 rounded shrink-0">Assign fee</button>
+        </div>`;
+    }
+
     async function loadFeeRecords() {
         const el = document.getElementById("feeRecordsList");
         const status = document.getElementById("feeStatusFilter")?.value || "all";
         const search = (document.getElementById("feeStudentSearch")?.value || "").trim();
+        const noFee = status === "none";
+        const query = new URLSearchParams({ ...(noFee ? {} : { status }), ...(search ? { search } : {}) });
         const request = ++feeRecordsRequest;
         try {
-            const fees = await apiRequest(`/admin/student-fees?status=${encodeURIComponent(status)}${search ? `&search=${encodeURIComponent(search)}` : ""}`);
+            const rows = await apiRequest(`${noFee ? "/admin/students-without-fee" : "/admin/student-fees"}?${query}`);
             if (request !== feeRecordsRequest) return;  // a newer filter is on its way
-            feeRecords = fees;
-            if (!fees.length) { el.innerHTML = emptyLine("No fee records found."); return; }
-            el.innerHTML = fees.map(f => {
-                const [border, color] = FEE_STATUS_STYLE[f.is_overdue ? "overdue" : f.status] || FEE_STATUS_STYLE.waived;
-                const open = f.status !== "paid" && f.status !== "waived";
-                return `<div class="kx-card p-3 border-l-4 ${border}">
-                    <div class="flex justify-between items-start gap-3">
-                        <div class="min-w-0">
-                            <span class="text-sm font-semibold">${escapeHtml(f.student_name || "Student")}</span>
-                            ${f.roll_number ? `<span class="text-xs text-ink-muted ml-1">${escapeHtml(f.roll_number)}</span>` : ""}
-                            ${f.plan_name ? `<p class="text-xs text-teal-600">${escapeHtml(f.plan_name)}</p>` : ""}
-                            <p class="text-[11px] text-ink-muted">Due: ${escapeHtml(f.due_date || "-")} ${f.is_overdue ? '<span class="text-rose-600 font-bold">OVERDUE</span>' : ""}</p>
-                            ${f.receipt_number ? `<p class="text-[10px] text-ink-muted">Receipt: ${escapeHtml(f.receipt_number)}</p>` : ""}
-                        </div>
-                        <div class="text-right shrink-0">
-                            <p class="text-sm font-bold">${rupees(f.amount)}</p>
-                            <span class="text-[10px] font-semibold uppercase ${color}">${escapeHtml(f.status)}</span>
-                            ${f.paid_amount > 0 ? `<p class="text-[10px] text-emerald-600">Paid: ${rupees(f.paid_amount)}</p>` : ""}
-                            ${open ? `<div class="flex gap-1 mt-1 justify-end">
-                                <button onclick="window.KambusAdmin.recordFeePayment(${idArg(f.id)})" class="text-xs py-1 px-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded">Pay</button>
-                                <button onclick="window.KambusAdmin.waiveFee(${idArg(f.id)})" class="text-xs kx-btn py-1 px-2 text-ink-muted">Waive</button>
-                            </div>` : ""}
-                        </div>
-                    </div>
-                </div>`;
-            }).join("");
+            el.innerHTML = rows.length ? rows.map(row => noFee ? studentWithoutFeeCard(row) : feeCard(row)).join("")
+                : emptyLine(noFee && !search ? "Every active student has a fee." : noFee ? "No students found." : "No fee records found.");
         } catch (err) { if (request === feeRecordsRequest) showLoadError(el, err); }
+    }
+
+    function showStudentsWithoutFee() {
+        document.getElementById("feeStatusFilter").value = "none";
+        document.getElementById("feeStudentSearch").value = "";
+        showFeeTab("records");
+    }
+
+    // One student's fees, opened from the student list.
+    function openStudentFees(studentId, name, rollNumber) {
+        feesOfStudent = { id: studentId, name: name || "Student", roll: rollNumber || "" };
+        document.getElementById("editStudentModal")?.classList.add("hidden");
+        document.getElementById("studentFeesTitle").textContent = `Fees of ${feesOfStudent.name}`;
+        document.getElementById("studentFeesRoll").textContent = feesOfStudent.roll;
+        document.getElementById("studentFeesTotal").textContent = "";
+        document.getElementById("studentFeesList").innerHTML = emptyLine("Loading…");
+        document.getElementById("studentFeesModal").classList.remove("hidden");
+        lockScroll();
+        loadStudentFees();
+    }
+
+    async function loadStudentFees() {
+        const student = feesOfStudent;
+        const list = document.getElementById("studentFeesList");
+        try {
+            const fees = await apiRequest(`/admin/student-fees?student_id=${student.id}`);
+            if (student !== feesOfStudent) return;  // another student was opened meanwhile
+            const left = fees.filter(f => f.status !== "waived").reduce((sum, f) => sum + f.amount - (f.paid_amount || 0), 0);
+            document.getElementById("studentFeesTotal").textContent = fees.length ? (left > 0 ? `${rupees(left)} left to pay` : "Nothing left to pay") : "";
+            list.innerHTML = fees.length ? fees.map(f => feeCard(f, false)).join("") : emptyLine("No fee yet. Tap “Assign fee” to add one.");
+        } catch (err) { if (student === feesOfStudent) showLoadError(list, err); }
+    }
+
+    function closeStudentFees() {
+        document.getElementById("studentFeesModal")?.classList.add("hidden");
+        unlockScroll();
+    }
+
+    function openFeesFromEdit() {
+        const student = cachedStudents.find(s => String(s.student_id) === document.getElementById("editStudentId").value);
+        if (student) openStudentFees(student.student_id, student.name, student.roll_number);
     }
 
     async function activePlanOptions() {
@@ -6042,27 +6129,77 @@
 
     async function showAssignFee() {
         try {
-            const [students, plans] = await Promise.all([cachedGet("/admin/students?status=active"), activePlanOptions()]);
+            const data = await cachedGet("/admin/students?status=active");
+            await openAssignFee("Assign fee to a student", [
+                { name: "student_id", label: "Student", type: "select", required: true, search: "Search name or roll number",
+                  options: (data.students || []).filter(s => s.is_active !== false).map(s => ({ value: s.student_id, label: `${s.name || "Student"} (${s.roll_number})` })) },
+            ]);
+        } catch (err) { showToast("error", "Couldn’t open the form", err.message); }
+    }
+
+    async function assignFeeTo(studentId, name, rollNumber) {
+        try {
+            await openAssignFee(`Assign fee to ${name} (${rollNumber})`, [], studentId);
+        } catch (err) { showToast("error", "Couldn’t open the form", err.message); }
+    }
+
+    function assignFeeToOpenStudent() {
+        if (feesOfStudent) assignFeeTo(feesOfStudent.id, feesOfStudent.name, feesOfStudent.roll);
+    }
+
+    async function openAssignFee(title, studentFields, studentId = null) {
+        const plans = await activePlanOptions();
+        openQuickForm({
+            title,
+            submitLabel: "Assign fee",
+            fields: [
+                ...studentFields,
+                { name: "plan_id", label: "Fee plan", type: "select", options: plans, placeholder: "No plan, enter an amount" },
+                { name: "amount", label: "Amount (₹)", type: "number", hint: "Leave empty to use the plan’s amount." },
+                { name: "due_date", label: "Due date", type: "date", required: true },
+            ],
+            onSubmit: async v => {
+                if (!v.plan_id && !v.amount) throw new Error("Choose a fee plan or enter an amount.");
+                const body = { student_id: Number(studentId ?? v.student_id), due_date: v.due_date };
+                if (v.plan_id) body.plan_id = Number(v.plan_id);
+                if (v.amount) body.amount = Number(v.amount);
+                const fee = await apiRequest("/admin/student-fees", { method: "POST", body });
+                showToast("success", "Fee assigned", `${fee.student_name || "Student"}: ${rupees(fee.amount)}`);
+                refreshFees();
+            },
+        });
+    }
+
+    async function editFee(feeId) {
+        const fee = feesById.get(feeId);
+        if (!fee) return;
+        try {
+            const plans = await activePlanOptions();
+            if (fee.plan_id && !plans.some(p => p.value === fee.plan_id)) plans.push({ value: fee.plan_id, label: `${fee.plan_name} (inactive)` });
+            const paid = fee.paid_amount || 0;
             openQuickForm({
-                title: "Assign fee to a student",
-                submitLabel: "Assign fee",
+                title: `Edit fee of ${fee.student_name || "student"}`,
+                submitLabel: "Save changes",
                 fields: [
-                    { name: "student_id", label: "Student", type: "select", required: true, search: "Search name or roll number",
-                      options: (students.students || []).filter(s => s.is_active !== false).map(s => ({ value: s.student_id, label: `${s.name || "Student"} (${s.roll_number})` })) },
-                    { name: "plan_id", label: "Fee plan", type: "select", options: plans, placeholder: "No plan, enter an amount" },
-                    { name: "amount", label: "Amount (₹)", type: "number", hint: "Leave empty to use the plan’s amount." },
-                    { name: "due_date", label: "Due date", type: "date", required: true },
+                    { name: "plan_id", label: "Fee plan", type: "select", options: plans, value: fee.plan_id, placeholder: "No plan" },
+                    { name: "amount", label: "Amount (₹)", type: "number", required: true, value: fee.amount, hint: paid ? `${rupees(paid)} is already paid, so it can’t be lower.` : "" },
+                    { name: "due_date", label: "Due date", type: "date", required: true, value: fee.due_date },
+                    { name: "notes", label: "Notes", value: fee.notes, maxlength: 500 },
                 ],
                 onSubmit: async v => {
-                    if (!v.plan_id && !v.amount) throw new Error("Choose a fee plan or enter an amount.");
-                    const body = { student_id: Number(v.student_id), due_date: v.due_date };
-                    if (v.plan_id) body.plan_id = Number(v.plan_id);
-                    if (v.amount) body.amount = Number(v.amount);
-                    const fee = await apiRequest("/admin/student-fees", { method: "POST", body });
-                    showToast("success", "Fee assigned", `${fee.student_name || "Student"}: ${rupees(fee.amount)}`);
-                    reloadFees();
+                    await apiRequest(`/admin/student-fees/${feeId}`, {
+                        method: "PUT",
+                        body: { plan_id: v.plan_id ? Number(v.plan_id) : null, amount: Number(v.amount), due_date: v.due_date, notes: v.notes },
+                    });
+                    showToast("success", "Fee updated", `${fee.student_name || "Student"}: ${rupees(v.amount)}`);
+                    refreshFees();
                 },
             });
+            // Another plan brings its own amount; it can still be typed over.
+            document.getElementById("quickField_plan_id").onchange = event => {
+                const plan = feePlans.find(p => String(p.id) === event.target.value);
+                if (plan) document.getElementById("quickField_amount").value = plan.amount;
+            };
         } catch (err) { showToast("error", "Couldn’t open the form", err.message); }
     }
 
@@ -6087,7 +6224,7 @@
     }
 
     function recordFeePayment(feeId) {
-        const fee = feeRecords.find(f => f.id === feeId);
+        const fee = feesById.get(feeId);
         if (!fee) return;
         const balance = Math.round((fee.amount - (fee.paid_amount || 0)) * 100) / 100;
         openQuickForm({
@@ -6101,13 +6238,13 @@
             onSubmit: async v => {
                 await apiRequest(`/admin/student-fees/${feeId}/pay`, { method: "PUT", body: { ...v, paid_amount: Number(v.paid_amount) } });
                 showToast("success", "Payment recorded", `${rupees(v.paid_amount)} from ${fee.student_name || "student"}.`);
-                loadFeeRecords();
+                refreshFees();
             },
         });
     }
 
     function waiveFee(feeId) {
-        const fee = feeRecords.find(f => f.id === feeId);
+        const fee = feesById.get(feeId);
         openQuickForm({
             title: `Waive fee${fee?.student_name ? ` for ${fee.student_name}` : ""}`,
             submitLabel: "Waive fee",
@@ -6115,7 +6252,7 @@
             onSubmit: async v => {
                 await apiRequest(`/admin/student-fees/${feeId}/waive`, { method: "PUT", body: { reason: v.reason } });
                 showToast("success", "Fee waived", "");
-                loadFeeRecords();
+                refreshFees();
             },
         });
     }
@@ -8028,6 +8165,14 @@
         showBulkAssignFee,
         recordFeePayment,
         waiveFee,
+        editFee,
+        assignFeeTo,
+        assignFeeToOpenStudent,
+        openStudentFees,
+        openFeesFromEdit,
+        closeStudentFees,
+        showStudentsWithoutFee,
+        toggleStudentFeeDate,
         showComplianceTab,
         loadComplianceOverview,
         loadVehicleDocs,
