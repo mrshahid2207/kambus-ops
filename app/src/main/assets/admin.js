@@ -6494,13 +6494,12 @@
         });
     }
 
-    // ── Online payments, for the KAMBUS team: its Razorpay account, and what each college gets ──
+    // ── Online payments, for the KAMBUS team: its Razorpay account, and the settlement with each college ──
 
     let paymentAccount = null;
     let collegePayments = [];
     let openCollege = null;  // the college whose money window is open
 
-    const shareWords = c => c.share_percent ? `${c.share_percent}% of each payment` : c.share_fixed ? `${rupees(c.share_fixed)} of each fee` : "Nothing";
     const moneyRow = (label, value, strong = false) => `<div class="flex justify-between gap-3 text-sm"><span class="text-ink-muted">${label}</span><span class="${strong ? "font-bold" : "font-semibold"} text-navy text-right break-all">${value}</span></div>`;
 
     async function loadOnlinePayments() {
@@ -6535,9 +6534,9 @@
         return `<div class="kx-card p-4 flex items-center justify-between gap-3 border-l-4 ${c.enabled ? "border-emerald-500" : "border-slate-300"}">
             <div class="min-w-0">
                 <p class="text-sm font-semibold text-navy">${escapeHtml(c.name)}</p>
-                <p class="text-xs text-ink-muted">QR code payments ${c.enabled ? "on" : "off"} · KAMBUS keeps: ${shareWords(c)}</p>
-                <p class="text-xs text-ink-muted">Received ${rupees(c.online)} · Sent to the college ${rupees(c.sent)}</p>
-                ${c.to_send > 0 ? `<p class="text-xs font-semibold text-amber-600">${rupees(c.to_send)} still to send</p>` : ""}
+                <p class="text-xs text-ink-muted">QR code payments ${c.enabled ? "on" : "off"}</p>
+                <p class="text-xs text-ink-muted">Received ${rupees(c.online)} · KAMBUS’s amount ${rupees(c.kambus)} · Sent ${rupees(c.sent)}</p>
+                ${c.balance > 0 ? `<p class="text-xs font-semibold text-amber-600">${rupees(c.balance)} still to settle</p>` : ""}
             </div>
             <button type="button" onclick="window.KambusAdmin.openCollegeMoney(${idArg(c.campus_id)})" class="kx-btn text-xs py-1.5 px-3 shrink-0">Open</button>
         </div>`;
@@ -6584,27 +6583,26 @@
 
     function drawCollegeMoney(c) {
         openCollege = c;
-        const payout = p => `<div class="flex items-center justify-between gap-3 text-xs py-2 border-t border-line">
-            <div class="min-w-0"><p class="font-semibold text-navy">${rupees(p.amount)} <span class="font-normal text-ink-muted">${escapeHtml(p.paid_on)}</span></p>
-                <p class="font-mono text-ink-muted break-all">${p.status === "sent" ? escapeHtml(p.reference || "") : "Razorpay has not answered yet"}${p.by_razorpay ? " · by Razorpay" : ""}</p></div>
-            ${p.by_razorpay ? "" : `<button type="button" onclick="window.KambusAdmin.removeCollegePayout(${idArg(p.id)})" class="kx-btn text-xs py-1 px-2 text-ink-muted shrink-0">Remove</button>`}
+        const line = x => `<div class="flex items-center justify-between gap-3 text-xs py-2 border-t border-line">
+            <div class="min-w-0"><p class="font-semibold text-navy">${rupees(x.amount)} <span class="font-normal text-ink-muted">${x.kind === "kambus" ? "kept by KAMBUS" : "sent to the college"} · ${escapeHtml(x.settled_on)}</span></p>
+                <p class="text-ink-muted break-all">${escapeHtml(x.note)}</p></div>
+            <button type="button" onclick="window.KambusAdmin.removeSettlement(${idArg(x.id)})" class="kx-btn text-xs py-1 px-2 text-ink-muted shrink-0">Remove</button>
         </div>`;
         document.getElementById("collegeMoneyBody").innerHTML = `
             ${paymentAccount?.is_test ? '<p class="text-xs font-semibold text-amber-600">Test mode: these are test payments, no real money.</p>' : ""}
             <div class="space-y-2">
                 ${moneyRow("Received online", rupees(c.online))}
-                ${moneyRow(`KAMBUS’s share (${shareWords(c)})`, rupees(c.kambus_share))}
-                ${moneyRow("The college’s part", rupees(c.college_part))}
-                ${moneyRow("Already sent", rupees(c.sent + c.sending))}
-                <div class="pt-2 border-t border-line">${moneyRow(c.to_send < 0 ? "Sent too much (after a refund)" : "Still to send", rupees(Math.abs(c.to_send)), true)}</div>
+                ${moneyRow("KAMBUS’s amount", rupees(c.kambus))}
+                ${moneyRow("Sent to the college", rupees(c.sent))}
+                <div class="pt-2 border-t border-line">${c.balance < 0 ? moneyRow("Sent too much (after a refund)", rupees(-c.balance), true) : moneyRow("Still to settle", rupees(c.balance), true)}</div>
             </div>
-            <p class="text-[11px] text-ink-muted">Razorpay’s charges so far: ${rupees(c.gateway_fees)}, paid from KAMBUS’s share.${c.cash > 0 ? ` The college’s office also took ${rupees(c.cash)} in cash, of which ${rupees(c.cash_kambus_share)} is KAMBUS’s share. Settle that with the college; it is not counted above.` : ""}</p>
-            <div class="flex gap-2 text-xs">
-                <button type="button" onclick="window.KambusAdmin.editCollegeAgreement()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Settings</button>
-                ${c.linked_account && c.to_send > 0 ? '<button type="button" id="collegeSendNow" onclick="window.KambusAdmin.sendCollegeMoney()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Send by Razorpay</button>' : ""}
-                ${c.to_send > 0 ? '<button type="button" onclick="window.KambusAdmin.recordCollegePayout()" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow">I sent money</button>' : ""}
-            </div>
-            <div><p class="text-xs font-semibold text-navy pb-1">Sent to the college</p>${c.payouts.length ? c.payouts.map(payout).join("") : '<p class="text-xs text-ink-muted">Nothing yet.</p>'}</div>`;
+            ${c.balance > 0 ? `<div class="flex gap-2 text-xs">
+                <button type="button" onclick="window.KambusAdmin.enterKambusAmount()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">1. KAMBUS’s amount</button>
+                <button type="button" onclick="window.KambusAdmin.recordCollegeTransfer()" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow">2. I sent the rest</button>
+            </div>` : ""}
+            <p class="text-[11px] text-ink-muted">Razorpay charged KAMBUS ${rupees(c.gateway_fees)} for these payments. Keep that in mind when you agree on KAMBUS’s amount.${c.cash > 0 ? ` The college’s office also took ${rupees(c.cash)} in cash; that money is with the college and not counted here.` : ""}</p>
+            <div><p class="text-xs font-semibold text-navy pb-1">Settlements</p>${c.settlements.length ? c.settlements.map(line).join("") : '<p class="text-xs text-ink-muted">Nothing yet.</p>'}</div>
+            <button type="button" onclick="window.KambusAdmin.editCollegePayments()" class="w-full py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded text-xs">Settings</button>`;
     }
 
     function closeCollegeMoney() {
@@ -6613,28 +6611,17 @@
         unlockScroll();
     }
 
-    function editCollegeAgreement() {
+    function editCollegePayments() {
         const c = openCollege;
-        const kind = c.share_fixed ? "fixed" : c.share_percent || !c.enabled ? "percent" : "none";
         openQuickForm({
             title: `Online payments of ${c.name}`,
             fields: [
                 { name: "enabled", label: "QR code payments", type: "select", required: true, value: String(c.enabled), options: [{ value: "true", label: "On" }, { value: "false", label: "Off" }] },
-                { name: "kind", label: "KAMBUS keeps", type: "select", required: true, value: kind, options: [
-                    { value: "percent", label: "A percentage of each payment" }, { value: "fixed", label: "A fixed amount (₹) of each student’s fee" }, { value: "none", label: "Nothing" }] },
-                { name: "share", label: "How much (% or ₹)", type: "number", value: c.share_percent || c.share_fixed, hint: "Counts for payments from now on. A fixed amount is taken from the first payments of a fee." },
                 { name: "min_part_amount", label: "Smallest part payment (₹)", type: "number", value: c.min_part_amount, hint: "Leave empty to allow any amount." },
-                { name: "linked_account", label: "Razorpay Route account of the college", value: c.linked_account, maxlength: 60, hint: "Starts with acc_. With it, Razorpay sends the college’s part by itself. Leave empty if you send it by bank transfer." },
             ],
-            onSubmit: async v => {
-                if (v.kind !== "none" && !v.share) throw new Error("Enter how much KAMBUS keeps.");
-                const fresh = await apiRequest(`/super-admin/college-payments/${c.campus_id}`, { method: "PUT", body: {
-                    enabled: v.enabled === "true", no_share: v.kind === "none",
-                    share_percent: v.kind === "percent" ? Number(v.share) : null, share_fixed: v.kind === "fixed" ? Number(v.share) : null,
-                    min_part_amount: v.min_part_amount ? Number(v.min_part_amount) : null, linked_account: v.linked_account,
-                } });
-                collegeMoneyChanged(fresh);
-            },
+            onSubmit: async v => collegeMoneyChanged(await apiRequest(`/super-admin/college-payments/${c.campus_id}`, {
+                method: "PUT", body: { enabled: v.enabled === "true", min_part_amount: v.min_part_amount ? Number(v.min_part_amount) : null },
+            })),
         });
     }
 
@@ -6643,42 +6630,49 @@
         loadOnlinePayments();
     }
 
-    function recordCollegePayout() {
+    const addSettlement = (c, kind, v) => apiRequest(`/super-admin/college-payments/${c.campus_id}/settlements`, {
+        method: "POST", body: { ...v, kind, amount: Number(v.amount) },
+    }).then(collegeMoneyChanged);
+
+    function enterKambusAmount() {
+        const c = openCollege;
+        openQuickForm({
+            title: `KAMBUS’s amount from ${c.name}`,
+            fields: [
+                { name: "amount", label: "Amount you agreed on (₹)", type: "number", required: true, max: c.balance, hint: `KAMBUS holds ${rupees(c.balance)}.` },
+                { name: "note", label: "What it is for", required: true, maxlength: 100, hint: "For example: Year 2026-27" },
+                { name: "settled_on", label: "Date (today if empty)", type: "date" },
+            ],
+            onSubmit: v => addSettlement(c, "kambus", v),
+        });
+        const amount = document.getElementById("quickField_amount");
+        amount.oninput = () => {
+            const rest = Math.round((c.balance - Number(amount.value)) * 100) / 100;
+            amount.nextElementSibling.textContent = rest >= 0 ? `${rupees(rest)} is left for the college.` : `KAMBUS only holds ${rupees(c.balance)}.`;
+        };
+    }
+
+    function recordCollegeTransfer() {
         const c = openCollege;
         openQuickForm({
             title: `Money sent to ${c.name}`,
             submitLabel: "Write down",
             fields: [
-                { name: "amount", label: "Amount sent (₹)", type: "number", required: true, value: c.to_send, max: c.to_send, hint: "This only writes down a bank transfer you already made. It does not move money." },
-                { name: "reference", label: "Bank reference (UTR)", required: true, maxlength: 100 },
-                { name: "paid_on", label: "Date (today if empty)", type: "date" },
+                { name: "amount", label: "Amount sent (₹)", type: "number", required: true, value: c.balance, max: c.balance,
+                  hint: `${c.kambus ? "" : "KAMBUS’s amount is not entered yet. "}This only writes down a bank transfer you already made. It does not move money.` },
+                { name: "note", label: "Bank reference (UTR)", required: true, maxlength: 100 },
+                { name: "settled_on", label: "Date (today if empty)", type: "date" },
             ],
-            onSubmit: async v => collegeMoneyChanged(await apiRequest(`/super-admin/college-payments/${c.campus_id}/payouts`, { method: "POST", body: { ...v, amount: Number(v.amount) } })),
+            onSubmit: v => addSettlement(c, "sent", v),
         });
     }
 
-    async function removeCollegePayout(payoutId) {
+    async function removeSettlement(settlementId) {
         const c = openCollege;
-        if (!await confirm("Remove this transfer from the list? Only do this if it was written down by mistake.")) return;
+        if (!await confirm("Remove this from the list? Only do this if it was written down by mistake.")) return;
         try {
-            collegeMoneyChanged(await apiRequest(`/super-admin/college-payments/${c.campus_id}/payouts/${payoutId}`, { method: "DELETE" }));
+            collegeMoneyChanged(await apiRequest(`/super-admin/college-payments/${c.campus_id}/settlements/${settlementId}`, { method: "DELETE" }));
         } catch (err) { showToast("error", "Not removed", err.message); }
-    }
-
-    async function sendCollegeMoney() {
-        const c = openCollege;
-        if (!await confirm(`Send ${rupees(c.to_send)} from KAMBUS’s Razorpay account to ${c.name}?`)) return;
-        const button = document.getElementById("collegeSendNow");
-        if (button) button.disabled = true;
-        try {
-            const fresh = await apiRequest(`/super-admin/college-payments/${c.campus_id}/send`, { method: "POST" });
-            if (fresh.problem) showToast("error", "Not everything was sent", fresh.problem);
-            else showToast("success", "Sent", `${fresh.sent_now} payments were passed on to ${c.name}.`);
-            collegeMoneyChanged(fresh);
-        } catch (err) {
-            if (button) button.disabled = false;
-            showToast("error", "Not sent", err.message);
-        }
     }
 
     function waiveFee(feeId) {
@@ -8681,10 +8675,10 @@
         editPaymentAccount,
         openCollegeMoney,
         closeCollegeMoney,
-        editCollegeAgreement,
-        recordCollegePayout,
-        removeCollegePayout,
-        sendCollegeMoney,
+        editCollegePayments,
+        enterKambusAmount,
+        recordCollegeTransfer,
+        removeSettlement,
         waiveFee,
         editFee,
         assignFeeTo,
