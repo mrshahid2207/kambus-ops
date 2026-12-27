@@ -6695,7 +6695,7 @@
         });
     }
 
-    /** For the KAMBUS team: the assistant with Claude, for one college, and what it cost this month. */
+    /** For the KAMBUS team: the smart assistant, for one college, and what it cost this month. */
     async function openCollegeAi(campusId) {
         let all;
         try { all = await apiRequest("/super-admin/ai-assistant"); } catch (err) { return showToast("error", "AI assistant", err.message); }
@@ -6704,13 +6704,13 @@
         openQuickForm({
             title: `AI assistant: ${c.name}`,
             fields: [
-                { name: "enabled", label: "Smart assistant (Claude)", type: "select", required: true, value: c.enabled ? "on" : "off",
+                { name: "enabled", label: `Smart assistant (${all.company})`, type: "select", required: true, value: c.enabled ? "on" : "off",
                     options: [{ value: "on", label: "On" }, { value: "off", label: "Off: only the free assistant" }],
                     hint: all.problem ? `It cannot answer yet: ${all.problem}` : `This month: ${rupees(c.used)} of ${rupees(c.budget)} used, ${c.requests} requests, ${c.buses} active buses.` },
                 { name: "rupees_per_bus", label: "Most it may cost: ₹ per bus and month", type: "number", required: true, value: c.rupees_per_bus, max: 5000,
                     hint: "When it is used up, the free assistant answers until the 1st." },
                 ...(c.enabled ? [] : [{ name: "college_agreed", label: "Did the college agree?", type: "select", placeholder: "Not yet", options: [{ value: "yes", label: "Yes, it agreed" }],
-                    hint: "The admins’ questions, and the student details they are about, are sent to Anthropic, the maker of Claude." }]),
+                    hint: `The admins’ questions, and the student details they are about, are sent to ${all.company}, whose AI answers.${all.company === "Google" ? " KAMBUS plans to change to Anthropic (Claude) later, so ask for both." : ""}` }]),
             ],
             onSubmit: async values => {
                 const now = await apiRequest(`/super-admin/campuses/${campusId}/ai-assistant`, { method: "PUT", body: {
@@ -7728,7 +7728,7 @@
                                         <td class="p-3.5 text-right space-x-1">
                                             <button type="button" onclick="window.KambusAdmin.openEditCampusModal(${Number(c.id)})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[11px] font-bold text-slate-700 transition" title="Edit Campus Settings">Edit</button>
                                             <button type="button" onclick="window.KambusAdmin.openCollegeLocationModal(${Number(c.id)})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${collegeCoords(c) ? "bg-slate-100 hover:bg-slate-200 text-slate-700" : "bg-amber-50 text-amber-800 border border-amber-200"}" title="Place this campus on the map">${collegeCoords(c) ? "Location" : "Set location"}</button>
-                                            <button type="button" onclick="window.KambusAdmin.openCollegeAi(${Number(c.id)})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[11px] font-bold text-slate-700 transition" title="The assistant with Claude, and its monthly budget">AI assistant</button>
+                                            <button type="button" onclick="window.KambusAdmin.openCollegeAi(${Number(c.id)})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[11px] font-bold text-slate-700 transition" title="The smart assistant, and its monthly budget">AI assistant</button>
                                             <button type="button" onclick="window.KambusAdmin.openAddAdminForCampus(${Number(c.id)})" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white rounded-lg text-[11px] font-bold border border-emerald-200 transition" title="Add Admin for this campus">+ Admin</button>
                                             <button type="button" onclick="window.KambusAdmin.toggleCampusStatus(${Number(c.id)}, ${Boolean(c.is_active)})" class="px-2.5 py-1 bg-slate-100 hover:bg-danger hover:text-white rounded-lg text-[11px] font-bold text-slate-700 transition">${c.is_active ? "Deactivate" : "Activate"}</button>
                                         </td>
