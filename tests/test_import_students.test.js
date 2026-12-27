@@ -20,7 +20,7 @@ function page(answers, { yes = true } = {}) {
     const elements = {}, sent = [], said = [];
     const el = id => elements[id] ||= { id, value: '', files: [FILE], hidden: new Set(['hidden']), classList: { add: c => el(id).hidden.add(c), remove: c => el(id).hidden.delete(c), toggle: (c, on) => (on ? el(id).hidden.add(c) : el(id).hidden.delete(c)) } };
     const ctx = vm.createContext({
-        document: { getElementById: el }, FormData: class { append(...a) { this.parts = a; } }, setTimeout,
+        document: { getElementById: el }, window: {}, FormData: class { append(...a) { this.parts = a; } }, setTimeout,
         escapeHtml: v => String(v).replace(/</g, '&lt;'), lockScroll() {}, unlockScroll() {}, loadStudents() {}, loadDashboard() {},
         showToast: (...a) => said.push(a), confirm: async () => yes,
         apiRequest: async url => { sent.push(url); const a = answers.shift(); if (a instanceof Error) throw a; return a; },
@@ -97,6 +97,20 @@ test('export asks first, then downloads a dated file', async () => {
         assert.deepEqual(p.sent, yes ? ['/admin/students/export'] : []);
         assert.equal(links.length, yes ? 1 : 0);
         if (yes) assert.match(links[0].download, /^kambus-students-\d{4}-\d\d-\d\d\.xlsx$/);
+    }
+});
+
+test('in the Android app the phone saves the file', async () => {
+    for (const [result, kind] of [['saved', 'success'], ['failed', 'error'], ['cancelled', undefined]]) {
+        const p = page([{ type: 'application/x' }]), saves = [];
+        p.ctx.FileReader = class { readAsDataURL() { this.result = 'data:application/x;base64,QUJD'; this.onload(); } };
+        p.ctx.window.AndroidFiles = { save: (id, ...file) => { saves.push(file); setImmediate(() => p.ctx.window.KambusFiles.saved(id, result)); } };
+        await p.ctx.exportStudents();
+        assert.equal(saves.length, 1);
+        assert.match(saves[0][0], /\.xlsx$/);
+        assert.deepEqual(saves[0].slice(1), ['application/x', 'QUJD']);
+        assert.equal(p.said[0]?.[0], kind);
+        assert.equal(p.el('exportStudentsButton').disabled, false);
     }
 });
 

@@ -20,6 +20,7 @@ import android.webkit.ConsoleMessage
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -51,6 +52,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var pendingGeoOrigin: String? = null
     private var pendingCameraRequest: PermissionRequest? = null
     private var lastWindowInsets: WindowInsetsCompat? = null
+    private val pageFiles = PageFiles(this) { js -> runOnUiThread { webView.evaluateJavascript(js, null) } }
 
     /** The tapped notification, until the page of the signed-in user takes it. */
     private val tappedNotification = java.util.concurrent.atomic.AtomicReference<String?>()
@@ -318,6 +320,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         webView.addJavascriptInterface(AndroidSessionBridge(), "AndroidSession")
         webView.addJavascriptInterface(AndroidSpeechBridge(), "AndroidSpeech")
         webView.addJavascriptInterface(AndroidTripBridge(), "AndroidTrip")
+        webView.addJavascriptInterface(pageFiles, "AndroidFiles")
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
@@ -393,6 +396,12 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView?,
+                callback: ValueCallback<Array<Uri>>,
+                params: FileChooserParams?
+            ): Boolean = pageFiles.pick(params?.acceptTypes, callback)
+
             override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
                 if (BuildConfig.DEBUG) {
                     Log.d(TAG, "JS: ${consoleMessage.message()} | ${consoleMessage.sourceId()}:${consoleMessage.lineNumber()}")

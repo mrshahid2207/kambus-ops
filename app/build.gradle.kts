@@ -3,6 +3,9 @@ plugins {
     id("com.google.gms.google-services")
 }
 
+// Only the release workflow sets these, see RELEASE.md. The password is never written to a file.
+val releaseKey: String? = System.getenv("KAMBUS_KEYSTORE")
+
 android {
     namespace = "com.example.kambus"
     compileSdk = 35
@@ -11,14 +14,26 @@ android {
         applicationId = "com.kambus.ops"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = System.getenv("KAMBUS_VERSION_CODE")?.toInt() ?: 1
+        versionName = System.getenv("KAMBUS_VERSION") ?: "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseKey != null) {
+            create("release") {
+                storeFile = file(releaseKey)
+                storePassword = System.getenv("KAMBUS_KEYSTORE_PASSWORD")
+                keyAlias = "kambus"
+                keyPassword = System.getenv("KAMBUS_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

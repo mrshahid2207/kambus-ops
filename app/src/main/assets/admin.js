@@ -933,17 +933,49 @@
         unlockScroll();
     }
 
+    // A WebView cannot download, so the Android app asks where to save the file and writes it.
+    const savesInApp = new Map();
+    window.KambusFiles = {
+        saved(id, result) {
+            savesInApp.get(id)?.(result);
+            savesInApp.delete(id);
+        },
+    };
+
+    async function saveInApp(blob, fileName) {
+        const dataUrl = await new Promise((done, fail) => {
+            const reader = new FileReader();
+            reader.onload = () => done(reader.result);
+            reader.onerror = () => fail(reader.error);
+            reader.readAsDataURL(blob);
+        });
+        const id = `${Date.now()}-${Math.random()}`;
+        const result = new Promise(done => savesInApp.set(id, done));
+        window.AndroidFiles.save(id, fileName, blob.type, dataUrl.slice(dataUrl.indexOf(",") + 1));
+        return result;
+    }
+
     async function downloadFile(buttonId, endpoint, fileName, failed) {
         const button = document.getElementById(buttonId);
         button.disabled = true;
         try {
+            const blob = await apiRequest(endpoint, { asBlob: true });
+            if (window.AndroidFiles) {
+                const result = await saveInApp(blob, fileName);
+                if (result === "failed") throw new Error("The phone could not save the file.");
+                if (result === "saved") showToast("success", "File saved", fileName);
+                return;
+            }
             const link = document.createElement("a");
-            link.href = URL.createObjectURL(await apiRequest(endpoint, { asBlob: true }));
+            link.href = URL.createObjectURL(blob);
             link.download = fileName;
             link.click();
             setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-        } catch (err) { showToast("error", failed, err.message); }
-        button.disabled = false;
+        } catch (err) {
+            showToast("error", failed, err.message);
+        } finally {
+            button.disabled = false;
+        }
     }
 
     const getImportTemplate = () => downloadFile("importTemplateButton", "/admin/students/import-template", "kambus-students.xlsx", "Couldn’t get the template");
@@ -1709,8 +1741,8 @@
     async function loadStudents() {
         const container = document.getElementById("studentsList");
         if (!container) return;
-        // Only for a college's own admin, as on the server. The Android app cannot open a file picker or save a file.
-        document.getElementById("studentFileButtons")?.classList.toggle("hidden", isSuperAdmin() || Boolean(window.AndroidSession));
+        // Only for a college's own admin, as on the server.
+        document.getElementById("studentFileButtons")?.classList.toggle("hidden", isSuperAdmin());
 
         if (isPlatformSuperAdmin() && !getSelectedCampusId()) {
             cachedStudents = [];
