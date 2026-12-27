@@ -122,6 +122,8 @@ body:not(.trip-active) #mapContainer { height: 24dvh; min-height: 150px; }
 .dialog-send { width: 100%; min-height: 64px; border-radius: 18px; font-size: 19px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .call-tile { min-height: 68px; padding: 8px; border-radius: 16px; background: #f3f6f6; color: #173541; font-size: 14px; font-weight: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; text-decoration: none; }
 .call-tile.is-urgent { background: #fbeced; color: #b02a34; }
+.call-tile.hidden { display: none; }
+.grid:has(> .call-tile.hidden) { grid-template-columns: 1fr; }
 .call-number { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 600; }
 .scanner-frame { height: 46dvh; max-height: 380px; min-height: 220px; }
 
