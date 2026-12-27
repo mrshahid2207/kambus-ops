@@ -109,7 +109,7 @@
         // Everything inside one college, reads and changes alike. Managing the
         // colleges, admins and sessions themselves is platform-wide.
         const isCampusWork = /^\/(admin|parent)\//.test(endpoint) &&
-            !/^\/admin\/(campuses|campus-location|campus-office-phone|sessions|audit-logs?|ai|create|admins)(\/|\?|$)/.test(endpoint);
+            !/^\/admin\/(campuses|campus-location|campus-office-phone|profile|sessions|audit-logs?|ai|create|admins)(\/|\?|$)/.test(endpoint);
         if (!isCampusWork) return endpoint;
 
         if (/[?&]campus_id=/.test(endpoint)) return endpoint;
@@ -686,6 +686,9 @@
             case "sessions":
                 loadSessions();
                 break;
+            case "account":
+                loadAccount();
+                break;
             case "search":
                 document.getElementById("globalSearchInput")?.focus();
                 break;
@@ -1188,7 +1191,8 @@
         }
         const dateLine = document.getElementById("dashboardDate");
         if (dateLine) {
-            dateLine.textContent = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+            const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+            dateLine.textContent = myAccount ? `Hello, ${myAccount.name} \u00b7 ${today}` : today;
         }
 
         // Render Active Trips
@@ -3784,8 +3788,10 @@
         if (event) event.preventDefault();
 
         const confirmed = await confirm("Are you sure you want to log out?");
-        if (!confirmed) return;
+        if (confirmed) leaveToSignIn();
+    }
 
+    function leaveToSignIn() {
         window.KambusAuth.clearToken();
         localStorage.removeItem("kambus_role");
         localStorage.removeItem("kambus_user_id");
@@ -8163,6 +8169,7 @@
                                         <td class="p-3.5">
                                              <span class="font-bold text-slate-900">${escapeHtml(a.name)}</span>
                                              <p class="text-[11px] text-slate-400 font-mono">${escapeHtml(a.phone)}</p>
+                                             ${a.email ? `<p class="text-[11px] text-slate-400">${escapeHtml(a.email)}</p>` : ""}
                                         </td>
                                         <td class="p-3.5">
                                             <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200" title="Campus ID: ${escapeHtml(a.campus_id || '1')}">${escapeHtml(campusLabel)}</span>
@@ -8173,6 +8180,7 @@
                                         </td>
                                         <td class="p-3.5 text-slate-500">${formatDateTime(a.created_at)}</td>
                                         <td class="p-3.5 text-right space-x-1">
+                                            <button type="button" onclick="window.KambusAdmin.openEditAdminModal(${Number(a.admin_id)})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[11px] font-bold text-slate-700 transition">Edit</button>
                                             <button type="button" onclick="window.KambusAdmin.openAllotAdminModal(${Number(a.admin_id)})" class="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white rounded-lg text-[11px] font-bold border border-blue-200 transition" title="Allot or reassign to a campus">Allot Campus</button>
                                             <button type="button" onclick="window.KambusAdmin.openResetAdminPasswordModal(${Number(a.admin_id)})" class="px-2.5 py-1 bg-slate-100 hover:bg-brand hover:text-white rounded-lg text-[11px] font-bold text-slate-700 transition">Reset password</button>
                                             <button type="button" onclick="window.KambusAdmin.toggleAdminStatus(${Number(a.admin_id)})" class="px-2.5 py-1 bg-slate-100 hover:bg-danger hover:text-white rounded-lg text-[11px] font-bold text-slate-700 transition">${a.status === "active" ? "Disable" : "Enable"}</button>
@@ -8353,6 +8361,159 @@
             form.reset();
         } catch (e) {
             showToast("error", "Reset Failed", e.message);
+        }
+    }
+
+    let adminBeingEdited = null;
+
+    function openEditAdminModal(adminId) {
+        const admin = cachedAdmins.find(a => a.admin_id === adminId);
+        if (!admin) return;
+        adminBeingEdited = admin;
+        document.getElementById("editAdminName").value = admin.name || "";
+        document.getElementById("editAdminPhone").value = admin.phone || "";
+        document.getElementById("editAdminEmail").value = admin.email || "";
+        showFormError("editAdminError", "");
+        document.getElementById("editAdminModal").classList.remove("hidden");
+    }
+
+    async function submitEditAdmin(event) {
+        event.preventDefault();
+        const admin = adminBeingEdited;
+        if (!admin) return;
+        const button = document.getElementById("btnSaveEditAdmin");
+        button.disabled = true;
+        showFormError("editAdminError", "");
+        try {
+            const saved = await apiRequest(`/admin/admins/${admin.admin_id}`, {
+                method: "PATCH",
+                body: {
+                    name: document.getElementById("editAdminName").value.trim(),
+                    phone: document.getElementById("editAdminPhone").value.trim(),
+                    email: document.getElementById("editAdminEmail").value.trim()
+                }
+            });
+            document.getElementById("editAdminModal").classList.add("hidden");
+            showToast("success", "Admin saved", saved.changed.length ? `Changed: ${saved.changed.join(", ")}.` : "Nothing was changed.");
+            loadAdmins();
+        } catch (error) {
+            showFormError("editAdminError", error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    // =========================================================================
+    // MY ACCOUNT: whoever is signed in
+    // =========================================================================
+
+    let myAccount = null;
+
+    function showFormError(id, text) {
+        const box = document.getElementById(id);
+        box.textContent = text || "";
+        box.classList.toggle("hidden", !text);
+    }
+
+    function showMyAccount(account) {
+        myAccount = account;
+        const initials = account.name.trim().split(/\s+/).map(word => Array.from(word)[0]).slice(0, 2).join("").toUpperCase();
+        const role = account.role === "super_admin" ? "KAMBUS team" : account.campus_name || "Admin";
+        document.querySelectorAll("[data-my-name]").forEach(el => { el.textContent = account.name; });
+        document.querySelectorAll("[data-my-initials]").forEach(el => { el.textContent = initials; });
+        document.querySelectorAll("[data-my-role]").forEach(el => { el.textContent = role; });
+        const dateLine = document.getElementById("dashboardDate");
+        const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+        if (dateLine) dateLine.textContent = `Hello, ${account.name} \u00b7 ${today}`;
+    }
+
+    async function loadMyAccount() {
+        const account = await apiRequest("/admin/profile");
+        if (account?.name) showMyAccount(account);
+        return account;
+    }
+
+    async function loadAccount() {
+        const failed = document.getElementById("accountLoadError");
+        failed.classList.add("hidden");
+        ["accountForm", "passwordForm"].forEach(id => document.getElementById(id).reset());
+        ["accountError", "passwordError"].forEach(id => showFormError(id, ""));
+        if (myAccount) fillMyDetails();
+        try {
+            await loadMyAccount();
+            fillMyDetails();
+        } catch (_) {
+            failed.classList.remove("hidden");
+        }
+    }
+
+    function fillMyDetails() {
+        document.getElementById("accountName").value = myAccount.name || "";
+        document.getElementById("accountPhone").value = myAccount.phone || "";
+        document.getElementById("accountEmail").value = myAccount.email || "";
+        document.getElementById("accountAdminId").textContent = myAccount.admin_id;
+    }
+
+    /** The sign-in page fills in what was typed last time; an old name or number no longer works there. */
+    function rememberNewSignIn(before, after) {
+        const saved = localStorage.getItem("kambus_saved_identifier");
+        if (!saved) return;
+        const same = value => value && String(value).toLowerCase() === saved.trim().toLowerCase();
+        const field = ["name", "phone", "email"].find(key => same(before[key]));
+        if (field && !same(after[field])) localStorage.setItem("kambus_saved_identifier", after[field] || after.phone);
+    }
+
+    async function saveMyDetails(event) {
+        event.preventDefault();
+        if (!myAccount) return;
+        const before = myAccount;
+        const button = document.getElementById("btnSaveAccount");
+        const password = document.getElementById("accountPassword");
+        button.disabled = true;
+        showFormError("accountError", "");
+        try {
+            const saved = await apiRequest("/admin/profile", {
+                method: "PATCH",
+                body: {
+                    name: document.getElementById("accountName").value.trim(),
+                    phone: document.getElementById("accountPhone").value.trim(),
+                    email: document.getElementById("accountEmail").value.trim(),
+                    current_password: password.value
+                }
+            });
+            showMyAccount(saved);
+            fillMyDetails();
+            password.value = "";
+            rememberNewSignIn(before, saved);
+            if (saved.changed.length) showToast("success", "Details saved", `Changed: ${saved.changed.join(", ")}. Next time, sign in with the new one.`);
+            else showToast("info", "Nothing to save", "Your details are the same as before.");
+        } catch (error) {
+            showFormError("accountError", error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function changeMyPassword(event) {
+        event.preventDefault();
+        const next = document.getElementById("passwordNew").value;
+        if (next !== document.getElementById("passwordAgain").value) {
+            showFormError("passwordError", "The two new passwords are not the same.");
+            return;
+        }
+        const button = document.getElementById("btnChangePassword");
+        button.disabled = true;
+        showFormError("passwordError", "");
+        try {
+            await apiRequest("/admin/profile", {
+                method: "PATCH",
+                body: { password: next, current_password: document.getElementById("passwordNow").value }
+            });
+            showToast("success", "Password changed", "Sign in with your new password.");
+            setTimeout(leaveToSignIn, 1500);
+        } catch (error) {
+            showFormError("passwordError", error.message);
+            button.disabled = false;
         }
     }
 
@@ -8587,6 +8748,7 @@
         loadAdminCampusEntitlements().finally(() => schedulePreload(150));
         initSuperAdminCampusSelector();
         initAdminWebSocket();
+        loadMyAccount().catch(() => {});  // offline: the page works without the name
         showSection("dashboard");
 
         // Live Entitlements auto-refresh on foreground / interval (mitigation for tier upgrades)
@@ -8917,6 +9079,11 @@
     });
 
     window.KambusAdmin = {
+        loadAccount,
+        saveMyDetails,
+        changeMyPassword,
+        openEditAdminModal,
+        submitEditAdmin,
         openCollegeLocationModal,
         closeCollegeLocationModal,
         searchCollegePlace,
