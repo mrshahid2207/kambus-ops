@@ -17,20 +17,24 @@ function element() {
 }
 
 function account({ profile = RAVI, saved, answer } = {}) {
-    const els = { accountPassword: element() }, marks = {}, calls = [], toasts = [], store = new Map(saved ? [['kambus_saved_identifier', saved]] : []);
+    const els = Object.fromEntries(['accountName', 'accountPhone', 'accountEmail', 'accountPassword', 'passwordNow', 'passwordNew', 'passwordAgain'].map(id => [id, element()]));
+    els.accountForm = { reset: () => ['accountName', 'accountPhone', 'accountEmail', 'accountPassword'].forEach(id => { els[id].value = ''; }) };
+    const marks = {}, calls = [], toasts = [], store = new Map(saved ? [['kambus_saved_identifier', saved]] : []);
     let left = false;
     const ctx = vm.createContext({
         document: { getElementById: id => (els[id] ??= element()), querySelectorAll: s => [(marks[s] ??= element())] },
         localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
         apiRequest: async (url, options) => {
-            if (!options) { if (profile instanceof Error) throw profile; return profile; }
+            if (!options) { while (page.slow) await new Promise(setImmediate); if (profile instanceof Error) throw profile; return profile; }
             calls.push([url, options.method, options.body]);
             if (answer instanceof Error) throw answer;
+            if (answer === 'signed out') return undefined;  // as apiRequest does, on its way to the sign-in page
             return { ...profile, changed: [], ...answer };
         },
         showToast: (...t) => toasts.push(t), setTimeout: fn => fn(), leaveToSignIn: () => { left = true; } });
     vm.runInContext(ADMIN.slice(ADMIN.indexOf('    let myAccount = null;'), ADMIN.indexOf('    // ACTIVE SESSIONS & FORCE LOGOUT')), ctx);
-    return { els, marks, calls, toasts, store, left: () => left, run: name => vm.runInContext(name, ctx)({ preventDefault() {} }) };
+    const page = { els, marks, calls, toasts, store, slow: false, left: () => left, run: name => vm.runInContext(name, ctx)({ preventDefault() {} }) };
+    return page;
 }
 
 test('every page shows who is signed in, and leads to My account', () => {
@@ -63,6 +67,29 @@ test('without an answer there is a retry, and nothing can be saved over the real
     assert.equal(page.els.accountLoadError.classList.contains('hidden'), false);
     await page.run('saveMyDetails');
     assert.equal(page.calls.length, 0);
+    assert.match(page.els.accountError.textContent, /not loaded yet/);
+});
+
+test('slow internet: what was typed meanwhile stays, the other fields are filled', async () => {
+    const page = account();
+    page.slow = true;
+    const loading = page.run('loadAccount');
+    page.els.accountName.value = 'Ravi K';
+    page.slow = false;
+    await loading;
+    assert.equal(page.els.accountName.value, 'Ravi K');
+    assert.equal(page.els.accountPhone.value, '9000000077');
+});
+
+test('a session that ended never looks like a saved change', async () => {
+    const page = account({ answer: 'signed out' });
+    await page.run('loadAccount');
+    page.els.passwordNew.value = page.els.passwordAgain.value = 'a-longer-one-1';
+    for (const save of ['saveMyDetails', 'changeMyPassword']) await page.run(save);
+    assert.equal(page.calls.length, 2);
+    assert.deepEqual(page.toasts, []);
+    assert.equal(page.els.accountError.textContent, '');
+    assert.equal(page.els.passwordError.textContent, '');
 });
 
 test('saving sends the current password, and the sign-in page learns the new number', async () => {
@@ -96,7 +123,6 @@ test('a refusal is shown by the button and keeps what was typed', async () => {
 
 test('a new password is typed twice, and then everyone signs in again', async () => {
     const page = account();
-    Object.assign(page.els, { passwordNew: element(), passwordAgain: element(), passwordNow: element() });
     page.els.passwordNew.value = 'a-longer-one-1'; page.els.passwordAgain.value = 'a-longer-one-2'; page.els.passwordNow.value = 'old';
     await page.run('changeMyPassword');
     assert.equal(page.calls.length, 0);

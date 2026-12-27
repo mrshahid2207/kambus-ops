@@ -8393,6 +8393,7 @@
                     email: document.getElementById("editAdminEmail").value.trim()
                 }
             });
+            if (!saved) return;  // signed out meanwhile
             document.getElementById("editAdminModal").classList.add("hidden");
             showToast("success", "Admin saved", saved.changed.length ? `Changed: ${saved.changed.join(", ")}.` : "Nothing was changed.");
             loadAdmins();
@@ -8438,19 +8439,21 @@
         failed.classList.add("hidden");
         ["accountForm", "passwordForm"].forEach(id => document.getElementById(id).reset());
         ["accountError", "passwordError"].forEach(id => showFormError(id, ""));
-        if (myAccount) fillMyDetails();
+        const shown = myAccount;
+        if (shown) fillMyDetails();
         try {
-            await loadMyAccount();
-            fillMyDetails();
+            if (await loadMyAccount()) fillMyDetails(shown);
         } catch (_) {
             failed.classList.remove("hidden");
         }
     }
 
-    function fillMyDetails() {
-        document.getElementById("accountName").value = myAccount.name || "";
-        document.getElementById("accountPhone").value = myAccount.phone || "";
-        document.getElementById("accountEmail").value = myAccount.email || "";
+    /** What was typed while the details were still loading stays: only a field that shows the older value is filled. */
+    function fillMyDetails(shown) {
+        for (const [id, key] of [["accountName", "name"], ["accountPhone", "phone"], ["accountEmail", "email"]]) {
+            const field = document.getElementById(id);
+            if (field.value === (shown?.[key] || "")) field.value = myAccount[key] || "";
+        }
         document.getElementById("accountAdminId").textContent = myAccount.admin_id;
     }
 
@@ -8465,10 +8468,12 @@
 
     async function saveMyDetails(event) {
         event.preventDefault();
-        if (!myAccount) return;
+        if (!myAccount) {
+            showFormError("accountError", "Your details are not loaded yet. Please wait a moment and try again.");
+            return;
+        }
         const before = myAccount;
         const button = document.getElementById("btnSaveAccount");
-        const password = document.getElementById("accountPassword");
         button.disabled = true;
         showFormError("accountError", "");
         try {
@@ -8478,12 +8483,13 @@
                     name: document.getElementById("accountName").value.trim(),
                     phone: document.getElementById("accountPhone").value.trim(),
                     email: document.getElementById("accountEmail").value.trim(),
-                    current_password: password.value
+                    current_password: document.getElementById("accountPassword").value
                 }
             });
+            if (!saved) return;  // signed out meanwhile
             showMyAccount(saved);
+            document.getElementById("accountForm").reset();
             fillMyDetails();
-            password.value = "";
             rememberNewSignIn(before, saved);
             if (saved.changed.length) showToast("success", "Details saved", `Changed: ${saved.changed.join(", ")}. Next time, sign in with the new one.`);
             else showToast("info", "Nothing to save", "Your details are the same as before.");
@@ -8505,10 +8511,11 @@
         button.disabled = true;
         showFormError("passwordError", "");
         try {
-            await apiRequest("/admin/profile", {
+            const saved = await apiRequest("/admin/profile", {
                 method: "PATCH",
                 body: { password: next, current_password: document.getElementById("passwordNow").value }
             });
+            if (!saved) return;  // signed out meanwhile: nothing was changed
             showToast("success", "Password changed", "Sign in with your new password.");
             setTimeout(leaveToSignIn, 1500);
         } catch (error) {
