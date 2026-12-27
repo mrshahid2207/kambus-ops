@@ -924,6 +924,14 @@
                         <button type="button" class="fleet-btn" onclick="window.KambusAdmin.showSection('notifications')"><svg aria-hidden="true"><use href="icons.svg#icon-bullhorn"/></svg>Send update</button>
                     </div>
                 </div>
+                <div id="officePhoneNotice" class="hidden p-3.5 rounded border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold flex items-center justify-between gap-3" role="status">
+                    <span>Students and drivers cannot call your office from the app yet. Add your office number.</span>
+                    <button type="button" onclick="window.KambusAdmin.openOfficePhoneModal()" class="px-3 py-2 rounded bg-brand text-white shrink-0">Add number</button>
+                </div>
+                <div id="officePhoneLine" class="hidden kx-card py-1.5 px-4 text-xs text-ink-muted flex items-center justify-between gap-3">
+                    <span>Office number <b id="officePhoneShown" class="text-navy font-semibold"></b></span>
+                    <button type="button" onclick="window.KambusAdmin.openOfficePhoneModal()" class="px-2 py-2 text-xs font-semibold text-navy hover:underline shrink-0" aria-label="Change the office number">Change</button>
+                </div>
                 <!-- Dashboard Campus Context Banner -->
                 <div id="dashboardCampusContextBanner" class="hidden"></div>
 
@@ -2824,6 +2832,33 @@
                 <button type="button" onclick="window.KambusAdmin.closeCollegeLocationModal()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Cancel</button>
                 <button type="button" id="btnSaveCollegeLocation" onclick="window.KambusAdmin.saveCollegeLocation()" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow disabled:opacity-60" disabled>Save location</button>
             </div>
+        </div>
+    </div>
+
+    <!-- OFFICE NUMBER MODAL -->
+    <div id="officePhoneModal" data-modal="true" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="kx-modal-window max-w-md w-full p-6" role="dialog" aria-modal="true" aria-labelledby="officePhoneTitle">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h3 id="officePhoneTitle" class="text-base font-semibold text-navy">Office number</h3>
+                    <p id="officePhoneCollege" class="text-xs text-ink-muted"></p>
+                </div>
+                <button type="button" onclick="window.KambusAdmin.closeOfficePhoneModal()" aria-label="Close" class="text-ink-muted hover:text-ink">
+                    <svg class="w-5 h-5" aria-hidden="true"><use href="icons.svg#icon-xmark"/></svg>
+                </button>
+            </div>
+            <form onsubmit="window.KambusAdmin.saveOfficePhone(event)" class="space-y-3.5 text-xs">
+                <div>
+                    <label for="officePhoneInput" class="block font-semibold text-navy mb-1">Phone number</label>
+                    <input type="tel" id="officePhoneInput" maxlength="20" autocomplete="off" aria-describedby="officePhoneHelp" class="w-full p-2.5 border border-line rounded font-semibold text-navy">
+                    <p id="officePhoneHelp" class="text-xs text-ink-muted mt-1.5">Students, parents and drivers of this college call this number for help, also in an emergency. For a landline, add the area code, starting with 0.</p>
+                </div>
+                <div id="officePhoneError" class="hidden p-2.5 bg-danger/10 text-danger border border-danger/20 rounded font-semibold" role="alert"></div>
+                <div class="pt-1 flex gap-2">
+                    <button type="button" onclick="window.KambusAdmin.closeOfficePhoneModal()" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Cancel</button>
+                    <button type="submit" id="btnSaveOfficePhone" class="flex-1 py-2.5 bg-brand hover:bg-brandDark text-white font-semibold rounded shadow disabled:opacity-60">Save number</button>
+                </div>
+            </form>
         </div>
     </div>
 

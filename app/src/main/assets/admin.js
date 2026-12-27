@@ -109,7 +109,7 @@
         // Everything inside one college, reads and changes alike. Managing the
         // colleges, admins and sessions themselves is platform-wide.
         const isCampusWork = /^\/(admin|parent)\//.test(endpoint) &&
-            !/^\/admin\/(campuses|campus-location|sessions|audit-logs?|ai|create|admins)(\/|\?|$)/.test(endpoint);
+            !/^\/admin\/(campuses|campus-location|campus-office-phone|sessions|audit-logs?|ai|create|admins)(\/|\?|$)/.test(endpoint);
         if (!isCampusWork) return endpoint;
 
         if (/[?&]campus_id=/.test(endpoint)) return endpoint;
@@ -4842,6 +4842,12 @@
         const college = activeCollege();
         document.getElementById("collegeLocationNotice")?.classList.toggle("hidden", !college || Boolean(collegeCoords(college)));
         document.getElementById("btnCollegeLocation")?.classList.toggle("hidden", !college);
+        // An older server does not know office numbers yet: ask for nothing.
+        const knowsOffice = Boolean(college) && college.office_phone !== undefined;
+        const shown = document.getElementById("officePhoneShown");
+        if (shown) shown.textContent = (knowsOffice && college.office_phone) || "";
+        document.getElementById("officePhoneLine")?.classList.toggle("hidden", !knowsOffice || !college.office_phone);
+        document.getElementById("officePhoneNotice")?.classList.toggle("hidden", !knowsOffice || Boolean(college.office_phone));
         drawLiveCollege();
     }
 
@@ -4973,6 +4979,60 @@
             if (activeSection === "campuses") loadCampuses();
         } catch (error) {
             showCollegeLocationError(typeof error.message === "string" ? error.message : "Could not save. Please try again.");
+            button.disabled = false;
+        }
+    }
+
+    // The number this college's students, parents and drivers call.
+    let officePhoneCollege = null;
+
+    function openOfficePhoneModal(campusId = null) {
+        const college = campusId ? cachedCampuses.find(c => c.id === campusId) : activeCollege();
+        if (!college) {
+            showToast("error", "Choose a college", "Select a college at the top first.");
+            return;
+        }
+        officePhoneCollege = college;
+        document.getElementById("officePhoneCollege").textContent = college.name;
+        document.getElementById("officePhoneInput").value = college.office_phone || "";
+        document.getElementById("officePhoneError").classList.add("hidden");
+        document.getElementById("officePhoneModal").classList.remove("hidden");
+        document.getElementById("officePhoneInput").focus();
+    }
+
+    function closeOfficePhoneModal() {
+        document.getElementById("officePhoneModal")?.classList.add("hidden");
+        officePhoneCollege = null;
+    }
+
+    async function saveOfficePhone(event) {
+        event.preventDefault();
+        const college = officePhoneCollege;
+        if (!college) return;
+        const typed = document.getElementById("officePhoneInput").value.trim();
+        const errorBox = document.getElementById("officePhoneError");
+        const button = document.getElementById("btnSaveOfficePhone");
+        errorBox.classList.add("hidden");
+        if (!typed && college.office_phone &&
+            !await confirm(`Remove the office number of ${college.name}? Nobody can call the office from the app then.`)) return;
+        button.disabled = true;
+        try {
+            const saved = await apiRequest(`/admin/campus-office-phone?campus_id=${college.id}`, {
+                method: "PUT",
+                body: { office_phone: typed }
+            });
+            for (const known of [college, cachedCampuses.find(c => c.id === college.id)]) {
+                if (known) known.office_phone = saved.office_phone;
+            }
+            closeOfficePhoneModal();
+            refreshCollegeLocation();
+            showToast("success", saved.office_phone ? "Office number saved" : "Office number removed",
+                saved.office_phone ? `The apps of ${college.name} now call ${saved.office_phone}.` : `The apps of ${college.name} show no office number now.`);
+            if (activeSection === "campuses") loadCampuses();
+        } catch (error) {
+            errorBox.textContent = typeof error.message === "string" ? error.message : "Could not save. Please try again.";
+            errorBox.classList.remove("hidden");
+        } finally {
             button.disabled = false;
         }
     }
@@ -7844,12 +7904,13 @@
                                             <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${c.is_active ? "bg-ok/10 text-ok" : "bg-danger/10 text-danger"}">${c.is_active ? "ACTIVE" : "INACTIVE"}</span>
                                         </td>
                                         <td class="p-3.5 text-slate-500">${formatDateTime(c.created_at)}</td>
-                                        <td class="p-3.5 text-right space-x-1">
+                                        <td class="p-3.5"><div class="flex flex-wrap justify-end gap-1">
                                             <button type="button" onclick="window.KambusAdmin.openEditCampusModal(${Number(c.id)})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[11px] font-bold text-slate-700 transition" title="Edit Campus Settings">Edit</button>
                                             <button type="button" onclick="window.KambusAdmin.openCollegeLocationModal(${Number(c.id)})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${collegeCoords(c) ? "bg-slate-100 hover:bg-slate-200 text-slate-700" : "bg-amber-50 text-amber-800 border border-amber-200"}" title="Place this campus on the map">${collegeCoords(c) ? "Location" : "Set location"}</button>
+                                            ${c.office_phone === undefined ? "" : `<button type="button" onclick="window.KambusAdmin.openOfficePhoneModal(${Number(c.id)})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${c.office_phone ? "bg-slate-100 hover:bg-slate-200 text-slate-700" : "bg-amber-50 text-amber-800 border border-amber-200"}" title="${escapeHtml(c.office_phone || "No office number yet")}">${c.office_phone ? "Office number" : "Add office number"}</button>`}
                                             <button type="button" onclick="window.KambusAdmin.openAddAdminForCampus(${Number(c.id)})" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white rounded-lg text-[11px] font-bold border border-emerald-200 transition" title="Add Admin for this campus">+ Admin</button>
                                             <button type="button" onclick="window.KambusAdmin.toggleCampusStatus(${Number(c.id)}, ${Boolean(c.is_active)})" class="px-2.5 py-1 bg-slate-100 hover:bg-danger hover:text-white rounded-lg text-[11px] font-bold text-slate-700 transition">${c.is_active ? "Deactivate" : "Activate"}</button>
-                                        </td>
+                                        </div></td>
                                     </tr>
                                 `).join("")}
                             </tbody>
@@ -8860,6 +8921,9 @@
         closeCollegeLocationModal,
         searchCollegePlace,
         saveCollegeLocation,
+        openOfficePhoneModal,
+        closeOfficePhoneModal,
+        saveOfficePhone,
         lockScroll,
         unlockScroll,
         showSection,

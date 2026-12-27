@@ -201,7 +201,29 @@
     confirm: confirmDialog
   };
 
+  // The office number of the person's own college. It stays on the phone, because a call
+  // must also be possible without internet. Links marked data-office-call are hidden without one.
+  const OFFICE_PHONE_KEY = "kambus_office_phone";
+  function showOfficeNumber() {
+    let phone = "";
+    try { phone = localStorage.getItem(OFFICE_PHONE_KEY) || ""; } catch (_) {}
+    document.querySelectorAll("[data-office-call]").forEach((link) => {
+      link.classList.toggle("hidden", !phone);
+      if (phone) link.setAttribute("href", "tel:" + phone.replace(/[^0-9+]/g, ""));
+      else link.removeAttribute("href");
+    });
+    document.querySelectorAll("[data-office-number]").forEach((place) => { place.textContent = phone; });
+  }
+  function setOfficeNumber(phone) {
+    try {
+      if (phone) localStorage.setItem(OFFICE_PHONE_KEY, phone);
+      else localStorage.removeItem(OFFICE_PHONE_KEY);
+    } catch (_) {}
+    showOfficeNumber();
+  }
+
   window.KambusUI = {
+    setOfficeNumber: setOfficeNumber,
     toast: (msg, type, dur) => notify({ message: msg, type: type, duration: dur }),
     sheet: showSheet,
     closeSheet: closeSheet,
@@ -222,7 +244,9 @@
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", ensureContainers);
+    document.addEventListener("DOMContentLoaded", showOfficeNumber);
   } else {
     ensureContainers();
+    showOfficeNumber();
   }
 })();

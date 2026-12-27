@@ -30,6 +30,7 @@ function escapeHtml(value) {
                 localStorage.removeItem("kambus_role");
                 localStorage.removeItem("kambus_user_id");
                 localStorage.removeItem("kambus_driver_dashboard");
+                localStorage.removeItem("kambus_office_phone");
                 if (window.AndroidSession && typeof window.AndroidSession.clearSession === "function") {
                     try { window.AndroidSession.clearSession(); } catch (_) {}
                 }
@@ -1435,6 +1436,7 @@ async function loadDriverCampusEntitlements() {
         if (response.ok) {
             driverCampusEntitlements = await response.json();
             applyDriverFeatureGating();
+            window.KambusUI?.setOfficeNumber(driverCampusEntitlements.office_phone);
         }
     } catch (e) {
         console.warn("Could not load driver campus entitlements:", e);
@@ -1589,6 +1591,7 @@ async function handleDriverLogout(event) {
     localStorage.removeItem("kambus_role");
     localStorage.removeItem("kambus_user_id");
     localStorage.removeItem("kambus_driver_dashboard");
+    localStorage.removeItem("kambus_office_phone");
     sessionStorage.removeItem("kambus_trust_prompt_dismissed");
     if (window.AndroidSession && typeof window.AndroidSession.clearSession === "function") {
         try { window.AndroidSession.clearSession(); } catch (_) {}
