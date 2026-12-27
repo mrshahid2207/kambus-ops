@@ -6,6 +6,41 @@
 #adminSidebar { border: 0 !important; }
 .sidebar-section-title { text-transform: none !important; letter-spacing: 0 !important; font-size: 12px !important; font-weight: 600 !important; color: #86a5ad !important; margin-top: 20px; }
 .admin-nav-btn { border: 0; border-radius: 12px; min-height: 42px; font-size: 14px; color: #c9dadd; }
+.admin-nav-btn > svg { flex: none; width: 20px; height: 20px; }
+.nav-lines { display: grid; min-width: 0; line-height: 1.35; }
+.nav-lines b { font-size: 15px; font-weight: 600; }
+.nav-lines small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #93adb4; font-size: 12px; font-weight: 400; }
+.menu-count { flex: none; min-width: 20px; padding: 2px 6px; border-radius: 999px; background: #c2412d; color: #fff; font-size: 11.5px; font-weight: 700; line-height: 16px; text-align: center; }
+.admin-nav-btn .menu-count { margin-left: auto; }
+.admin-nav-btn.hidden, .menu-count.hidden, .page-tab.hidden, .page-switch.hidden { display: none; }
+
+/* The pages of one menu item */
+.page-tabs { display: none; margin-bottom: 20px; }
+.page-tabs.open { display: block; }
+.page-tab-row { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; box-shadow: inset 0 -1px 0 var(--border); }
+.page-tab-row::-webkit-scrollbar { display: none; }
+.page-tab { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 46px; padding: 0 14px; border: 0; background: none; color: var(--ink-2); font-size: 14.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.page-tab:hover { color: #173541; }
+.page-tab.active { color: #173541; font-weight: 600; box-shadow: inset 0 -3px 0 var(--pop-deep); }
+.page-switch { display: inline-flex; margin-top: 14px; padding: 4px; border-radius: 14px; background: #e6eded; }
+.page-switch .page-tab { min-height: 40px; border-radius: 11px; font-size: 14px; }
+.page-switch .page-tab.active { background: #fff; box-shadow: 0 1px 3px rgba(15, 37, 48, .14); }
+
+/* What the admin should do next, on Home */
+.todo-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 6px; color: #173541; font-size: 17px; font-weight: 600; }
+.todo-title span { color: var(--ink-2); font-size: 13px; font-weight: 400; }
+.todo-line { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 54px; padding: 8px 2px; border: 0; border-top: 1px solid var(--hair); background: none; color: #173541; font-size: 15px; text-align: left; white-space: normal !important; cursor: pointer; }
+.todo-title + .todo-line { border-top: 0; }
+.todo-line:hover .todo-name { text-decoration: underline; }
+.todo-num { flex: none; display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 999px; background: var(--pop-soft); color: var(--pop-deep); font-size: 14px; font-weight: 700; }
+.todo-num svg { width: 16px; height: 16px; }
+.todo-line.urgent .todo-num { background: #c2412d; color: #fff; }
+.todo-name { flex: 1; min-width: 0; }
+.todo-name small { display: block; color: var(--ink-2); font-size: 13px; }
+.todo-line > svg { flex: none; width: 16px; height: 16px; color: var(--ink-2); }
+.todo-line.is-done { color: var(--ink-2); cursor: default; min-height: 42px; }
+.todo-note { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; }
+.todo-link { min-height: 40px; padding: 0; border: 0; background: none; color: var(--pop-deep); font-size: 14px; font-weight: 600; cursor: pointer; }
 .admin-nav-btn svg { color: #86a5ad; }
 .admin-nav-btn.active { border: 0; background: rgba(79, 179, 169, .2); color: #fff; }
 .admin-nav-btn.active svg { color: #6fd6ca; }
@@ -65,12 +100,13 @@ table tbody tr:last-child { border-bottom: 0 !important; }
 .empty b { display: block; font-weight: 600; color: #173541; }
 
 /* Phone tab bar */
-.admin-tab { font-size: 11.5px; }
+.admin-tab { position: relative; font-size: 11.5px; }
+.admin-tab .menu-count { position: absolute; top: -4px; left: 50%; margin-left: 6px; min-width: 18px; padding: 1px 5px; font-size: 11px; line-height: 15px; }
 .admin-tab svg { width: 24px; height: 24px; }
 .admin-tab.active { color: var(--pop-deep); }
 
 @media (max-width: 700px) {
-  .fleet { padding: 22px 20px 20px; min-height: 290px; border-radius: 24px; }
+  .fleet { padding: 22px 20px 20px; min-height: 262px; border-radius: 24px; }
   .fleet-art { width: 100%; height: 72%; opacity: .95; -webkit-mask-image: linear-gradient(transparent, #000 50%); mask-image: linear-gradient(transparent, #000 50%); }
   .fleet h2 { font-size: 28px; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -87,8 +123,8 @@ table tbody tr:last-child { border-bottom: 0 !important; }
 .admin-section .font-mono { font-family: inherit !important; font-variant-numeric: tabular-nums; }
 .fleet-art { width: 48%; object-position: 50% 100%; }
 @media (max-width: 700px) {
-  .fleet { min-height: 336px; background: linear-gradient(#173541 60%, #0f2a34 60%); }
-  .fleet-art { width: 100%; height: 190px; bottom: 82px; object-position: 38% 100%; opacity: 1; }
+  .fleet { min-height: 262px; gap: 14px; background: linear-gradient(#173541 60%, #0f2a34 60%); }
+  .fleet-art { width: 100%; height: 132px; bottom: 74px; object-position: 38% 100%; opacity: 1; }
   .fleet-btn { flex: 1; justify-content: center; padding: 0 12px; }
   .fleet-btn + .fleet-btn { background: rgba(255, 255, 255, .13); }
   #section-complaints .grid:has(> .kx-card), #section-messages .grid:has(> .kx-card) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 10px; }

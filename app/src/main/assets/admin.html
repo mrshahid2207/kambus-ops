@@ -729,7 +729,7 @@
                 <img src="brand/mark-white.svg" alt="KAMBUS" class="w-5 h-5">
             </div>
             <div>
-                <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white leading-tight whitespace-nowrap">KAMBUS Admin Desk</h1>
+                <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white leading-tight whitespace-nowrap overflow-hidden text-ellipsis">KAMBUS<span class="hidden sm:inline"> Admin Desk</span></h1>
                 <p class="hidden sm:block text-[11px] font-medium leading-tight" style="color: rgba(255, 255, 255, 0.65);">Fleet Control & Transport Management</p>
             </div>
         </div>
@@ -755,9 +755,9 @@
             </button>
 
             <!-- Global Search Quick Trigger -->
-            <button type="button" onclick="window.KambusAdmin.showSection('search')" class="hidden sm:flex items-center gap-2 px-3 py-1.5 header-action-btn text-xs font-semibold transition shrink-0">
+            <button type="button" onclick="window.KambusAdmin.showSection('search')" aria-label="Search" class="flex items-center justify-center gap-2 sm:px-3 py-1.5 header-action-btn text-xs font-semibold transition shrink-0">
                 <svg class="w-4 h-4 shrink-0" style="color: rgba(255, 255, 255, 0.7);" aria-hidden="true"><use href="icons.svg#icon-search"/></svg>
-                <span>Search...</span>
+                <span class="hidden sm:inline">Search...</span>
             </button>
 
             <!-- Notifications Bell -->
@@ -790,111 +790,29 @@
         <!-- ========================================================= -->
         <aside id="adminSidebar" class="w-64 p-4 flex flex-col justify-between shrink-0 lg:shadow-none">
             <div class="space-y-1 overflow-y-auto">
-                <p class="sidebar-section-title">Overview</p>
-                <button type="button" data-section="dashboard" onclick="window.KambusAdmin.showSection('dashboard')" class="admin-nav-btn active">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-chart-pie"/></svg> <span>Dashboard</span>
+                <button type="button" data-group="home" onclick="window.KambusAdmin.openGroup('home')" class="admin-nav-btn active">
+                    <svg aria-hidden="true"><use href="icons.svg#icon-chart-pie"/></svg><span class="nav-lines"><b>Home</b><small>What needs you today</small></span><span data-count="home" class="menu-count hidden"></span>
                 </button>
-                <button type="button" data-section="today-operations" onclick="window.KambusAdmin.showSection('today-operations')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-calendar"/></svg> <span>Today</span>
+                <button type="button" data-group="live" onclick="window.KambusAdmin.openGroup('live')" class="admin-nav-btn">
+                    <svg aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg><span class="nav-lines"><b>Live</b><small>Map, trip replay, entry log</small></span><span data-count="live" class="menu-count hidden"></span>
                 </button>
-                <button type="button" data-section="live-map" onclick="window.KambusAdmin.showSection('live-map')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg> <span>Live map</span>
+                <button type="button" data-group="messages" onclick="window.KambusAdmin.openGroup('messages')" class="admin-nav-btn">
+                    <svg aria-hidden="true"><use href="icons.svg#icon-chat"/></svg><span class="nav-lines"><b>Messages</b><small>Stops, complaints</small></span><span data-count="messages" class="menu-count hidden"></span>
                 </button>
-
-                <p class="sidebar-section-title">Fleet & Students</p>
-                <button type="button" data-section="buses" onclick="window.KambusAdmin.showSection('buses')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-bus"/></svg> <span>Buses</span>
+                <button type="button" data-group="alerts" onclick="window.KambusAdmin.openGroup('alerts')" class="admin-nav-btn">
+                    <svg aria-hidden="true"><use href="icons.svg#icon-alert"/></svg><span class="nav-lines"><b>Alerts</b><small>SOS and speed</small></span><span data-count="alerts" class="menu-count hidden"></span>
                 </button>
-                <button type="button" data-section="drivers" onclick="window.KambusAdmin.showSection('drivers')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-tie"/></svg> <span>Drivers</span>
+                <button type="button" data-group="students" onclick="window.KambusAdmin.openGroup('students')" class="admin-nav-btn">
+                    <svg aria-hidden="true"><use href="icons.svg#icon-user-graduate"/></svg><span class="nav-lines"><b>Students</b><small>Names, bus, fees</small></span><span data-count="students" class="menu-count hidden"></span>
                 </button>
-                <button type="button" data-section="students" onclick="window.KambusAdmin.showSection('students')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-graduate"/></svg> <span>Students</span>
+                <button type="button" data-group="buses" onclick="window.KambusAdmin.openGroup('buses')" class="admin-nav-btn">
+                    <svg aria-hidden="true"><use href="icons.svg#icon-bus"/></svg><span class="nav-lines"><b>Buses</b><small>Drivers, routes, stops</small></span><span data-count="buses" class="menu-count hidden"></span>
                 </button>
-                <button type="button" id="navBtnParents" data-section="parents" onclick="window.KambusAdmin.showSection('parents')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-users"/></svg>
-                    <span>Parents</span>
-                    <span class="text-[9px] px-1.5 py-0.5 rounded ml-auto font-bold uppercase tracking-wider" style="background-color: var(--amber-100); color: var(--navy-900);">School</span>
+                <button type="button" data-group="settings" onclick="window.KambusAdmin.openGroup('settings')" class="admin-nav-btn">
+                    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg><span class="nav-lines"><b>Settings</b><small>Account, devices, activity</small></span><span data-count="settings" class="menu-count hidden"></span>
                 </button>
-                <button type="button" data-section="routes" onclick="window.KambusAdmin.showSection('routes')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-route"/></svg> <span>Routes</span>
-                </button>
-                <button type="button" data-section="stops" onclick="window.KambusAdmin.showSection('stops')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg> <span>Stops</span>
-                </button>
-                <button type="button" data-section="complaints" onclick="window.KambusAdmin.showSection('complaints')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-clipboard-question"/></svg> <span>Complaints</span>
-                </button>
-
-                <p class="sidebar-section-title">Logs</p>
-                <button type="button" data-section="geofence-logs" onclick="window.KambusAdmin.showSection('geofence-logs')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-logout"/></svg> <span>College entry log</span>
-                </button>
-                <button type="button" data-section="temp-stop-logs" onclick="window.KambusAdmin.showSection('temp-stop-logs')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg> <span>Temporary stops</span>
-                </button>
-                <button type="button" data-section="permanent-stop-requests" onclick="window.KambusAdmin.showSection('permanent-stop-requests')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg> <span>Permanent stops</span>
-                    <span id="permStopNavBadge" class="hidden ml-auto px-1.5 py-0.2 rounded-full text-[10px] font-black bg-teal-600 text-white">0</span>
-                </button>
-
-                <p class="sidebar-section-title">Communications</p>
-                <button type="button" data-section="messages" onclick="window.KambusAdmin.showSection('messages')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-chat"/></svg> <span>Messages</span>
-                </button>
-                <button type="button" data-section="notifications" onclick="window.KambusAdmin.showSection('notifications')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-bullhorn"/></svg> <span>Announcements</span>
-                </button>
-                <button type="button" data-section="alerts" onclick="window.KambusAdmin.showSection('alerts')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg> <span>Alerts</span>
-                </button>
-                <button type="button" data-section="speed-alerts" onclick="window.KambusAdmin.showSection('speed-alerts')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg> <span>Speed Alerts</span>
-                </button>
-                <button type="button" data-section="analytics" onclick="window.KambusAdmin.showSection('analytics')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3v18h18M7 16l4-4 4 4 5-6"/></svg> <span>Analytics</span>
-                </button>
-                <button type="button" data-section="sos-alerts" onclick="window.KambusAdmin.showSection('sos-alerts')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0 text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 9v4m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"/></svg> <span>SOS Alerts</span>
-                </button>
-                <button type="button" data-section="trip-replay" onclick="window.KambusAdmin.showSection('trip-replay')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> <span>Trip Replay</span>
-                </button>
-                <button type="button" data-section="fees" onclick="window.KambusAdmin.showSection('fees')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0 text-teal-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"/></svg> <span>Bus Fees</span>
-                </button>
-                <button type="button" data-section="compliance" onclick="window.KambusAdmin.showSection('compliance')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg> <span>Compliance</span>
-                </button>
-
-                <div id="superAdminNavGroup" class="hidden">
-                    <p class="sidebar-section-title">Super Admin</p>
-                    <button type="button" data-section="campuses" onclick="window.KambusAdmin.showSection('campuses')" class="admin-nav-btn">
-                        <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M9 9h1M9 13h1M9 17h1M14 9h1M14 13h1M14 17h1"/></svg> <span>Campuses</span>
-                    </button>
-                    <button type="button" id="enquiriesNavBtn" data-section="enquiries" onclick="window.KambusAdmin.showSection('enquiries')" class="admin-nav-btn hidden">
-                        <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-phone"/></svg> <span>Enquiries</span>
-                        <span id="enquiriesNavBadge" class="hidden ml-auto px-1.5 py-0.2 rounded-full text-[10px] font-black bg-teal-600 text-white">0</span>
-                    </button>
-                    <button type="button" data-section="admins" onclick="window.KambusAdmin.showSection('admins')" class="admin-nav-btn">
-                        <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Admins</span>
-                    </button>
-                </div>
-
-                <p class="sidebar-section-title">System</p>
-                <button type="button" data-section="sessions" onclick="window.KambusAdmin.showSection('sessions')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Signed-in devices</span>
-                </button>
-                <button type="button" data-section="search" onclick="window.KambusAdmin.showSection('search')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-search"/></svg> <span>Search</span>
-                </button>
-                <button type="button" data-section="activity-logs" onclick="window.KambusAdmin.showSection('activity-logs')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-list-check"/></svg> <span>Activity log</span>
-                </button>
-
-                <p class="sidebar-section-title">Account</p>
-                <button type="button" data-section="account" onclick="window.KambusAdmin.showSection('account')" class="admin-nav-btn">
-                    <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user"/></svg> <span>My account</span>
+                <button type="button" id="superAdminNavGroup" data-group="team" onclick="window.KambusAdmin.openGroup('team')" class="admin-nav-btn hidden">
+                    <svg aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg><span class="nav-lines"><b>KAMBUS team</b><small>Campuses, admins</small></span><span data-count="team" class="menu-count hidden"></span>
                 </button>
                 <a href="index.html" onclick="window.KambusAdmin.handleAdminLogout(event)" class="admin-nav-btn text-rose-300 hover:text-white hover:bg-rose-950/40 border border-transparent hover:border-rose-800/40 cursor-pointer">
                     <svg class="w-4 h-4 shrink-0 text-danger" aria-hidden="true"><use href="icons.svg#icon-logout"/></svg>
@@ -916,6 +834,71 @@
         <main class="flex-1 p-4 sm:p-6 lg:p-8 min-w-0 overflow-visible max-w-full pb-24 lg:pb-12">
             <div class="admin-content">
 
+            <!-- The pages of the open menu item -->
+            <nav class="page-tabs open" data-group="home" aria-label="Pages of this menu item">
+                <div class="page-tab-row">
+                    <button type="button" data-section="dashboard" onclick="window.KambusAdmin.showSection('dashboard')" class="page-tab active" aria-current="page">Overview</button>
+                    <button type="button" data-section="today-operations" onclick="window.KambusAdmin.showSection('today-operations')" class="page-tab">Today</button>
+                </div>
+            </nav>
+            <nav class="page-tabs" data-group="live" aria-label="Pages of this menu item">
+                <div class="page-tab-row">
+                    <button type="button" data-section="live-map" onclick="window.KambusAdmin.showSection('live-map')" class="page-tab">Map</button>
+                    <button type="button" data-section="trip-replay" onclick="window.KambusAdmin.showSection('trip-replay')" class="page-tab">Trip replay</button>
+                    <button type="button" data-section="geofence-logs" onclick="window.KambusAdmin.showSection('geofence-logs')" class="page-tab">College entry log</button>
+                </div>
+            </nav>
+            <nav class="page-tabs" data-group="messages" aria-label="Pages of this menu item">
+                <div class="page-tab-row">
+                    <button type="button" data-section="messages" onclick="window.KambusAdmin.showSection('messages')" class="page-tab">Student messages<span data-count="inbox" class="menu-count hidden"></span></button>
+                    <button type="button" data-also="permanent-stop-requests" data-section="temp-stop-logs" onclick="window.KambusAdmin.showSection('temp-stop-logs')" class="page-tab">Stop changes<span data-count="stops" class="menu-count hidden"></span></button>
+                    <button type="button" data-section="complaints" onclick="window.KambusAdmin.showSection('complaints')" class="page-tab">Complaints<span data-count="complaints" class="menu-count hidden"></span></button>
+                    <button type="button" data-section="notifications" onclick="window.KambusAdmin.showSection('notifications')" class="page-tab">Announcements</button>
+                </div>
+                <div class="page-switch hidden" id="stopChangeSwitch">
+                    <button type="button" data-section="temp-stop-logs" onclick="window.KambusAdmin.showSection('temp-stop-logs')" class="page-tab">For a few days<span data-count="temp-stops" class="menu-count hidden"></span></button>
+                    <button type="button" data-section="permanent-stop-requests" onclick="window.KambusAdmin.showSection('permanent-stop-requests')" class="page-tab">For good<span data-count="perm-stops" class="menu-count hidden"></span></button>
+                </div>
+            </nav>
+            <nav class="page-tabs" data-group="alerts" aria-label="Pages of this menu item">
+                <div class="page-tab-row">
+                    <button type="button" data-section="alerts" onclick="window.KambusAdmin.showSection('alerts')" class="page-tab">All alerts<span data-count="alerts-open" class="menu-count hidden"></span></button>
+                    <button type="button" data-section="sos-alerts" onclick="window.KambusAdmin.showSection('sos-alerts')" class="page-tab">SOS<span data-count="sos" class="menu-count hidden"></span></button>
+                    <button type="button" data-section="speed-alerts" onclick="window.KambusAdmin.showSection('speed-alerts')" class="page-tab">Speed</button>
+                </div>
+            </nav>
+            <nav class="page-tabs" data-group="students" aria-label="Pages of this menu item">
+                <div class="page-tab-row">
+                    <button type="button" data-section="students" onclick="window.KambusAdmin.showSection('students')" class="page-tab">Students</button>
+                    <button type="button" id="navBtnParents" data-section="parents" onclick="window.KambusAdmin.showSection('parents')" class="page-tab">Parents</button>
+                    <button type="button" data-section="fees" onclick="window.KambusAdmin.showSection('fees')" class="page-tab">Bus fees</button>
+                </div>
+            </nav>
+            <nav class="page-tabs" data-group="buses" aria-label="Pages of this menu item">
+                <div class="page-tab-row">
+                    <button type="button" data-section="buses" onclick="window.KambusAdmin.showSection('buses')" class="page-tab">Buses</button>
+                    <button type="button" data-section="drivers" onclick="window.KambusAdmin.showSection('drivers')" class="page-tab">Drivers</button>
+                    <button type="button" data-section="routes" onclick="window.KambusAdmin.showSection('routes')" class="page-tab">Routes</button>
+                    <button type="button" data-section="stops" onclick="window.KambusAdmin.showSection('stops')" class="page-tab">Stops</button>
+                    <button type="button" data-section="compliance" onclick="window.KambusAdmin.showSection('compliance')" class="page-tab">Documents</button>
+                </div>
+            </nav>
+            <nav class="page-tabs" data-group="settings" aria-label="Pages of this menu item">
+                <div class="page-tab-row">
+                    <button type="button" data-section="account" onclick="window.KambusAdmin.showSection('account')" class="page-tab">My account</button>
+                    <button type="button" data-section="sessions" onclick="window.KambusAdmin.showSection('sessions')" class="page-tab">Signed-in devices</button>
+                    <button type="button" data-section="activity-logs" onclick="window.KambusAdmin.showSection('activity-logs')" class="page-tab">Activity log</button>
+                    <button type="button" data-section="analytics" onclick="window.KambusAdmin.showSection('analytics')" class="page-tab">Analytics</button>
+                </div>
+            </nav>
+            <nav class="page-tabs" data-group="team" aria-label="Pages of this menu item">
+                <div class="page-tab-row">
+                    <button type="button" data-section="campuses" onclick="window.KambusAdmin.showSection('campuses')" class="page-tab">Campuses</button>
+                    <button type="button" id="enquiriesNavBtn" data-section="enquiries" onclick="window.KambusAdmin.showSection('enquiries')" class="page-tab hidden">Enquiries<span data-count="team" class="menu-count hidden"></span></button>
+                    <button type="button" data-section="admins" onclick="window.KambusAdmin.showSection('admins')" class="page-tab">Admins</button>
+                </div>
+            </nav>
+
             <!-- SECTION 1:  DASHBOARD -->
             <section id="section-dashboard" class="admin-section active space-y-6">
                 <div class="fleet">
@@ -929,6 +912,8 @@
                         <button type="button" class="fleet-btn" onclick="window.KambusAdmin.showSection('notifications')"><svg aria-hidden="true"><use href="icons.svg#icon-bullhorn"/></svg>Send update</button>
                     </div>
                 </div>
+                <div id="attentionCard" class="kx-card p-5 hidden" aria-live="polite"></div>
+                <div id="setupCard" class="kx-card p-5 hidden"></div>
                 <div id="officePhoneNotice" class="hidden p-3.5 rounded border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold flex items-center justify-between gap-3" role="status">
                     <span>Students and drivers cannot call your office from the app yet. Add your office number.</span>
                     <button type="button" onclick="window.KambusAdmin.openOfficePhoneModal()" class="px-3 py-2 rounded bg-brand text-white shrink-0">Add number</button>
@@ -1379,7 +1364,6 @@
                         <thead class="bg-bg border-b border-line text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
                             <tr>
                                 <th class="px-4 py-3">Student</th>
-                                <th class="px-4 py-3">Type</th>
                                 <th class="px-4 py-3">Original Stop</th>
                                 <th class="px-4 py-3">New Stop</th>
                                 <th class="px-4 py-3">Target Bus</th>
@@ -3504,25 +3488,25 @@
 
     <!-- MOBILE BOTTOM TAB BAR -->
     <nav class="lg:hidden fixed bottom-0 left-0 right-0 bg-surface border-t border-line z-30 flex items-center justify-around py-2 px-1 border border-line">
-        <button type="button" onclick="window.KambusAdmin.showSection('dashboard')" data-tab="dashboard" class="admin-tab active" aria-current="page">
-            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-chart-pie"/></svg>
-            <span>Home</span>
+        <button type="button" onclick="window.KambusAdmin.openGroup('home')" data-group="home" class="admin-tab active" aria-current="page">
+            <svg aria-hidden="true"><use href="icons.svg#icon-chart-pie"/></svg>
+            <span>Home</span><span data-count="home" class="menu-count hidden"></span>
         </button>
-        <button type="button" onclick="window.KambusAdmin.showSection('live-map')" data-tab="live-map" class="admin-tab">
-            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg>
-            <span>Live map</span>
+        <button type="button" onclick="window.KambusAdmin.openGroup('live')" data-group="live" class="admin-tab">
+            <svg aria-hidden="true"><use href="icons.svg#icon-map-pin"/></svg>
+            <span>Live</span><span data-count="live" class="menu-count hidden"></span>
         </button>
-        <button type="button" onclick="window.KambusAdmin.showSection('buses')" data-tab="buses" class="admin-tab">
-            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-bus"/></svg>
-            <span>Buses</span>
+        <button type="button" onclick="window.KambusAdmin.openGroup('messages')" data-group="messages" class="admin-tab">
+            <svg aria-hidden="true"><use href="icons.svg#icon-chat"/></svg>
+            <span>Messages</span><span data-count="messages" class="menu-count hidden"></span>
         </button>
-        <button type="button" onclick="window.KambusAdmin.showSection('notifications')" data-tab="notifications" class="admin-tab">
-            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-bullhorn"/></svg>
-            <span>Announce</span>
+        <button type="button" onclick="window.KambusAdmin.openGroup('alerts')" data-group="alerts" class="admin-tab">
+            <svg aria-hidden="true"><use href="icons.svg#icon-alert"/></svg>
+            <span>Alerts</span><span data-count="alerts" class="menu-count hidden"></span>
         </button>
-        <button type="button" onclick="window.KambusAdmin.showSection('alerts')" data-tab="alerts" class="admin-tab">
-            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-alert"/></svg>
-            <span>Alerts</span>
+        <button type="button" onclick="window.KambusAdmin.openGroup('students')" data-group="students" class="admin-tab">
+            <svg aria-hidden="true"><use href="icons.svg#icon-user-graduate"/></svg>
+            <span>Students</span><span data-count="students" class="menu-count hidden"></span>
         </button>
     </nav>
 

@@ -417,6 +417,7 @@
     // =========================================================================
 
     let adminCampusEntitlements = null;
+    let entitlementsAsked = false;
 
     async function loadAdminCampusEntitlements(overrideCampusId = null) {
         try {
@@ -430,6 +431,10 @@
             }
         } catch (e) {
             console.warn("Could not load campus entitlements:", e);
+        } finally {
+            entitlementsAsked = true;
+            attentionAt = 0;
+            if (activeSection === "dashboard") loadAttention();
         }
     }
 
@@ -483,7 +488,7 @@
     }
 
     function updateNavBadge(sectionName, requiredTier, isEntitled) {
-        const btn = document.querySelector(`.admin-nav-btn[data-section="${sectionName}"]`);
+        const btn = document.querySelector(`.page-tab[data-section="${sectionName}"]`);
         if (!btn) return;
         const existingBadge = btn.querySelector(".plan-gate-badge");
         if (isEntitled || isSuperAdmin()) {
@@ -493,7 +498,7 @@
             if (!existingBadge) {
                 const badge = document.createElement("span");
                 const badgeColor = requiredTier === "Premium" ? "bg-purple-100 text-purple-800" : "bg-amber-100 text-amber-800";
-                badge.className = `ml-auto text-[9px] px-1.5 py-0.5 rounded ${badgeColor} font-bold uppercase tracking-wider inline-flex items-center gap-0.5 plan-gate-badge`;
+                badge.className = `text-[9px] px-1.5 py-0.5 rounded ${badgeColor} font-bold uppercase tracking-wider inline-flex items-center gap-0.5 plan-gate-badge`;
                 badge.innerHTML = `<svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg> ${requiredTier}`;
                 btn.appendChild(badge);
             }
@@ -526,8 +531,38 @@
     // NAVIGATION & SECTIONS
     // =========================================================================
 
+    // The menu has a few items; the pages of one item stand as tabs above the page.
+    function markMenu(sectionName) {
+        const mark = (el, on) => {
+            el.classList.toggle("active", on);
+            if (on) el.setAttribute("aria-current", "page");
+            else el.removeAttribute("aria-current");
+        };
+        let group = "", current = null;
+        document.querySelectorAll(".page-tab").forEach(tab => {
+            const on = tab.dataset.section === sectionName || tab.dataset.also === sectionName;
+            mark(tab, on);
+            if (!on) return;
+            current = current || tab;
+            group = tab.closest(".page-tabs").dataset.group;
+        });
+        document.querySelectorAll(".page-tabs").forEach(row => row.classList.toggle("open", row.dataset.group === group));
+        document.querySelectorAll(".admin-nav-btn[data-group], .admin-tab").forEach(button => mark(button, button.dataset.group === group));
+        document.getElementById("stopChangeSwitch")?.classList.toggle("hidden", !["temp-stop-logs", "permanent-stop-requests"].includes(sectionName));
+        current?.scrollIntoView?.({ block: "nearest", inline: "center" });
+    }
+
+    // Opens the first page of a menu item that the college's plan includes.
+    function openGroup(group) {
+        const tabs = Array.from(document.querySelectorAll(`.page-tabs[data-group="${group}"] .page-tab`)).filter(tab => !tab.classList.contains("hidden"));
+        const first = tabs.find(tab => !tab.querySelector(".plan-gate-badge")) || tabs[0];
+        if (first) showSection(first.dataset.section);
+    }
+
     function showSection(sectionName) {
+        if (sectionName !== activeSection) window.scrollTo?.(0, 0);  // a new page starts at its top
         activeSection = sectionName;
+        applyAttentionFilter(sectionName);
 
         // Toggle section container visibility
         document.querySelectorAll(".admin-section").forEach(sec => {
@@ -538,24 +573,7 @@
             target.classList.add("active");
         }
 
-        // Toggle sidebar button styles
-        document.querySelectorAll(".admin-nav-btn").forEach(btn => {
-            if (btn.getAttribute("data-section") === sectionName) {
-                btn.classList.add("active");
-                // Keep the current item visible in the scrolling sidebar
-                btn.scrollIntoView?.({ block: "nearest" });
-            } else {
-                btn.classList.remove("active");
-            }
-        });
-
-        // Phone tab bar follows the same section
-        document.querySelectorAll(".admin-tab").forEach(tab => {
-            const isCurrent = tab.getAttribute("data-tab") === sectionName;
-            tab.classList.toggle("active", isCurrent);
-            if (isCurrent) tab.setAttribute("aria-current", "page");
-            else tab.removeAttribute("aria-current");
-        });
+        markMenu(sectionName);
 
         closeMobileSidebar();
         document.querySelectorAll('[data-modal="true"]:not(.hidden)').forEach(m => m.classList.add("hidden"));
@@ -1135,6 +1153,7 @@
         document.getElementById("statTravellingToday").textContent = "--";
         document.getElementById("statTotalRoutes").textContent = "--";
         document.getElementById("statTotalStops").textContent = "--";
+        clearAttention();
 
         const activeTripsContainer = document.getElementById("dashboardActiveTrips");
         if (activeTripsContainer) {
@@ -1166,6 +1185,204 @@
         }
     }
 
+    // =========================================================================
+    // HOME: WHAT NEEDS THE ADMIN, AND THE FIRST STEPS OF A NEW COLLEGE
+    // =========================================================================
+
+    const ATTENTION_EVERY_MS = 60000;   // sooner after any edit or push message
+    let attentionAt = 0;
+    let attentionEpoch = -1;
+    let attentionRun = 0;
+    let attentionTap = "";              // the page a tapped line is about to open
+    let setupTotals = null;             // the counts of the dashboard
+    let setupFeePlans = null;           // null until the server has answered
+
+    // Only what waits is shown when a line is tapped; everything again on the next visit.
+    const ATTENTION_FILTERS = {
+        "temp-stop-logs": ["tempStopFilterStatus", "pending_admin_approval", "all"],
+        messages: ["messageFilterStatus", "unread", ""],
+    };
+
+    const ATTENTION_LINES = [
+        { key: "sos", page: "sos-alerts", one: "student SOS", many: "student SOS alerts", urgent: true },
+        { key: "driverSos", page: "alerts", one: "driver SOS", many: "driver SOS alerts", urgent: true },
+        { key: "brokenBuses", page: "alerts", one: "bus broken down", many: "buses broken down", urgent: true },
+        { key: "tempStops", page: "temp-stop-logs", one: "stop change for a few days to approve", many: "stop changes for a few days to approve" },
+        { key: "permStops", page: "permanent-stop-requests", one: "permanent stop change to approve", many: "permanent stop changes to approve" },
+        { key: "messages", page: "messages", filter: true, one: "unread message", many: "unread messages" },
+        { key: "groupRequests", page: "messages", one: "group request to answer", many: "group requests to answer" },
+        { key: "complaints", page: "complaints", one: "new complaint", many: "new complaints" },
+        { key: "groupComplaints", page: "complaints", one: "group complaint to answer", many: "group complaints to answer" },
+    ];
+
+    function setCount(name, count) {
+        document.querySelectorAll(`[data-count="${name}"]`).forEach(el => {
+            el.textContent = count > 99 ? "99+" : String(count || 0);
+            el.classList.toggle("hidden", !count);
+        });
+    }
+
+    function putHtml(el, html) {
+        if (!el) return;
+        if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }  // a tap is not lost to a redraw
+        el.classList.toggle("hidden", !html);
+    }
+
+    function campusKey(name) {
+        const payload = getJwtPayload() || {};
+        return `kambus_${name}_${getSelectedCampusId() || payload.campus_id || 0}`;
+    }
+
+    // Single complaints have no answer button, so one is new until the list was opened on this device.
+    function complaintsSeenKey() { return `${campusKey("complaints_seen")}_${(getJwtPayload() || {}).sub || 0}`; }
+
+    function markComplaintsSeen(complaints) {
+        const newest = Math.max(0, ...complaints.map(c => Number(c.complaint_id) || 0));
+        if (newest > Number(localStorage.getItem(complaintsSeenKey()) || 0)) {
+            localStorage.setItem(complaintsSeenKey(), String(newest));
+            attentionAt = 0;
+        }
+    }
+
+    function countAttention(answers) {
+        const count = (list, test) => (list || []).filter(test).length;
+        const waits = r => r.status === "pending_admin_approval";
+        const group = kind => r => r.kind === kind && (r.status === "open" || r.status === "expired");
+        const alerts = answers["/admin/alerts"]?.alerts;
+        const requests = answers["/admin/group-requests"]?.group_requests;
+        const seen = Number(localStorage.getItem(complaintsSeenKey()) || 0);
+        const broken = (alerts || []).filter(a => a.type === "bus_breakdown" && a.incident_id && a.breakdown_status !== "resolved");
+        return {
+            sos: (answers["/admin/sos-alerts?status=active"] || []).length,
+            driverSos: count(alerts, a => a.type === "emergency_sos" && !a.is_read),
+            brokenBuses: new Set(broken.map(a => a.bus_id || a.incident_id)).size,
+            tempStops: count(answers["/admin/temporary-stop-requests"], r => waits(r) && r.request_type !== "permanent"),
+            permStops: count(answers["/admin/permanent-stop-requests"], waits),
+            messages: count(answers["/admin/messages"]?.messages, m => m.status === "unread"),
+            groupRequests: count(requests, group("request")),
+            complaints: count(answers["/admin/complaints"]?.complaints, c => Number(c.complaint_id) > seen),
+            groupComplaints: count(requests, group("complaint")),
+        };
+    }
+
+    function renderAttention(n, failed) {
+        setCount("sos", n.sos);
+        setCount("alerts-open", n.driverSos + n.brokenBuses);
+        setCount("alerts", n.sos + n.driverSos + n.brokenBuses);
+        setCount("inbox", n.messages + n.groupRequests);
+        setCount("temp-stops", n.tempStops);
+        setCount("perm-stops", n.permStops);
+        setCount("stops", n.tempStops + n.permStops);
+        setCount("complaints", n.complaints + n.groupComplaints);
+        setCount("messages", n.messages + n.groupRequests + n.tempStops + n.permStops + n.complaints + n.groupComplaints);
+
+        const lines = ATTENTION_LINES.filter(line => n[line.key] > 0);
+        const arrow = `<svg aria-hidden="true"><use href="icons.svg#icon-chevron-right"/></svg>`;
+        const list = lines.map(line => `
+            <button type="button" class="todo-line${line.urgent ? " urgent" : ""}" onclick="window.KambusAdmin.openAttention('${line.key}')">
+                <span class="todo-num">${n[line.key]}</span><span class="todo-name">${n[line.key] === 1 ? line.one : line.many}</span>${arrow}
+            </button>`).join("");
+        const missing = failed
+            ? `<p class="todo-note">Some of it could not be checked. <button type="button" class="todo-link" onclick="window.KambusAdmin.recheckAttention()">Try again</button></p>` : "";
+        putHtml(document.getElementById("attentionCard"), lines.length || failed
+            ? `<h3 class="todo-title">Needs attention</h3>${list}${missing}`
+            : `<div class="todo-line is-done" style="border-top: 0"><span class="todo-num"><svg aria-hidden="true"><use href="icons.svg#icon-check"/></svg></span><span class="todo-name"><b>All done</b><small>Nothing is waiting for you.</small></span></div>`);
+    }
+
+    function clearAttention() {
+        attentionRun += 1;
+        attentionAt = 0;
+        setupTotals = null;
+        setupFeePlans = null;
+        ["sos", "alerts-open", "alerts", "inbox", "temp-stops", "perm-stops", "stops", "complaints", "messages"].forEach(name => setCount(name, 0));
+        putHtml(document.getElementById("attentionCard"), "");
+        putHtml(document.getElementById("setupCard"), "");
+    }
+
+    async function loadAttention() {
+        if (document.visibilityState === "hidden" || !getToken()) return;
+        if (isPlatformSuperAdmin() && !getSelectedCampusId()) return;
+        if (!isSuperAdmin() && !entitlementsAsked) return;  // the plan says what there is to count
+        if (attentionEpoch === cacheEpoch && Date.now() - attentionAt < ATTENTION_EVERY_MS) return;
+        attentionAt = Date.now();
+        attentionEpoch = cacheEpoch;
+        const run = ++attentionRun;
+
+        const queue = ["/admin/sos-alerts?status=active", "/admin/alerts", "/admin/complaints"];
+        if (hasAdminEntitlement("temporary_stop_change")) queue.push("/admin/temporary-stop-requests", "/admin/permanent-stop-requests");
+        if (hasAdminEntitlement("student_to_admin_query")) queue.push("/admin/messages", "/admin/group-requests");
+        if (!localStorage.getItem(campusKey("setup_done"))) queue.push("/admin/fee-plans");
+        const answers = {};
+        let failed = false;
+        const worker = async () => {
+            while (queue.length && run === attentionRun) {
+                const endpoint = queue.shift();
+                try { answers[endpoint] = await fetchAndCache(endpoint).promise; } catch (_) { failed = failed || endpoint !== "/admin/fee-plans"; }
+            }
+        };
+        await Promise.all(Array.from({ length: PRELOAD_AT_ONCE }, worker));
+        if (run !== attentionRun) return;  // another college, or a newer count
+        renderAttention(countAttention(answers), failed);
+        if (answers["/admin/fee-plans"]) setupFeePlans = answers["/admin/fee-plans"].filter(p => p.is_active).length;
+        renderSetup();
+    }
+
+    function openAttention(key) {
+        const line = ATTENTION_LINES.find(l => l.key === key);
+        if (!line) return;
+        attentionTap = key === "groupRequests" ? "" : line.page;
+        showSection(line.page);
+    }
+
+    function applyAttentionFilter(sectionName) {
+        const tapped = attentionTap === sectionName;
+        attentionTap = "";
+        const [id, waiting, all] = ATTENTION_FILTERS[sectionName] || [];
+        const select = id && document.getElementById(id);
+        if (!select) return;
+        if (tapped) {
+            select.value = waiting;
+            select.dataset.byAttention = "1";
+        } else if (select.dataset.byAttention) {
+            select.value = all;
+            delete select.dataset.byAttention;
+        }
+    }
+
+    const SETUP_STEPS = [
+        { key: "routes", total: "total_routes", name: "Add a route", why: "The way a bus takes each day" },
+        { key: "stops", total: "total_stops", name: "Add its stops", why: "Where students get on" },
+        { key: "drivers", total: "total_drivers", name: "Add a driver", why: "They sign in to the driver app" },
+        { key: "buses", total: "total_buses", name: "Add a bus", why: "Give it the route and the driver" },
+        { key: "students", total: "total_students", name: "Add students", why: "One by one, or a whole list at once" },
+        { key: "fees", total: "", name: "Set the bus fee", why: "A fee plan students can be given" },
+    ];
+
+    function renderSetup() {
+        const card = document.getElementById("setupCard");
+        if (!card || !setupTotals || setupFeePlans === null) return;
+        const isDone = step => (step.key === "fees" ? setupFeePlans : setupTotals[step.total]) > 0;
+        const done = SETUP_STEPS.filter(isDone).length;
+        if (done === SETUP_STEPS.length) localStorage.setItem(campusKey("setup_done"), "1");
+        if (localStorage.getItem(campusKey("setup_done"))) { putHtml(card, ""); return; }
+        const left = SETUP_STEPS.filter(step => !isDone(step));
+        putHtml(card, `<h3 class="todo-title">Set up your college <span>${done} of ${SETUP_STEPS.length} done</span></h3>` + left.map((step, i) => `
+            <button type="button" class="todo-line" onclick="window.KambusAdmin.openSetupStep('${step.key}')">
+                <span class="todo-num">${done + i + 1}</span><span class="todo-name">${i ? step.name : `<b>${step.name}</b>`}<small>${step.why}</small></span>
+                <svg aria-hidden="true"><use href="icons.svg#icon-chevron-right"/></svg></button>`).join("") +
+            `<button type="button" class="todo-link" onclick="window.KambusAdmin.hideSetup()">Hide this list</button>`);
+    }
+
+    function openSetupStep(key) {
+        showSection(key);
+        if (key === "fees") showFeeTab("plans");
+    }
+
+    function hideSetup() {
+        localStorage.setItem(campusKey("setup_done"), "1");
+        renderSetup();
+    }
+
     function renderDashboardData(data) {
         if (!data) return;
 
@@ -1181,6 +1398,8 @@
         setVal("statTravellingToday", data.students_travelling_today);
         setVal("statTotalRoutes", data.total_routes);
         setVal("statTotalStops", data.total_stops);
+        setupTotals = data;
+        renderSetup();
 
         const headline = document.getElementById("dashboardHeadline");
         if (headline) {
@@ -4316,6 +4535,7 @@
 
             const data = await loadList(container, endpoint, `<div class="p-8 text-center text-xs text-slate-400">Loading complaints...</div>`, loadComplaints);
             cachedComplaints = data.complaints || [];
+            if (!filterDriverId && activeSection === "complaints") markComplaintsSeen(cachedComplaints);
 
             // Update KPI Stats
             const statTotal = document.getElementById("complaintsStatTotal");
@@ -4518,7 +4738,7 @@
         if (!container) return;
 
         const filterStatus = document.getElementById("tempStopFilterStatus")?.value || "all";
-        let logs = [...cachedTempStopLogs];
+        let logs = cachedTempStopLogs.filter(l => l.request_type !== "permanent");  // those have their own list
 
         if (filterStatus !== "all") {
             logs = logs.filter(l => l.status === filterStatus);
@@ -4530,11 +4750,6 @@
         }
 
         container.innerHTML = logs.map(l => {
-            const isPerm = l.request_type === "permanent";
-            const typeBadge = isPerm
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-100 text-purple-700">PERMANENT</span>'
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-sky-700">TEMPORARY</span>';
-
             const statusBadge = l.status === "active"
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-ok/10 text-ok">ACTIVE</span>'
                 : l.status === "scheduled"
@@ -4565,7 +4780,6 @@
             return `
                 <tr class="border-b border-slate-100 hover:bg-slate-50/50">
                     <td class="px-4 py-3 font-bold text-slate-900">${escapeHtml(l.student_name)} <span class="text-slate-400 font-normal">(${escapeHtml(l.student_roll_number || '—')})</span></td>
-                    <td class="px-4 py-3">${typeBadge}</td>
                     <td class="px-4 py-3 text-slate-600">${escapeHtml(l.original_stop_name || '—')}</td>
                     <td class="px-4 py-3 font-bold text-navy">${escapeHtml(l.temporary_stop_name || '—')}</td>
                     <td class="px-4 py-3 font-bold text-slate-800">${escapeHtml(l.target_bus_number || 'Bus ' + (l.target_bus_id || '—'))}</td>
@@ -4604,12 +4818,15 @@
     }
 
     async function deleteTemporaryStopChange(requestId) {
-        const change = cachedTempStopLogs.find(l => l.request_id === requestId);
+        const permanent = cachedPermanentStopRequests.find(l => (l.request_id || l.id) === requestId);
+        const change = permanent || cachedTempStopLogs.find(l => l.request_id === requestId);
         const who = change
             ? `${change.student_name} (${change.student_roll_number || "no roll number"})`
             : `request #${requestId}`;
         const isLive = change && ["active", "scheduled", "pending_admin_approval"].includes(change.status);
-        const question = isLive
+        const question = permanent
+            ? `Delete the permanent stop request of ${who}? This cannot be undone.`
+            : isLive
             ? `Delete the temporary stop change for ${who}?\n\nIt stops applying now and the student is told they are back on their regular stop and bus. This cannot be undone.`
             : `Delete this temporary stop change for ${who}? This cannot be undone.`;
         const confirmed = await confirm(question);
@@ -4617,7 +4834,7 @@
 
         try {
             await apiRequest(`/admin/temporary-stop-requests/${requestId}`, { method: "DELETE" });
-            showToast("success", "Deleted", "Temporary stop change deleted.");
+            showToast("success", "Deleted", "The stop change was deleted.");
             loadTemporaryStopLogs();
             if (typeof loadPermanentStopRequests === "function") loadPermanentStopRequests();
         } catch (e) {
@@ -4633,7 +4850,6 @@
 
     async function loadPermanentStopRequests() {
         const container = document.getElementById("permStopRequestsList");
-        const badge = document.getElementById("permStopNavBadge");
         const loadingHtml = `<tr><td colspan="8" class="p-8 text-center text-xs text-slate-400">Loading permanent stop change requests...</td></tr>`;
 
         try {
@@ -4641,15 +4857,6 @@
                 ? loadList(container, "/admin/permanent-stop-requests", loadingHtml, loadPermanentStopRequests)
                 : cachedGet("/admin/permanent-stop-requests", loadPermanentStopRequests));
             cachedPermanentStopRequests = Array.isArray(data) ? data : [];
-            const pendingCount = cachedPermanentStopRequests.filter(r => r.status === "pending_admin_approval").length;
-            if (badge) {
-                if (pendingCount > 0) {
-                    badge.textContent = String(pendingCount);
-                    badge.classList.remove("hidden");
-                } else {
-                    badge.classList.add("hidden");
-                }
-            }
             filterPermanentStopRequests();
         } catch (e) {
             if (container) {
@@ -4701,9 +4908,7 @@
                     <button type="button" onclick="window.KambusAdmin.approvePermanentStopRequest(${idArg(reqId)})" style="display:inline-flex;align-items:center;justify-content:center;background:#256B4C;color:#ffffff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:none;margin-right:6px;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Approve Request">Approve</button>
                     <button type="button" onclick="window.KambusAdmin.rejectPermanentStopRequest(${idArg(reqId)})" style="display:inline-flex;align-items:center;justify-content:center;background:#B02A34;color:#ffffff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:none;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Reject Request">Reject</button>
                   `
-                : `
-                    <span class="text-[11px] text-slate-400 font-semibold">—</span>
-                  `;
+                : "";
 
             let desiredDisplay = `<span class="font-bold text-navy">${escapeHtml(r.desired_stop_name || '—')}</span>`;
             if (r.morning_stop_name || r.evening_stop_name) {
@@ -4732,7 +4937,12 @@
                     <td class="px-4 py-3 font-mono text-[11px] text-slate-500">${escapeHtml(r.effective_date || '—')}</td>
                     <td class="px-4 py-3 text-xs max-w-xs">${reasonDisplay}</td>
                     <td class="px-4 py-3">${statusBadge}</td>
-                    <td class="px-4 py-3 text-right whitespace-nowrap">${actions}</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                        ${actions}
+                        <button type="button" onclick="window.KambusAdmin.deleteTemporaryStopChange(${idArg(reqId)})" class="p-1 text-slate-500 hover:text-danger transition" title="Delete this stop change">
+                            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-trash"/></svg>
+                        </button>
+                    </td>
                 </tr>
             `;
         }).join("");
@@ -6847,11 +7057,7 @@
         try {
             const data = await apiRequest("/super-admin/enquiries");
             enquiries = data.enquiries || [];
-            const badge = document.getElementById("enquiriesNavBadge");
-            if (badge) {
-                badge.textContent = data.new;
-                badge.classList.toggle("hidden", !data.new);
-            }
+            setCount("team", data.new);
             el.innerHTML = enquiries.length
                 ? `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">${enquiries.map(enquiryCard).join("")}</div>` +
                     (data.total > enquiries.length ? `<p class="mt-3 text-xs text-ink-muted">The newest ${enquiries.length} of ${data.total} are shown.</p>` : "")
@@ -7582,6 +7788,7 @@
                 try {
                     if (event.data === "pong") return;
                     const data = JSON.parse(event.data);
+                    attentionAt = 0;  // something happened: count again
 
                     if (data.type === "entitlements_updated") {
                         loadAdminCampusEntitlements();
@@ -7747,6 +7954,7 @@
 
         // Reset operational caches so no stale data from previous campus lingers
         clearResponseCache();
+        clearAttention();
         cachedBuses = [];
         cachedDrivers = [];
         cachedRoutes = [];
@@ -8842,6 +9050,7 @@
         // Auto refresh stats and operational screens
         setInterval(() => {
             if (activeSection === "dashboard") loadDashboard(true);
+            loadAttention();
             // Ask again, but redraw only when something changed
             if (activeSection === "alerts") cachedGet("/admin/alerts", loadAlerts).catch(() => {});
             if (activeSection === "today-operations") cachedGet("/admin/today-operations", loadTodayOperations).catch(() => {});
@@ -9124,6 +9333,11 @@
         lockScroll,
         unlockScroll,
         showSection,
+        openGroup,
+        openAttention,
+        openSetupStep,
+        hideSetup,
+        recheckAttention: () => { attentionAt = 0; return loadAttention(); },
         toggleMobileSidebar,
         closeMobileSidebar,
         loadBusesDropdown,

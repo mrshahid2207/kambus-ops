@@ -16,27 +16,28 @@ const ROW = { id: 4, name: '<b>R</b>', institution: '"><img src=x>', institution
     email: 'a@x.com', buses: 1, students: 60, features: ['<i>'], message: '<script>', status: 'new', note: null, created_at: '2026-12-27T10:00:00Z' };
 
 function page(rows) {
-    const box = { innerHTML: '' }, badge = { classList: { toggle(name, on) { badge.hidden = on; } } }, calls = [];
+    const box = { innerHTML: '' }, counts = {}, calls = [];
     const ctx = vm.createContext({
         escapeHtml, formatDateTime: String, showToast() {}, openQuickForm(form) { ctx.form = form; }, confirm: async () => ctx.yes,
-        document: { getElementById: id => ({ enquiriesList: box, enquiriesNavBadge: badge })[id] },
+        document: { getElementById: id => ({ enquiriesList: box })[id] },
+        setCount: (name, count) => { counts[name] = count; },
         apiRequest: async (url, options = {}) => { calls.push([options.method || 'GET', url, options.body]); return { enquiries: rows, new: rows.length, total: rows.length }; },
     });
     vm.runInContext(cut('let enquiries = [];', '// ── Online payments'), ctx);
-    return { ctx, box, badge, calls };
+    return { ctx, box, counts, calls };
 }
 
 test('what strangers typed is shown as text, with a phone link and the count', async () => {
-    const { ctx, box, badge } = page([ROW]);
+    const { ctx, box, counts } = page([ROW]);
     await ctx.loadEnquiries();
     assert.doesNotMatch(box.innerHTML, /<img|<script|<i>|<b>R/);
     assert.match(box.innerHTML, /href="tel:\+919000000077"/);
     assert.match(box.innerHTML, /1 bus, 60 students/);
-    assert.deepEqual([badge.textContent, badge.hidden], [1, false]);
+    assert.equal(counts.team, 1);
     const empty = page([]);
     await empty.ctx.loadEnquiries();
     assert.match(empty.box.innerHTML, /No enquiries yet/);
-    assert.equal(empty.badge.hidden, true);
+    assert.equal(empty.counts.team, 0);
 });
 
 test('status, note and delete reach the server; delete only after a yes', async () => {
