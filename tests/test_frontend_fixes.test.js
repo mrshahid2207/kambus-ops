@@ -151,6 +151,7 @@ function createAdmin({ confirmAnswer = false } = {}) {
     const context = vm.createContext({
         window, console, WebSocket: FakeWebSocket,
         document: { getElementById: el, querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, createElement: el, body: el(), visibilityState: 'visible' },
+        FormData,
         localStorage: { getItem: k => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); }, removeItem: k => { delete storage[k]; } },
         fetch: async (url, opts = {}) => { requests.push({ url, method: opts.method || 'GET' }); return { ok: true, status: 200, json: async () => ({}) }; },
         setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },

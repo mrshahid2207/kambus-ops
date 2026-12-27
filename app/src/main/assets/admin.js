@@ -231,23 +231,27 @@
         const changesData = (options.method || "GET").toUpperCase() !== "GET" && !READ_ONLY_POSTS.test(endpoint);
         if (changesData) clearResponseCache();
         const token = getToken();
+        const isForm = options.body instanceof FormData;
         const headers = {
-            "Content-Type": "application/json",
+            // The browser writes the type of a form itself: it holds the boundary.
+            ...(isForm ? {} : { "Content-Type": "application/json" }),
             "Authorization": `Bearer ${token}`,
             ...(options.headers || {})
         };
 
+        const { asBlob, ...fetchOptions } = options;
         const config = {
-            ...options,
+            ...fetchOptions,
             headers
         };
 
-        if (options.body && typeof options.body === "object") {
+        if (options.body && typeof options.body === "object" && !isForm) {
             config.body = JSON.stringify(options.body);
         }
 
         try {
             const res = await fetch(API_BASE + endpoint, config);
+            if (asBlob && res.ok) return await res.blob();
             let data = {};
             try {
                 data = await res.json();
@@ -268,7 +272,7 @@
                 }
                 // A rejected form sends `detail` as a list and one readable line in `message`.
                 const errorMsg = (typeof data.detail === "string" && data.detail) || data.message || `Server responded with status ${res.status}`;
-                throw new Error(errorMsg);
+                throw Object.assign(new Error(errorMsg), { status: res.status, data });
             }
             if (changesData) {
                 clearResponseCache();  // drop anything read while the edit was on its way
@@ -869,6 +873,119 @@
         if (due) due.required = chosen;
         const submit = document.getElementById("addStudentSubmit");
         if (submit) submit.textContent = chosen ? "Create and go to payment" : "Create Student";
+    }
+
+    // ── Import students from a spreadsheet: the server checks the file first, then saves all of it or nothing ──
+
+    const IMPORT_ROWS_SHOWN = 100;
+    const IMPORT_FIELDS = { name: "Name", roll_number: "Roll number", email: "Email", phone: "Phone", gender: "Gender", department: "Department", bus_number: "Bus number", stop_name: "Stop name" };
+    const studentCount = n => `${n} ${n === 1 ? "student" : "students"}`;
+    let importRun = 0;       // an answer for an earlier file, or for a closed window, is dropped
+    let importReady = null;  // the checked file and its number of students, while it can be saved
+    let importSaving = false;
+
+    function drawImport(html, ready = null) {
+        importReady = ready;
+        document.getElementById("importStudentsResult").innerHTML = html;
+        const button = document.getElementById("importStudentsConfirm");
+        button.classList.toggle("hidden", !ready);
+        button.disabled = false;
+        if (ready) button.textContent = `Add ${studentCount(ready.count)}`;
+    }
+
+    const importError = text => `<p role="alert" class="text-xs text-rose-600 font-semibold">${escapeHtml(text)}</p>`;
+
+    function importReport(report, fileName) {
+        const rows = new Map();
+        for (const e of report.errors) rows.set(e.row, [...(rows.get(e.row) || []), e]);
+        const sorted = [...rows].sort((a, b) => a[0] - b[0]);
+        const line = (label, value) => `<div class="flex justify-between gap-3"><span class="text-ink-muted">${label}</span><span class="font-bold text-navy">${Number(value)}</span></div>`;
+        return `<div class="kx-card p-4 space-y-1 border-l-4 ${sorted.length ? "border-amber-500" : "border-emerald-500"}">
+                <p class="font-semibold text-navy" style="overflow-wrap:anywhere">${escapeHtml(fileName)}</p>
+                ${line("Students in the file", report.total_rows)}${line("Ready to add", report.ready_count)}${line("Rows with errors", sorted.length)}
+                ${sorted.length ? '<p class="text-ink-muted">Correct these rows in the file, save it and choose it again. Students are only added when every row is right.</p>' : ""}
+            </div>
+            ${sorted.slice(0, IMPORT_ROWS_SHOWN).map(([row, errors]) => `<div class="py-2 border-t border-line">
+                <p class="font-semibold text-navy">Row ${Number(row)}</p>
+                ${errors.map(e => `<p class="text-rose-600">${escapeHtml(IMPORT_FIELDS[e.field] || e.field)}: ${escapeHtml(e.reason)}</p>`).join("")}
+            </div>`).join("")}
+            ${sorted.length > IMPORT_ROWS_SHOWN ? `<p class="text-ink-muted">And ${sorted.length - IMPORT_ROWS_SHOWN} more rows with errors.</p>` : ""}`;
+    }
+
+    function sendImport(file, dryRun) {
+        const body = new FormData();
+        body.append("file", file, file.name);
+        return apiRequest(`/admin/students/import?dry_run=${dryRun}`, { method: "POST", body });
+    }
+
+    function openImportStudents() {
+        if (importSaving) return;
+        importRun += 1;
+        document.getElementById("importStudentsFile").value = "";
+        document.getElementById("importStudentsFile").disabled = false;
+        drawImport("");
+        document.getElementById("importStudentsModal").classList.remove("hidden");
+        lockScroll();
+    }
+
+    function closeImportStudents() {
+        document.getElementById("importStudentsModal").classList.add("hidden");
+        unlockScroll();
+    }
+
+    async function getImportTemplate() {
+        const button = document.getElementById("importTemplateButton");
+        button.disabled = true;
+        try {
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(await apiRequest("/admin/students/import-template", { asBlob: true }));
+            link.download = "kambus-students.xlsx";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+        } catch (err) { showToast("error", "Couldn’t get the template", err.message); }
+        button.disabled = false;
+    }
+
+    async function checkImportFile() {
+        const input = document.getElementById("importStudentsFile");
+        const file = input.files[0];
+        const run = ++importRun;
+        if (!file) { drawImport(""); return; }
+        if (file.size > 2 * 1024 * 1024) { input.value = ""; drawImport(importError("The file is larger than 2 MB.")); return; }
+        drawImport('<p class="text-ink-muted">Checking the file…</p>');
+        try {
+            const report = await sendImport(file, true);
+            if (run === importRun) drawImport(importReport(report, file.name), report.errors.length ? null : { file, count: report.ready_count });
+        } catch (err) {
+            if (run === importRun) drawImport(importError(err.status ? err.message : "The file could not be sent. Check your internet connection. If you have just changed the file, choose it again."));
+        }
+        // Choosing the same file again after correcting it must count as a change.
+        if (run === importRun) input.value = "";
+    }
+
+    async function confirmImportStudents() {
+        const ready = importReady;
+        if (!ready || importSaving) return;
+        importSaving = true;
+        const run = importRun, button = document.getElementById("importStudentsConfirm"), input = document.getElementById("importStudentsFile");
+        try {
+            if (!await confirm(`Add ${studentCount(ready.count)}? They set their own password with “Forgot password” in the student app.`)) return;
+            button.disabled = input.disabled = true;
+            button.textContent = "Adding…";
+            const saved = await sendImport(ready.file, false);
+            closeImportStudents();
+            showToast("success", "Students added", `${studentCount(saved.imported_count)} added.`);
+            loadDashboard();
+        } catch (err) {
+            // Without an answer nobody knows whether the server finished. Checking the file again tells.
+            const text = err.status ? err.message : "No answer from the server, so the students may or may not have been added. Choose the file again: if they were, it says “already registered”.";
+            const report = Array.isArray(err.data?.errors) ? importReport(err.data, ready.file.name) : "";
+            if (run === importRun) drawImport(importError(text) + report);
+        } finally {
+            importSaving = false;
+            input.disabled = false;
+        }
+        loadStudents();
     }
 
     async function openAddStudentModal() {
@@ -1583,6 +1700,8 @@
     async function loadStudents() {
         const container = document.getElementById("studentsList");
         if (!container) return;
+        // Only for a college's own admin, as on the server. The Android app cannot open a file picker.
+        document.getElementById("importStudentsButton")?.classList.toggle("hidden", isSuperAdmin() || Boolean(window.AndroidSession));
 
         if (isPlatformSuperAdmin() && !getSelectedCampusId()) {
             cachedStudents = [];
@@ -8699,6 +8818,11 @@
         cancelFeeQr,
         feeQrMissing,
         openTestEmail,
+        openImportStudents,
+        closeImportStudents,
+        getImportTemplate,
+        checkImportFile,
+        confirmImportStudents,
         editPaymentAccount,
         openCollegeMoney,
         closeCollegeMoney,
