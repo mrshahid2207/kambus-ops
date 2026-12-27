@@ -1995,6 +1995,9 @@
                         <button type="button" onclick="window.KambusAdmin.loadCampuses()" class="px-3.5 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line flex items-center gap-1.5 transition">
                             <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh</span>
                         </button>
+                        <button type="button" onclick="window.KambusAdmin.openTestEmail()" class="px-3.5 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line flex items-center gap-1.5 transition">
+                            <span>Send test email</span>
+                        </button>
                         <button type="button" onclick="window.KambusAdmin.openCreateCampusModal()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded border border-line flex items-center gap-2 shadow-xs transition">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-plus"/></svg> <span>Create Campus</span>
                         </button>
@@ -2405,6 +2408,11 @@
                     <input type="tel" name="phone" placeholder="Phone" class="w-full p-2.5 border border-line rounded" required>
                 </div>
                 <div>
+                    <label class="block font-semibold text-navy mb-1" for="addStudentEmail">Email (Optional)</label>
+                    <input type="email" name="email" id="addStudentEmail" maxlength="120" autocomplete="off" class="w-full p-2.5 border border-line rounded">
+                    <p class="text-[10px] text-ink-muted mt-1">“Forgot password” sends its link here.</p>
+                </div>
+                <div>
                     <label class="block font-semibold text-navy mb-1">Password</label>
                     <input type="password" name="password" placeholder="••••••••" class="w-full p-2.5 border border-line rounded" required>
                 </div>
@@ -2467,6 +2475,11 @@
                 <div>
                     <label class="block font-semibold text-navy mb-1">Phone Number</label>
                     <input type="tel" name="phone" id="editStudentPhone" class="w-full p-2.5 border border-line rounded" required>
+                </div>
+                <div>
+                    <label class="block font-semibold text-navy mb-1" for="editStudentEmail">Email (Optional)</label>
+                    <input type="email" name="email" id="editStudentEmail" maxlength="120" autocomplete="off" class="w-full p-2.5 border border-line rounded">
+                    <p class="text-[10px] text-ink-muted mt-1">“Forgot password” sends its link here.</p>
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">New Password <span class="text-ink-muted font-normal">(Leave blank to keep unchanged)</span></label>

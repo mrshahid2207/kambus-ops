@@ -1648,6 +1648,7 @@
                                             <span class="font-bold" style="color: var(--text);">${escapeHtml(s.name)}</span>
                                             ${s.is_active === false ? '<span class="badge-pill badge-pill-danger ml-1.5" style="font-size: 10px; padding: 1px 6px;">Deactivated</span>' : ''}
                                             <p class="text-[11px] font-mono" style="color: var(--text-muted);">${escapeHtml(s.phone)}</p>
+                                            ${studentEmailLine(s)}
                                         </td>
                                         <td class="p-3.5 font-mono font-bold uppercase" style="color: var(--navy-700);">${escapeHtml(s.roll_number)}</td>
                                         <td class="p-3.5 font-medium" style="color: var(--text);">${escapeHtml(s.department || '-')}</td>
@@ -1721,6 +1722,12 @@
         } catch (error) {
             container.innerHTML = `<div class="p-8 text-center text-xs text-red-500">Failed to load students: ${escapeHtml(error.message)}</div>`;
         }
+    }
+
+    /** Without an address "Forgot password" cannot reach the student. An older server says nothing about it. */
+    function studentEmailLine(s) {
+        if (s.email) return `<p class="text-[11px]" style="color: var(--text-muted);">${escapeHtml(s.email)}</p>`;
+        return s.email === null ? '<span class="badge-pill inline-flex font-semibold" style="background-color: #FBF1DC; color: #8A5F0A; font-size: 10px; padding: 1px 6px;">No email saved</span>' : "";
     }
 
     function toggleStudentSelect(studentId, isChecked) {
@@ -2045,6 +2052,7 @@
         document.getElementById("editStudentRoll").value = student.roll_number || "";
         document.getElementById("editStudentDepartment").value = student.department || "";
         document.getElementById("editStudentPhone").value = student.phone || "";
+        document.getElementById("editStudentEmail").value = student.email || "";
         document.getElementById("editStudentPassword").value = "";
         const genderEl = document.getElementById("editStudentGender");
         if (genderEl) genderEl.value = student.gender || "";
@@ -2063,7 +2071,7 @@
         const password = form.elements.password.value;
         const gender = form.elements.gender ? form.elements.gender.value : null;
 
-        const body = { name, roll_number: rollNumber, department, phone, gender: gender || null };
+        const body = { name, roll_number: rollNumber, department, phone, email: form.elements.email.value.trim(), gender: gender || null };
         if (password) {
             body.password = password;
         }
@@ -2104,6 +2112,7 @@
                     gender,
                     department,
                     phone,
+                    email: form.email.value.trim() || null,
                     password,
                     bus_id: busId,
                     stop_id: stopId,
@@ -5857,7 +5866,7 @@
     // onSubmit gets the typed values; an error it throws is shown in the form,
     // which stays open so nothing has to be typed again.
 
-    function openQuickForm({ title, fields, submitLabel = "Save", onSubmit }) {
+    function openQuickForm({ title, fields, submitLabel = "Save", busyLabel = submitLabel, onSubmit }) {
         const modal = document.getElementById("quickFormModal");
         const form = document.getElementById("quickForm");
         const errorBox = document.getElementById("quickFormError");
@@ -5903,6 +5912,7 @@
             event.preventDefault();
             if (submit.disabled) return;
             submit.disabled = true;
+            submit.textContent = busyLabel;
             errorBox.classList.add("hidden");
             const values = Object.fromEntries(new FormData(form));
             Object.keys(values).forEach(key => { values[key] = values[key].trim() || null; });
@@ -5914,6 +5924,7 @@
                 errorBox.classList.remove("hidden");
             } finally {
                 submit.disabled = false;
+                submit.textContent = submitLabel;
             }
         };
         modal.classList.remove("hidden");
@@ -6490,6 +6501,21 @@
                 }
                 showToast("success", "Payment recorded", `${rupees(v.paid_amount)} from ${fee.student_name || "student"}.`);
                 refreshFees();
+            },
+        });
+    }
+
+    /** For the KAMBUS team: sends one email now, and shows the mail server's own reason when it fails. */
+    function openTestEmail() {
+        openQuickForm({
+            title: "Send a test email",
+            submitLabel: "Send",
+            busyLabel: "Sending…",
+            fields: [{ name: "email", label: "Send to", type: "email", required: true, maxlength: 120, hint: "Uses the same mail account as sign-up codes and password links." }],
+            onSubmit: async ({ email }) => {
+                const result = await apiRequest("/super-admin/test-email", { method: "POST", body: { email } });
+                if (!result.sent) throw new Error(result.reason);
+                showToast("success", "Email sent", `Sent from ${result.sent_from}. Nothing after a few minutes? Check spam, then the email log of your mail provider.`);
             },
         });
     }
@@ -8672,6 +8698,7 @@
         closeFeePayment,
         cancelFeeQr,
         feeQrMissing,
+        openTestEmail,
         editPaymentAccount,
         openCollegeMoney,
         closeCollegeMoney,
