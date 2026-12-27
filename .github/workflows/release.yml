@@ -1,0 +1,66 @@
+name: Release build
+
+# Pushing a tag such as v1.1.0 builds the app, signed with our own key.
+# How to make the key and the tag: RELEASE.md
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the tag and the key
+        env:
+          KEY: ${{ secrets.KAMBUS_KEYSTORE_BASE64 }}
+          KAMBUS_KEYSTORE_PASSWORD: ${{ secrets.KAMBUS_KEYSTORE_PASSWORD }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Name the tag like v1.1.0"; exit 1; }
+          [[ -n "$KEY" && -n "$KAMBUS_KEYSTORE_PASSWORD" ]] || { echo "::error::Add the secrets KAMBUS_KEYSTORE_BASE64 and KAMBUS_KEYSTORE_PASSWORD to this repository first, see RELEASE.md"; exit 1; }
+          umask 077
+          base64 --decode --ignore-garbage <<<"$KEY" > "$RUNNER_TEMP/kambus.jks" || { echo "::error::KAMBUS_KEYSTORE_BASE64 is not complete. Copy it again."; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/kambus.jks" -storepass:env KAMBUS_KEYSTORE_PASSWORD -alias kambus > /dev/null || { echo "::error::The key does not open: wrong password, or it is not called kambus"; exit 1; }
+          echo "KAMBUS_KEYSTORE=$RUNNER_TEMP/kambus.jks" >> "$GITHUB_ENV"
+          echo "KAMBUS_VERSION=$version" >> "$GITHUB_ENV"
+          echo "KAMBUS_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm test
+      # The .apk is for installing by hand, the .aab for the Play Store.
+      - name: Build
+        run: bash ./gradlew testDebugUnitTest assembleRelease bundleRelease --no-daemon --stacktrace
+        env:
+          KAMBUS_KEYSTORE_PASSWORD: ${{ secrets.KAMBUS_KEYSTORE_PASSWORD }}
+      - name: Check the signature
+        env:
+          KAMBUS_KEYSTORE_PASSWORD: ${{ secrets.KAMBUS_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir out
+          mv app/build/outputs/apk/release/app-release.apk "out/kambus-ops-$KAMBUS_VERSION.apk"
+          mv app/build/outputs/bundle/release/app-release.aab "out/kambus-ops-$KAMBUS_VERSION.aab"
+          ours=$(keytool -exportcert -keystore "$KAMBUS_KEYSTORE" -storepass:env KAMBUS_KEYSTORE_PASSWORD -alias kambus | sha256sum | cut -d' ' -f1)
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs out/*.apk | tee signed.txt
+          grep -q "$ours" signed.txt || { echo "::error::The app is not signed with our key"; exit 1; }
+          echo "KAMBUS ops $KAMBUS_VERSION, number $KAMBUS_VERSION_CODE, key SHA-256 $ours" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kambus-ops-release
+          path: out/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/kambus.jks"
