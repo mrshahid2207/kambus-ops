@@ -118,11 +118,14 @@
         return `${endpoint}${separator}campus_id=${encodeURIComponent(campusId)}`;
     }
 
+    // The website opens with a page about KAMBUS; in the app the first page is the sign-in.
+    const LOGIN_PAGE = typeof location !== "undefined" && location.hostname === "appassets.androidplatform.net" ? "index.html" : "login.html";
+
     function checkAuth() {
         const token = getToken();
         const role = localStorage.getItem("kambus_role") || localStorage.getItem("role") || "";
         if (!token) {
-            window.location.href = "index.html";
+            window.location.href = LOGIN_PAGE;
             return false;
         }
         if (role && role !== "admin" && role !== "super_admin") {
@@ -267,7 +270,7 @@
                     if (window.AndroidSession && typeof window.AndroidSession.clearSession === "function") {
                         try { window.AndroidSession.clearSession(); } catch (_) {}
                     }
-                    window.location.href = "index.html";
+                    window.location.href = LOGIN_PAGE;
                     return;
                 }
                 // A rejected form sends `detail` as a list and one readable line in `message`.
@@ -673,6 +676,9 @@
                 break;
             case "campuses":
                 loadCampuses();
+                break;
+            case "enquiries":
+                loadEnquiries();
                 break;
             case "admins":
                 loadAdmins();
@@ -3788,7 +3794,7 @@
         if (window.AndroidSession && typeof window.AndroidSession.clearSession === "function") {
             try { window.AndroidSession.clearSession(); } catch (_) {}
         }
-        window.location.href = "index.html";
+        window.location.href = LOGIN_PAGE;
     }
 
     function setEditStopPickerDropCoords(lat, lng) {
@@ -6741,6 +6747,94 @@
         });
     }
 
+    // ── Enquiries from the website, for the KAMBUS team ──
+
+    let enquiries = [];
+    const ENQUIRY_STATUS = { new: "New", contacted: "Contacted", closed: "Closed" };
+
+    async function loadEnquiries() {
+        const el = document.getElementById("enquiriesList");
+        if (!el) return;
+        try {
+            const data = await apiRequest("/super-admin/enquiries");
+            enquiries = data.enquiries || [];
+            const badge = document.getElementById("enquiriesNavBadge");
+            if (badge) {
+                badge.textContent = data.new;
+                badge.classList.toggle("hidden", !data.new);
+            }
+            el.innerHTML = enquiries.length
+                ? `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">${enquiries.map(enquiryCard).join("")}</div>` +
+                    (data.total > enquiries.length ? `<p class="mt-3 text-xs text-ink-muted">The newest ${enquiries.length} of ${data.total} are shown.</p>` : "")
+                : `<div class="kx-empty-card">No enquiries yet. They arrive here when a college fills in the form on the website.</div>`;
+        } catch (e) {
+            el.innerHTML = `<div class="p-8 text-center text-xs text-red-500">Enquiries did not load: ${escapeHtml(e.message)}</div>`;
+        }
+    }
+
+    function enquiryCard(q) {
+        const size = [q.buses && `${q.buses} ${q.buses === 1 ? "bus" : "buses"}`, q.students && `${q.students} students`].filter(Boolean).join(", ");
+        const link = "inline-flex items-center px-3 py-2 rounded border border-line text-xs font-semibold text-navy break-all";
+        return `<article class="bg-white border border-line rounded-lg p-4 space-y-3 text-sm text-navy">
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <h3 class="font-semibold break-words">${escapeHtml(q.institution)}</h3>
+                    <p class="text-xs text-ink-muted break-words">${escapeHtml([q.institution_type === "school" ? "School" : "College", q.city, size].filter(Boolean).join(" · "))}</p>
+                </div>
+                <select aria-label="Status of ${escapeHtml(q.institution)}" onchange="window.KambusAdmin.setEnquiryStatus(${Number(q.id)}, this)" class="p-2 border border-line rounded text-xs font-semibold text-navy bg-white">
+                    ${Object.entries(ENQUIRY_STATUS).map(([value, label]) => `<option value="${value}"${value === q.status ? " selected" : ""}>${label}</option>`).join("")}
+                </select>
+            </div>
+            <p class="break-words">${escapeHtml([q.name, q.role].filter(Boolean).join(", "))} <span class="text-xs text-ink-muted">asked at ${formatDateTime(q.created_at)}</span></p>
+            <div class="flex flex-wrap gap-2">
+                <a class="${link}" href="tel:${escapeHtml(q.phone.replace(/[^0-9+]/g, ""))}">Call ${escapeHtml(q.phone)}</a>
+                ${q.email ? `<a class="${link}" href="mailto:${escapeHtml(encodeURIComponent(q.email))}">${escapeHtml(q.email)}</a>` : ""}
+            </div>
+            ${q.features.length ? `<p class="text-xs text-ink-muted break-words">Wants: ${escapeHtml(q.features.join(", "))}</p>` : ""}
+            ${q.message ? `<p class="whitespace-pre-wrap break-words bg-bg rounded p-3 text-xs">${escapeHtml(q.message)}</p>` : ""}
+            ${q.note ? `<p class="text-xs break-words"><b>Your note:</b> ${escapeHtml(q.note)}</p>` : ""}
+            <div class="flex gap-4 text-xs font-semibold">
+                <button type="button" class="py-2 text-navy" onclick="window.KambusAdmin.openEnquiryNote(${Number(q.id)})">${q.note ? "Change note" : "Add a note"}</button>
+                <button type="button" class="py-2 text-danger" onclick="window.KambusAdmin.deleteEnquiry(${Number(q.id)})">Delete</button>
+            </div>
+        </article>`;
+    }
+
+    async function setEnquiryStatus(id, select) {
+        select.disabled = true;
+        try {
+            await apiRequest(`/super-admin/enquiries/${id}`, { method: "PATCH", body: { status: select.value } });
+        } catch (e) {
+            showToast("error", "Status not saved", e.message);
+        }
+        loadEnquiries();
+    }
+
+    function openEnquiryNote(id) {
+        const enquiry = enquiries.find(q => q.id === id);
+        if (!enquiry) return;
+        openQuickForm({
+            title: `Note for ${enquiry.institution}`,
+            fields: [{ name: "note", label: "Note", value: enquiry.note || "", maxlength: 500, hint: "Only the KAMBUS team sees it." }],
+            onSubmit: async ({ note }) => {
+                await apiRequest(`/super-admin/enquiries/${id}`, { method: "PATCH", body: { note: note || "" } });
+                loadEnquiries();
+            },
+        });
+    }
+
+    async function deleteEnquiry(id) {
+        const enquiry = enquiries.find(q => q.id === id);
+        if (!enquiry || !await confirm(`Delete the enquiry of ${enquiry.institution}? Its phone number and message are lost.`)) return;
+        try {
+            await apiRequest(`/super-admin/enquiries/${id}`, { method: "DELETE" });
+            showToast("success", "Enquiry deleted", enquiry.institution);
+        } catch (e) {
+            showToast("error", "Not deleted", e.message);
+        }
+        loadEnquiries();
+    }
+
     // ── Online payments, for the KAMBUS team: its Razorpay account, and the settlement with each college ──
 
     let paymentAccount = null;
@@ -7457,6 +7551,10 @@
             if (navGroup) navGroup.classList.remove("hidden");
         } else {
             if (navGroup) navGroup.classList.add("hidden");
+        }
+        if (isPlatformSuperAdmin()) {
+            document.getElementById("enquiriesNavBtn")?.classList.remove("hidden");
+            loadEnquiries();  // for the count beside the name
         }
     }
 
@@ -8922,6 +9020,10 @@
         cancelFeeQr,
         feeQrMissing,
         openTestEmail,
+        loadEnquiries,
+        setEnquiryStatus,
+        openEnquiryNote,
+        deleteEnquiry,
         openImportStudents,
         closeImportStudents,
         getImportTemplate,

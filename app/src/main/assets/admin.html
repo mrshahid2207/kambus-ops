@@ -872,6 +872,10 @@
                     <button type="button" data-section="campuses" onclick="window.KambusAdmin.showSection('campuses')" class="admin-nav-btn">
                         <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M9 9h1M9 13h1M9 17h1M14 9h1M14 13h1M14 17h1"/></svg> <span>Campuses</span>
                     </button>
+                    <button type="button" id="enquiriesNavBtn" data-section="enquiries" onclick="window.KambusAdmin.showSection('enquiries')" class="admin-nav-btn hidden">
+                        <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-phone"/></svg> <span>Enquiries</span>
+                        <span id="enquiriesNavBadge" class="hidden ml-auto px-1.5 py-0.2 rounded-full text-[10px] font-black bg-teal-600 text-white">0</span>
+                    </button>
                     <button type="button" data-section="admins" onclick="window.KambusAdmin.showSection('admins')" class="admin-nav-btn">
                         <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-shield"/></svg> <span>Admins</span>
                     </button>
@@ -2011,6 +2015,22 @@
                 </div>
                 <div id="campusesList">
                     <div class="p-8 text-center text-xs text-ink-muted">Loading campuses...</div>
+                </div>
+            </section>
+
+            <!-- ENQUIRIES FROM THE WEBSITE (KAMBUS team only) -->
+            <section id="section-enquiries" class="admin-section space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-semibold text-navy tracking-tight">Enquiries</h2>
+                        <p class="text-xs text-ink-muted">Colleges and schools that asked for KAMBUS on the website</p>
+                    </div>
+                    <button type="button" onclick="window.KambusAdmin.loadEnquiries()" class="px-3.5 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line flex items-center gap-1.5 transition w-fit">
+                        <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="icons.svg#icon-refresh"/></svg> <span>Refresh</span>
+                    </button>
+                </div>
+                <div id="enquiriesList">
+                    <div class="p-8 text-center text-xs text-ink-muted">Loading enquiries...</div>
                 </div>
             </section>
 
