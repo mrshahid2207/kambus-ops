@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
         <title>KAMBUS</title>
     <meta name="theme-color" content="#173541">
-    <meta name="description" content="KAMBUS, live bus tracking for your college.">
+    <meta name="description" content="KAMBUS TOS, the Transport Operating System for your college.">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="icon" href="favicon.ico" sizes="48x48">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2863,7 +2863,7 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-semibold text-navy mb-1">Stop Name</label>
-                        <input type="text" name="name" placeholder="e.g. Hanamkonda Chowrasta" class="w-full p-2.5 border border-line rounded font-semibold" required>
+                        <input type="text" name="name" placeholder="e.g. Railway Station" class="w-full p-2.5 border border-line rounded font-semibold" required>
                     </div>
                     <div>
                         <label class="block font-semibold text-navy mb-1">Select Route</label>
@@ -2976,7 +2976,7 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-semibold text-navy mb-1">Stop Name</label>
-                        <input type="text" name="name" id="editStopName" placeholder="e.g. Hanamkonda Chowrasta" class="w-full p-2.5 border border-line rounded font-semibold" required>
+                        <input type="text" name="name" id="editStopName" placeholder="e.g. Railway Station" class="w-full p-2.5 border border-line rounded font-semibold" required>
                     </div>
                     <div>
                         <label class="block font-semibold text-navy mb-1">Route</label>
@@ -3028,11 +3028,11 @@
             <form onsubmit="window.KambusAdmin.submitAddRoute(event)" class="space-y-3 text-xs">
                 <div>
                     <label class="block font-semibold text-navy mb-1">Route Name</label>
-                    <input type="text" name="name" placeholder="e.g. Route 1 – Kazipet to College" class="w-full p-2.5 border border-line rounded font-semibold" required>
+                    <input type="text" name="name" placeholder="e.g. Route 1 – Railway Station to College" class="w-full p-2.5 border border-line rounded font-semibold" required>
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Description</label>
-                    <textarea name="description" rows="2" placeholder="Via Kazipet, Hanamkonda..." class="w-full p-2.5 border border-line rounded"></textarea>
+                    <textarea name="description" rows="2" placeholder="e.g. Via Market Road, City Hospital" class="w-full p-2.5 border border-line rounded"></textarea>
                 </div>
                 <div class="pt-3 flex gap-2">
                     <button type="button" onclick="document.getElementById('addRouteModal').classList.add('hidden')" class="flex-1 py-2.5 bg-bg text-navy font-semibold rounded">Cancel</button>
@@ -3194,7 +3194,7 @@
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Login ID <span class="text-ink-muted font-normal">(Optional)</span></label>
-                    <input type="text" name="login_id" id="addParentLoginId" placeholder="e.g. dps-parent-9876543210" class="w-full p-2.5 border border-line rounded font-mono">
+                    <input type="text" name="login_id" id="addParentLoginId" placeholder="e.g. parent-9876543210" class="w-full p-2.5 border border-line rounded font-mono">
                     <p class="text-[11px] text-ink-muted mt-1">If left blank, an ID will be auto-generated based on campus and phone.</p>
                 </div>
                 <div class="pt-3 flex gap-2">
@@ -3330,7 +3330,7 @@
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Description (Optional)</label>
-                    <textarea name="description" id="editRouteDescription" rows="3" class="w-full p-2.5 border border-line rounded text-navy" placeholder="e.g. Stops via Hanamkonda Main Road"></textarea>
+                    <textarea name="description" id="editRouteDescription" rows="3" class="w-full p-2.5 border border-line rounded text-navy" placeholder="e.g. Via Market Road, City Hospital"></textarea>
                 </div>
                 <div class="pt-3 flex gap-2">
                     <button type="button" onclick="document.getElementById('editRouteModal').classList.add('hidden')" class="flex-1 py-2.5 bg-bg hover:bg-slate-200 text-navy font-semibold rounded">Cancel</button>

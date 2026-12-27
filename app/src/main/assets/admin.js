@@ -5315,12 +5315,34 @@
                     </div>
                 `;
                 break;
+            case "TEMPLATE_G":
+                fieldsHtml = `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="annFieldOldStop" class="block text-xs font-bold text-slate-700 mb-1">Old Stop</label>
+                            <input type="text" id="annFieldOldStop" list="annStopNames" maxlength="100" autocomplete="off" required class="w-full p-2.5 border border-slate-300 rounded text-xs" oninput="window.KambusAdmin.previewAnnouncementText()">
+                        </div>
+                        <div>
+                            <label for="annFieldNewStop" class="block text-xs font-bold text-slate-700 mb-1">New Stop</label>
+                            <input type="text" id="annFieldNewStop" list="annStopNames" maxlength="100" autocomplete="off" required class="w-full p-2.5 border border-slate-300 rounded text-xs" oninput="window.KambusAdmin.previewAnnouncementText()">
+                        </div>
+                    </div>
+                    <datalist id="annStopNames"></datalist>
+                `;
+                break;
             default:
                 fieldsHtml = ``;
                 break;
         }
 
         container.innerHTML = fieldsHtml;
+        if (templateKey === "TEMPLATE_G") {
+            loadStopsDropdown().then(() => {
+                const list = document.getElementById("annStopNames");
+                const names = new Set(cachedStops.filter(s => !s.is_custom).map(s => s.name));
+                if (list) list.innerHTML = [...names].map(name => `<option value="${escapeHtml(name)}"></option>`).join("");
+            });
+        }
         if (templateKey === "TEMPLATE_B" || templateKey === "TEMPLATE_D") {
             loadBusesDropdown().then(previewAnnouncementText);
         }
@@ -5369,8 +5391,9 @@
         msg = msg.replace("{new_time}", document.getElementById("annFieldNewTime")?.value || "08:30 AM");
         msg = msg.replace("{old_time}", document.getElementById("annFieldOldTime")?.value || "08:00 AM");
         msg = msg.replace("{route}", routeName);
-        msg = msg.replace("{old_stop}", "Hanamkonda");
-        msg = msg.replace("{new_stop}", "Subedari");
+        // As functions: a "$" in a stop name is only a "$".
+        msg = msg.replace("{old_stop}", () => document.getElementById("annFieldOldStop")?.value.trim() || "[old stop]");
+        msg = msg.replace("{new_stop}", () => document.getElementById("annFieldNewStop")?.value.trim() || "[new stop]");
 
         const previewTitle = document.getElementById("announcementTitle");
         const previewMsg = document.getElementById("announcementMessage");
