@@ -857,8 +857,8 @@
     }
 
     // A student can be added even when the plans cannot be read.
-    async function loadStudentFeePlans() {
-        const select = document.getElementById("addStudentFeePlan");
+    async function loadStudentFeePlans(selectId = "addStudentFeePlan") {
+        const select = document.getElementById(selectId);
         if (!select) return;
         const plans = await activePlanOptions().catch(() => null);
         const none = plans === null ? "Couldn’t load fee plans" : plans.length ? "No fee for now" : "No fee plan yet (add one in Bus Fees)";
@@ -912,10 +912,14 @@
             ${sorted.length > IMPORT_ROWS_SHOWN ? `<p class="text-ink-muted">And ${sorted.length - IMPORT_ROWS_SHOWN} more rows with errors.</p>` : ""}`;
     }
 
-    function sendImport(file, dryRun) {
+    function sendImport(file, dryRun, fee = "") {
         const body = new FormData();
         body.append("file", file, file.name);
-        return apiRequest(`/admin/students/import?dry_run=${dryRun}`, { method: "POST", body });
+        return apiRequest(`/admin/students/import?dry_run=${dryRun}${fee}`, { method: "POST", body });
+    }
+
+    function toggleImportFeeDate() {
+        document.getElementById("importFeeDateRow").classList.toggle("hidden", !document.getElementById("importFeePlan").value);
     }
 
     function openImportStudents() {
@@ -923,6 +927,10 @@
         importRun += 1;
         document.getElementById("importStudentsFile").value = "";
         document.getElementById("importStudentsFile").disabled = false;
+        document.getElementById("importFeePlan").innerHTML = '<option value="">Loading fee plans…</option>';
+        document.getElementById("importFeeDate").value = "";
+        toggleImportFeeDate();
+        loadStudentFeePlans("importFeePlan");
         drawImport("");
         document.getElementById("importStudentsModal").classList.remove("hidden");
         lockScroll();
@@ -1009,13 +1017,17 @@
         if (!ready || importSaving) return;
         importSaving = true;
         const run = importRun, button = document.getElementById("importStudentsConfirm"), input = document.getElementById("importStudentsFile");
+        const plan = document.getElementById("importFeePlan"), due = document.getElementById("importFeeDate");
         try {
-            if (!await confirm(`Add ${studentCount(ready.count)}? They set their own password with “Forgot password” in the student app.`)) return;
-            button.disabled = input.disabled = true;
+            if (plan.value && !due.reportValidity()) return;
+            const fee = plan.value ? `&fee_plan_id=${encodeURIComponent(plan.value)}&fee_due_date=${encodeURIComponent(due.value)}` : "";
+            const withFee = fee ? `, each with the bus fee ${plan.selectedOptions[0].textContent}, due ${due.value.split("-").reverse().join("/")}` : "";
+            if (!await confirm(`Add ${studentCount(ready.count)}${withFee}? They set their own password with “Forgot password” in the student app.`)) return;
+            button.disabled = input.disabled = plan.disabled = due.disabled = true;
             button.textContent = "Adding…";
-            const saved = await sendImport(ready.file, false);
+            const saved = await sendImport(ready.file, false, fee);
             closeImportStudents();
-            showToast("success", "Students added", `${studentCount(saved.imported_count)} added.`);
+            showToast("success", "Students added", `${studentCount(saved.imported_count)} added${saved.fees_assigned ? ", each with a bus fee" : ""}.`);
             loadDashboard();
         } catch (err) {
             // Without an answer nobody knows whether the server finished. Checking the file again tells.
@@ -1024,7 +1036,7 @@
             if (run === importRun) drawImport(importError(text) + report);
         } finally {
             importSaving = false;
-            input.disabled = false;
+            input.disabled = plan.disabled = due.disabled = false;
         }
         loadStudents();
     }
@@ -8864,6 +8876,7 @@
         getImportTemplate,
         exportStudents,
         checkImportFile,
+        toggleImportFeeDate,
         confirmImportStudents,
         editPaymentAccount,
         openCollegeMoney,

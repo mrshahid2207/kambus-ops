@@ -17,17 +17,17 @@ const FILE = { name: 'a.csv', size: 10 };
 const GOOD = { total_rows: 2, ready_count: 2, imported_count: 0, errors: [] };
 
 function page(answers, { yes = true } = {}) {
-    const elements = {}, sent = [], said = [];
+    const elements = {}, sent = [], said = [], asked = [];
     const el = id => elements[id] ||= { id, value: '', files: [FILE], hidden: new Set(['hidden']), classList: { add: c => el(id).hidden.add(c), remove: c => el(id).hidden.delete(c), toggle: (c, on) => (on ? el(id).hidden.add(c) : el(id).hidden.delete(c)) } };
     const ctx = vm.createContext({
         document: { getElementById: el }, window: {}, FormData: class { append(...a) { this.parts = a; } }, setTimeout,
-        escapeHtml: v => String(v).replace(/</g, '&lt;'), lockScroll() {}, unlockScroll() {}, loadStudents() {}, loadDashboard() {},
-        showToast: (...a) => said.push(a), confirm: async () => yes,
+        escapeHtml: v => String(v).replace(/</g, '&lt;'), lockScroll() {}, unlockScroll() {}, loadStudentFeePlans() {}, loadStudents() {}, loadDashboard() {},
+        showToast: (...a) => said.push(a), confirm: async text => { asked.push(text); return yes; },
         apiRequest: async url => { sent.push(url); const a = answers.shift(); if (a instanceof Error) throw a; return a; },
     });
     vm.runInContext(cut('const IMPORT_ROWS_SHOWN', 'async function openAddStudentModal'), ctx);
     ctx.openImportStudents();
-    return { ctx, el, sent, said, result: () => el('importStudentsResult').innerHTML, canSave: () => !el('importStudentsConfirm').hidden.has('hidden') };
+    return { ctx, el, sent, said, asked, result: () => el('importStudentsResult').innerHTML, canSave: () => !el('importStudentsConfirm').hidden.has('hidden') };
 }
 const CHECK = '/admin/students/import?dry_run=true', SAVE = '/admin/students/import?dry_run=false';
 
@@ -87,6 +87,28 @@ test('a file over 2 MB is not sent', async () => {
     assert.match(p.result(), /larger than 2 MB/);
 });
 
+test('a chosen fee needs a due date, is named in the question, and goes only with the save', async () => {
+    const p = page([GOOD, { ...GOOD, imported_count: 2, fees_assigned: 2 }]);
+    const plan = p.el('importFeePlan'), due = p.el('importFeeDate');
+    due.reportValidity = () => Boolean(due.value);
+    assert.match(HTML, /id="importFeeDate" required/);
+    assert.ok(p.el('importFeeDateRow').hidden.has('hidden'));
+    plan.value = '7';
+    plan.selectedOptions = [{ textContent: 'Annual (₹12,000)' }];
+    p.ctx.toggleImportFeeDate();
+    assert.ok(!p.el('importFeeDateRow').hidden.has('hidden'));
+    await p.ctx.checkImportFile();
+    await p.ctx.confirmImportStudents();
+    assert.deepEqual(p.sent, [CHECK]);
+    assert.deepEqual(p.asked, []);
+    due.value = '2027-01-30';
+    await p.ctx.confirmImportStudents();
+    assert.match(p.asked[0], /^Add 2 students, each with the bus fee Annual \(₹12,000\), due 30\/01\/2027\?/);
+    assert.deepEqual(p.sent, [CHECK, `${SAVE}&fee_plan_id=7&fee_due_date=2027-01-30`]);
+    assert.match(p.said[0][2], /2 students added, each with a bus fee/);
+    assert.equal(plan.disabled, false);
+});
+
 test('export asks first, then downloads a dated file', async () => {
     for (const yes of [false, true]) {
         const p = page([{}], { yes }), links = [];
@@ -117,7 +139,7 @@ test('in the Android app the phone saves the file', async () => {
 test('the buttons start hidden and every action exists', () => {
     assert.match(HTML, /id="studentFileButtons" class="hidden"/);
     const exported = ADMIN.slice(ADMIN.lastIndexOf('window.KambusAdmin = {'));
-    for (const name of ['exportStudents', 'openImportStudents', 'closeImportStudents', 'getImportTemplate', 'checkImportFile', 'confirmImportStudents']) {
+    for (const name of ['exportStudents', 'openImportStudents', 'closeImportStudents', 'getImportTemplate', 'checkImportFile', 'toggleImportFeeDate', 'confirmImportStudents']) {
         assert.match(HTML, new RegExp(`KambusAdmin\\.${name}\\(`));
         assert.match(exported, new RegExp(`\\b${name},`));
     }
