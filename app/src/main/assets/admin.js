@@ -3452,6 +3452,7 @@
             window.KambusAiChoices?.closeReplaced(document.querySelectorAll("[data-ai-pending]"), data);
             if (!settled) renderAiResponseCard(data, cleanQuestion);
             if (data.intent === "confirm" && /^Done/.test(data.answer || "")) {
+                clearResponseCache();
                 refreshRelevantDatasetsAfterAiAction();
             }
             if (isVoiceInitiated && !isAiSpeechMuted) {
@@ -3472,8 +3473,7 @@
         const card = open[open.length - 1];
         card.removeAttribute("data-ai-pending");
         if (ok) {
-            card.className = "mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center gap-2";
-            card.innerHTML = `<span class="font-bold text-emerald-900">${escapeHtml(data.reply || "Done.")}</span>`;
+            window.KambusAiChoices.showOutcome(card, data.reply || "Done.", data.outcome);
         } else if (data.intent === "cancel") {
             card.className = "mt-2 p-2 rounded-lg bg-slate-100 text-slate-500 text-[11px] italic";
             card.textContent = data.reply || "Cancelled.";
@@ -3581,6 +3581,7 @@
                     ${formatAiResponseMarkdown(displayBody)}
                 </div>
                 ${confirmActionCardHtml}
+                ${data.note ? `<p class="aic-note">${escapeHtml(data.note)}</p>` : ""}
                 ${question && window.KambusAiChoices ? window.KambusAiChoices.html(data) : ""}
             </div>
         `;
@@ -3632,6 +3633,12 @@
     async function confirmAiAction(token, buttonElem) {
         if (!token) return;
 
+        const buttonHtml = buttonElem?.innerHTML;
+        const restoreButton = () => {
+            if (!buttonElem) return;
+            buttonElem.disabled = false;
+            buttonElem.innerHTML = buttonHtml;
+        };
         if (buttonElem) {
             buttonElem.disabled = true;
             buttonElem.innerHTML = `<span class="w-3 h-3 rounded-full border-2 border-white border-t-transparent animate-spin mr-1"></span> Executing...`;
@@ -3642,7 +3649,7 @@
             const { ok, data } = await postAiDecision("/admin/ai/confirm-action", token);
             if (!ok) {
                 renderAiSystemMessage("Execution failed: " + (data.detail || "Unable to confirm action."));
-                if (buttonElem) buttonElem.disabled = false;
+                restoreButton();
                 return;
             }
             clearResponseCache();
@@ -3651,18 +3658,14 @@
             const container = aiProposalCard(buttonElem);
             if (container) {
                 container.removeAttribute("data-ai-pending");
-                container.className = "mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center gap-2";
-                container.innerHTML = `
-                    <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                    <span class="font-bold text-emerald-900">${escapeHtml(resultMsg)}</span>
-                `;
+                window.KambusAiChoices.showOutcome(container, resultMsg, data.outcome);
             }
             if (aiVoiceTurn) speakAiAnswer(data.speech || resultMsg, data.lang || aiLang);
             refreshRelevantDatasetsAfterAiAction();
         } catch (err) {
             console.error("[Admin AI] Action confirmation failed:", err);
             renderAiSystemMessage("Network error during action execution.");
-            if (buttonElem) buttonElem.disabled = false;
+            restoreButton();
         }
     }
 
@@ -6692,6 +6695,31 @@
         });
     }
 
+    /** For the KAMBUS team: the assistant with Claude, for one college, and what it cost this month. */
+    async function openCollegeAi(campusId) {
+        let all;
+        try { all = await apiRequest("/super-admin/ai-assistant"); } catch (err) { return showToast("error", "AI assistant", err.message); }
+        const c = all.colleges.find(one => one.campus_id === campusId);
+        if (!c) return;
+        openQuickForm({
+            title: `AI assistant: ${c.name}`,
+            fields: [
+                { name: "enabled", label: "Smart assistant (Claude)", type: "select", required: true, value: c.enabled ? "on" : "off",
+                    options: [{ value: "on", label: "On" }, { value: "off", label: "Off: only the free assistant" }],
+                    hint: all.problem ? `It cannot answer yet: ${all.problem}` : `This month: ${rupees(c.used)} of ${rupees(c.budget)} used, ${c.requests} requests, ${c.buses} active buses.` },
+                { name: "rupees_per_bus", label: "Most it may cost: ₹ per bus and month", type: "number", required: true, value: c.rupees_per_bus, max: 5000,
+                    hint: "When it is used up, the free assistant answers until the 1st." },
+                ...(c.enabled ? [] : [{ name: "college_agreed", label: "Did the college agree?", type: "select", placeholder: "Not yet", options: [{ value: "yes", label: "Yes, it agreed" }],
+                    hint: "The admins’ questions, and the student details they are about, are sent to Anthropic, the maker of Claude." }]),
+            ],
+            onSubmit: async values => {
+                const now = await apiRequest(`/super-admin/campuses/${campusId}/ai-assistant`, { method: "PUT", body: {
+                    enabled: values.enabled === "on", rupees_per_bus: Number(values.rupees_per_bus), college_agreed: values.college_agreed === "yes" } });
+                showToast("success", now.enabled ? "Smart assistant on" : "Smart assistant off", now.enabled ? `${now.name}: up to ${rupees(now.budget)} a month.` : now.name);
+            },
+        });
+    }
+
     // ── Online payments, for the KAMBUS team: its Razorpay account, and the settlement with each college ──
 
     let paymentAccount = null;
@@ -7700,6 +7728,7 @@
                                         <td class="p-3.5 text-right space-x-1">
                                             <button type="button" onclick="window.KambusAdmin.openEditCampusModal(${Number(c.id)})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[11px] font-bold text-slate-700 transition" title="Edit Campus Settings">Edit</button>
                                             <button type="button" onclick="window.KambusAdmin.openCollegeLocationModal(${Number(c.id)})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${collegeCoords(c) ? "bg-slate-100 hover:bg-slate-200 text-slate-700" : "bg-amber-50 text-amber-800 border border-amber-200"}" title="Place this campus on the map">${collegeCoords(c) ? "Location" : "Set location"}</button>
+                                            <button type="button" onclick="window.KambusAdmin.openCollegeAi(${Number(c.id)})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[11px] font-bold text-slate-700 transition" title="The assistant with Claude, and its monthly budget">AI assistant</button>
                                             <button type="button" onclick="window.KambusAdmin.openAddAdminForCampus(${Number(c.id)})" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white rounded-lg text-[11px] font-bold border border-emerald-200 transition" title="Add Admin for this campus">+ Admin</button>
                                             <button type="button" onclick="window.KambusAdmin.toggleCampusStatus(${Number(c.id)}, ${Boolean(c.is_active)})" class="px-2.5 py-1 bg-slate-100 hover:bg-danger hover:text-white rounded-lg text-[11px] font-bold text-slate-700 transition">${c.is_active ? "Deactivate" : "Activate"}</button>
                                         </td>
@@ -8871,6 +8900,7 @@
         cancelFeeQr,
         feeQrMissing,
         openTestEmail,
+        openCollegeAi,
         openImportStudents,
         closeImportStudents,
         getImportTemplate,

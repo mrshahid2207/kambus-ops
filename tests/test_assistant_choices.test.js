@@ -49,3 +49,13 @@ test("the ops app has no training in it", () => {
     const page = read("admin.html");
     assert.ok(page.includes('src="assistant-choices.js"') && !page.includes("Teach"));
 });
+
+test("what was done is shown line by line, and a part that failed looks different", () => {
+    const card = {};
+    scope.window.KambusAiChoices.showOutcome(card, "Done.\n✓ <b>Bus 3</b>", "done");
+    assert.equal(card.textContent, "Done.\n✓ <b>Bus 3</b>");  // as text, never as HTML
+    assert.equal(card.className, "aic-outcome");
+    scope.window.KambusAiChoices.showOutcome(card, "Only a part of it was done.", "partly");
+    assert.ok(card.className.includes("aic-partly"));
+    assert.match(read("admin.css"), /\.aic-outcome \{[^}]*white-space: pre-line/);
+});

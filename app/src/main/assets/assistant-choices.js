@@ -44,5 +44,11 @@
         }
     }
 
-    window.KambusAiChoices = { html, wire, closeReplaced };
+    // Where the question stood: what was done, one change a line. "partly" when one of them failed.
+    function showOutcome(card, text, outcome) {
+        card.className = outcome === "partly" ? "aic-outcome aic-partly" : "aic-outcome";
+        card.textContent = text;
+    }
+
+    window.KambusAiChoices = { html, wire, closeReplaced, showOutcome };
 })();
