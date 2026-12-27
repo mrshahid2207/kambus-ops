@@ -2424,11 +2424,14 @@
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Assign Bus (Optional)</label>
-                    <select name="bus_id" class="w-full p-2.5 border border-line rounded bus-select-dropdown"></select>
+                    <select name="bus_id" id="addStudentBus" onchange="window.KambusAdmin.onAddStudentBusChanged()" class="w-full p-2.5 border border-line rounded bus-select-dropdown"></select>
                 </div>
                 <div>
-                    <label class="block font-semibold text-navy mb-1">Assign Stop (Optional)</label>
-                    <select name="stop_id" class="w-full p-2.5 border border-line rounded stop-select-dropdown"></select>
+                    <label class="block font-semibold text-navy mb-1" for="addStudentStop">Assign Stop (Optional)</label>
+                    <div class="flex gap-2">
+                        <select name="stop_id" id="addStudentStop" class="flex-1 min-w-0 p-2.5 border border-line rounded stop-select-dropdown"></select>
+                        <button type="button" id="addStudentNewStop" onclick="window.KambusAdmin.openNewStopFor('addStudent')" class="btn-secondary shrink-0" style="padding: 4px 10px; font-size: 11px;">+ New stop</button>
+                    </div>
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1" for="addStudentFeePlan">Bus Fee (Optional)</label>
@@ -2705,7 +2708,10 @@
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Select Assigned Stop</label>
-                    <select id="assignStudentStopSelect" class="w-full p-2.5 border border-line rounded stop-select-dropdown"></select>
+                    <div class="flex gap-2">
+                        <select id="assignStudentStopSelect" class="flex-1 min-w-0 p-2.5 border border-line rounded stop-select-dropdown"></select>
+                        <button type="button" id="assignStudentNewStop" onclick="window.KambusAdmin.openNewStopFor('assignStudent')" class="btn-secondary shrink-0" style="padding: 4px 10px; font-size: 11px;">+ New stop</button>
+                    </div>
                 </div>
                 <div class="pt-3 flex gap-2">
                     <button type="button" onclick="document.getElementById('assignStudentModal').classList.add('hidden')" class="flex-1 py-2 bg-bg text-navy font-semibold rounded">Cancel</button>
@@ -2741,8 +2747,8 @@
                 </div>
 
                 <div>
-                    <label class="block font-semibold text-navy mb-1">Stop Order (1, 2, 3...)</label>
-                    <input type="number" name="stop_order" value="1" min="1" class="w-full p-2.5 border border-line rounded font-semibold" required>
+                    <label class="block font-semibold text-navy mb-1" for="addStopOrder">Stop Order (Optional)</label>
+                    <input type="number" name="stop_order" id="addStopOrder" min="1" placeholder="Automatic: the best place on the way" class="w-full p-2.5 border border-line rounded font-semibold">
                 </div>
 
                 <!-- Interactive Map Container -->
@@ -3237,7 +3243,7 @@
                 <div>
                     <label class="block font-bold text-navy mb-1.5">Target Bus</label>
                     <select id="bulkAssignBusSelect" class="w-full p-2.5 border border-line rounded font-semibold text-navy" required></select>
-                    <p class="text-[11px] text-ink-muted mt-1">Note: Gender restrictions are validated per student. Incompatible students will be skipped and reported in the summary.</p>
+                    <p class="text-[11px] text-ink-muted mt-1">Students keep their old stop. If the new route does not have it, you are asked before it is added. Gender restrictions are validated per student. Incompatible students will be skipped and reported in the summary.</p>
                 </div>
                 <div>
                     <span class="block font-bold text-navy mb-1.5">Selected Students (<span id="bulkAssignStudentCount">0</span>)</span>

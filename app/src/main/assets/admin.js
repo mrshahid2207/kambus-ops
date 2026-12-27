@@ -836,16 +836,37 @@
         try {
             const data = await cachedGet("/admin/stops", loadStopsDropdown);
             cachedStops = data.stops || [];
-            const selects = document.querySelectorAll(".stop-select-dropdown");
-            selects.forEach(select => {
-                const currentVal = select.value;
-                select.innerHTML = `<option value="">No stop</option>` +
-                    cachedStops.map(s => `<option value="${escapeHtml(s.stop_id)}">${escapeHtml(s.name)} (${escapeHtml(s.route_name || 'Route ' + s.route_id)})</option>`).join("");
-                if (currentVal) select.value = currentVal;
-            });
+            onAddStudentBusChanged();
+            onAssignBusChanged();
         } catch (e) {
             console.warn("Failed to load stops dropdown:", e);
         }
+    }
+
+    // A student only gets a stop of the route the chosen bus drives. While a bus
+    // drives another route for some days, that is still its usual route.
+    const routeOfBus = busId => {
+        const bus = (cachedBuses || []).find(b => String(b.bus_id) === String(busId));
+        return bus ? bus.usual_route_id ?? bus.route_id ?? null : null;
+    };
+
+    // `now` is the stop the student has already. A bus change keeps it, unless the admin chooses another.
+    function fillStopsOfBus(busId, stopSelect, newStopButton, now = null) {
+        const routeId = routeOfBus(busId);
+        const stops = routeId === null ? [] : (cachedStops || []).filter(s => s.route_id === routeId && !s.is_custom);
+        const listed = now && stops.some(s => s.stop_id === now.id);
+        const before = stopSelect.options.length ? stopSelect.value : null;
+        stopSelect.innerHTML = `<option value="">${!busId ? "Choose the bus first" : routeId === null ? "This bus has no route yet" : "No stop"}</option>` +
+            (busId && now && !listed ? `<option value="keep">Keep the stop: ${escapeHtml(now.name || "now")}</option>` : "") +
+            stops.map(s => `<option value="${escapeHtml(s.stop_id)}">${escapeHtml(s.name)}</option>`).join("");
+        const has = value => [...stopSelect.options].some(o => o.value === value);
+        stopSelect.value = before !== null && has(before) ? before : busId && now ? (listed ? String(now.id) : "keep") : "";
+        newStopButton.disabled = routeId === null;
+    }
+
+    function onAddStudentBusChanged() {
+        const bus = document.getElementById("addStudentBus"), stop = document.getElementById("addStudentStop");
+        if (bus && stop) fillStopsOfBus(bus.value, stop, document.getElementById("addStudentNewStop"));
     }
 
     // Modal Pre-Load Openers
@@ -1046,13 +1067,29 @@
         const form = document.querySelector("#addStudentModal form");
         if (form) form.reset();
         toggleStudentFeeDate();
+        onAddStudentBusChanged();
         document.getElementById("addStudentModal")?.classList.remove("hidden");
     }
 
-    async function openAddStopModal() {
+    // "+ New stop" beside a student's stop: the route is that of the bus, and the new stop is chosen at once.
+    let newStopFor = null;
+
+    async function openNewStopFor(who) {
+        const bus = document.getElementById(who === "addStudent" ? "addStudentBus" : "assignStudentBusSelect");
+        const routeId = routeOfBus(bus.value);
+        if (routeId === null) return;
+        await openAddStopModal({ who, routeId });
+    }
+
+    async function openAddStopModal(forStudent = null) {
         await loadRoutesDropdown();
+        newStopFor = forStudent;
         const form = document.querySelector("#addStopModal form");
-        if (form) form.reset();
+        if (form) {
+            form.reset();
+            form.route_id.disabled = Boolean(forStudent);
+            if (forStudent) form.route_id.value = String(forStudent.routeId);
+        }
         addStopPickMode = "pickup";
         document.getElementById("addStopEveningLat").value = "";
         document.getElementById("addStopEveningLng").value = "";
@@ -2044,13 +2081,8 @@
                 alertEl.innerHTML = "";
             }
 
-            const res = await apiRequest("/admin/students/bulk-reassign-bus", {
-                method: "POST",
-                body: {
-                    student_ids: studentIds,
-                    bus_id: parseInt(busId)
-                }
-            });
+            const res = await moveKeepingStops("/admin/students/bulk-reassign-bus", "POST", { student_ids: studentIds, bus_id: parseInt(busId) });
+            if (!res) return;
 
             if (res.failure_count === 0) {
                 showToast("success", "Bulk Reassignment Complete", `${res.success_count} student${res.success_count === 1 ? '' : 's'} assigned to Bus ${res.target_bus_number}.`);
@@ -2093,18 +2125,24 @@
         const busSelect = document.getElementById("assignStudentBusSelect");
         const stopSelect = document.getElementById("assignStudentStopSelect");
         if (!busSelect || !stopSelect) return;
-        const selectedBusId = parseInt(busSelect.value);
-        const selectedBus = (cachedBuses || []).find(b => b.bus_id === selectedBusId);
-        const currentVal = stopSelect.value;
+        fillStopsOfBus(busSelect.value, stopSelect, document.getElementById("assignStudentNewStop"), assignStopNow);
+    }
 
-        let filteredStops = cachedStops || [];
-        if (selectedBus && selectedBus.route_id) {
-            filteredStops = (cachedStops || []).filter(s => s.route_id === selectedBus.route_id);
-        }
-        stopSelect.innerHTML = `<option value="">No stop</option>` +
-            filteredStops.map(s => `<option value="${escapeHtml(s.stop_id)}">${escapeHtml(s.name)} (${escapeHtml(s.route_name || 'Route ' + s.route_id)})</option>`).join("");
-        if (currentVal && filteredStops.some(s => String(s.stop_id) === String(currentVal))) {
-            stopSelect.value = currentVal;
+    // The saved stop of the student in the Assign window: { id, name } or null.
+    let assignStopNow = null;
+
+    // Moves students to another bus with their old stop. A stop the new route lacks
+    // is added to it after a yes; after a no nothing changes and the answer is null.
+    async function moveKeepingStops(endpoint, method, body) {
+        try {
+            return await apiRequest(endpoint, { method, body: { ...body, add_missing_stops: false } });
+        } catch (err) {
+            const { missing_stops: missing, bus_number: bus } = err.data?.detail || {};
+            if (!missing) throw err;
+            const names = missing.slice(0, 6).map(m => `${m.name} (${studentCount(m.students)})`).join(", ") + (missing.length > 6 ? ` and ${missing.length - 6} more` : "");
+            const one = missing.length === 1;
+            if (!await confirm(`The route of Bus ${bus} does not have ${one ? "this stop" : "these stops"} yet: ${names}. Add ${one ? "it" : "them"} to the route, so that the students keep their stop?`)) return null;
+            return apiRequest(endpoint, { method, body: { ...body, add_missing_stops: true } });
         }
     }
 
@@ -2146,14 +2184,10 @@
 
         await Promise.all([loadBusesDropdown(), loadStopsDropdown()]);
 
-        const busSelect = document.getElementById("assignStudentBusSelect");
-        if (busSelect && currentBusId) {
-            busSelect.value = currentBusId;
-            onAssignBusChanged();
-        }
-
-        const stopSelect = document.getElementById("assignStudentStopSelect");
-        if (stopSelect && currentStopId) stopSelect.value = currentStopId;
+        assignStopNow = currentStopId ? { id: currentStopId, name: student?.stop_name } : null;
+        document.getElementById("assignStudentBusSelect").value = currentBusId || "";
+        document.getElementById("assignStudentStopSelect").innerHTML = "";  // forget the choice for the student before
+        onAssignBusChanged();
 
         document.getElementById("assignStudentModal")?.classList.remove("hidden");
     }
@@ -2183,24 +2217,32 @@
         const busId = document.getElementById("assignStudentBusSelect").value;
         const stopId = document.getElementById("assignStudentStopSelect").value;
 
+        if (isNormalize && !Number(stopId)) {
+            showToast("warning", "Choose a stop", "Choose a stop on the route of this bus.");
+            return;
+        }
         try {
-            if (isNormalize && stopId) {
+            if (isNormalize) {
                 await apiRequest(`/admin/students/${studentId}/normalize-stop`, {
                     method: "POST",
                     body: { stop_id: parseInt(stopId) }
                 });
                 showToast("success", "Student Normalized", "Student has been assigned to the route stop. The extra pickup badge has been cleared.");
             } else {
-                await apiRequest(`/admin/students/${studentId}/bus`, {
-                    method: "PATCH",
-                    body: { bus_id: busId ? parseInt(busId) : null }
-                });
-
-                if (stopId) {
-                    await apiRequest(`/admin/students/${studentId}/stop`, {
+                if (stopId === "keep") {
+                    if (!await moveKeepingStops(`/admin/students/${studentId}/bus`, "PATCH", { bus_id: parseInt(busId) })) return;
+                } else {
+                    await apiRequest(`/admin/students/${studentId}/bus`, {
                         method: "PATCH",
-                        body: { stop_id: parseInt(stopId) }
+                        body: { bus_id: busId ? parseInt(busId) : null }
                     });
+                    // Without a bus the stop stays saved, for the next bus.
+                    if (busId && (stopId || assignStopNow)) {
+                        await apiRequest(`/admin/students/${studentId}/stop`, {
+                            method: "PATCH",
+                            body: { stop_id: stopId ? parseInt(stopId) : null }
+                        });
+                    }
                 }
                 showToast("success", "Assigned", "Student bus and stop assignments updated.");
             }
@@ -3908,18 +3950,25 @@
         }
 
         try {
-            const body = { name, latitude, longitude, stop_order: stopOrder };
+            const body = { name, latitude, longitude };
+            if (stopOrder) body.stop_order = stopOrder;
             if (!isNaN(eveningLat) && !isNaN(eveningLng)) {
                 body.evening_latitude = eveningLat;
                 body.evening_longitude = eveningLng;
             }
-            await apiRequest(`/admin/routes/${routeId}/stops`, {
+            const stop = await apiRequest(`/admin/routes/${routeId}/stops`, {
                 method: "POST",
                 body
             });
 
             showToast("success", "Stop Created", `Stop "${name}" added to route.`);
             document.getElementById("addStopModal")?.classList.add("hidden");
+            if (newStopFor) {
+                cachedStops = [...cachedStops, stop];
+                const adding = newStopFor.who === "addStudent";
+                adding ? onAddStudentBusChanged() : onAssignBusChanged();
+                document.getElementById(adding ? "addStudentStop" : "assignStudentStopSelect").value = String(stop.stop_id);
+            }
             form.reset();
             loadStops();
             loadStopsDropdown();
@@ -8744,6 +8793,8 @@
         openNormalizeStopModal,
         revertStudentToOriginal,
         onAssignBusChanged,
+        onAddStudentBusChanged,
+        openNewStopFor,
         submitAssignStudent,
         openEditStudentModal,
         submitEditStudent,
