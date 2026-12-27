@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="kambus-utilities.css">
     <script src="kambus-auth.js"></script>
     <script src="kambus-ui.js"></script>
+    <script src="kambus-button.js"></script>
     <style>
         :root {
             --navy: #173541;
@@ -1402,7 +1403,7 @@
                 } else {
                     window.location.href = currentRole === "admin" ? "admin.html" : "driver.html";
                 }
-            }, 150);
+            }, 800);  // long enough to see the check mark
 
         } catch (error) {
             let displayMsg = error.message;
