@@ -87,10 +87,23 @@ test('a file over 2 MB is not sent', async () => {
     assert.match(p.result(), /larger than 2 MB/);
 });
 
-test('the button starts hidden and every action exists', () => {
-    assert.match(HTML, /id="importStudentsButton"[^>]*class="[^"]*hidden/);
+test('export asks first, then downloads a dated file', async () => {
+    for (const yes of [false, true]) {
+        const p = page([{}], { yes }), links = [];
+        p.ctx.document.createElement = () => { const link = { click() { links.push(link); } }; return link; };
+        p.ctx.URL = { createObjectURL: () => 'blob:1', revokeObjectURL() {} };
+        p.ctx.setTimeout = () => {};
+        await p.ctx.exportStudents();
+        assert.deepEqual(p.sent, yes ? ['/admin/students/export'] : []);
+        assert.equal(links.length, yes ? 1 : 0);
+        if (yes) assert.match(links[0].download, /^kambus-students-\d{4}-\d\d-\d\d\.xlsx$/);
+    }
+});
+
+test('the buttons start hidden and every action exists', () => {
+    assert.match(HTML, /id="studentFileButtons" class="hidden"/);
     const exported = ADMIN.slice(ADMIN.lastIndexOf('window.KambusAdmin = {'));
-    for (const name of ['openImportStudents', 'closeImportStudents', 'getImportTemplate', 'checkImportFile', 'confirmImportStudents']) {
+    for (const name of ['exportStudents', 'openImportStudents', 'closeImportStudents', 'getImportTemplate', 'checkImportFile', 'confirmImportStudents']) {
         assert.match(HTML, new RegExp(`KambusAdmin\\.${name}\\(`));
         assert.match(exported, new RegExp(`\\b${name},`));
     }

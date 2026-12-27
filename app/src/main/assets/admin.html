@@ -1077,8 +1077,11 @@
                         <h2 class="text-xl font-bold tracking-tight" style="color: var(--navy-900);">Students</h2>
                         <p class="text-xs" style="color: var(--text-muted);">Profiles, buses and stops</p>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <span id="importStudentsButton" class="hidden"><button type="button" onclick="window.KambusAdmin.openImportStudents()" class="btn-secondary">Import students</button></span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="studentFileButtons" class="hidden"><span class="flex gap-2">
+                            <button type="button" id="exportStudentsButton" onclick="window.KambusAdmin.exportStudents()" class="btn-secondary">Export students</button>
+                            <button type="button" id="importStudentsButton" onclick="window.KambusAdmin.openImportStudents()" class="btn-secondary">Import students</button>
+                        </span></span>
                         <button type="button" onclick="window.KambusAdmin.openAddStudentModal()" class="btn-navy">
                             <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-user-plus"/></svg> <span>Add Student</span>
                         </button>

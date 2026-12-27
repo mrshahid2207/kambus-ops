@@ -933,17 +933,26 @@
         unlockScroll();
     }
 
-    async function getImportTemplate() {
-        const button = document.getElementById("importTemplateButton");
+    async function downloadFile(buttonId, endpoint, fileName, failed) {
+        const button = document.getElementById(buttonId);
         button.disabled = true;
         try {
             const link = document.createElement("a");
-            link.href = URL.createObjectURL(await apiRequest("/admin/students/import-template", { asBlob: true }));
-            link.download = "kambus-students.xlsx";
+            link.href = URL.createObjectURL(await apiRequest(endpoint, { asBlob: true }));
+            link.download = fileName;
             link.click();
             setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-        } catch (err) { showToast("error", "Couldn’t get the template", err.message); }
+        } catch (err) { showToast("error", failed, err.message); }
         button.disabled = false;
+    }
+
+    const getImportTemplate = () => downloadFile("importTemplateButton", "/admin/students/import-template", "kambus-students.xlsx", "Couldn’t get the template");
+
+    async function exportStudents() {
+        if (!await confirm("Download all students of your college, deactivated ones too? The file holds their phone numbers and emails, so keep it safe.")) return;
+        // The date where the admin is, as YYYY-MM-DD.
+        const today = new Date().toLocaleDateString("en-CA");
+        await downloadFile("exportStudentsButton", "/admin/students/export", `kambus-students-${today}.xlsx`, "Couldn’t export the students");
     }
 
     async function checkImportFile() {
@@ -1700,8 +1709,8 @@
     async function loadStudents() {
         const container = document.getElementById("studentsList");
         if (!container) return;
-        // Only for a college's own admin, as on the server. The Android app cannot open a file picker.
-        document.getElementById("importStudentsButton")?.classList.toggle("hidden", isSuperAdmin() || Boolean(window.AndroidSession));
+        // Only for a college's own admin, as on the server. The Android app cannot open a file picker or save a file.
+        document.getElementById("studentFileButtons")?.classList.toggle("hidden", isSuperAdmin() || Boolean(window.AndroidSession));
 
         if (isPlatformSuperAdmin() && !getSelectedCampusId()) {
             cachedStudents = [];
@@ -8821,6 +8830,7 @@
         openImportStudents,
         closeImportStudents,
         getImportTemplate,
+        exportStudents,
         checkImportFile,
         confirmImportStudents,
         editPaymentAccount,
