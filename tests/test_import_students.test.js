@@ -1,0 +1,97 @@
+// Import students: check the file, show the errors, and save only after a yes.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const assets = path.join(__dirname, '..', 'app/src/main/assets');
+const ADMIN = fs.readFileSync(path.join(assets, 'admin.js'), 'utf8');
+const HTML = fs.readFileSync(path.join(assets, 'admin.html'), 'utf8');
+const cut = (from, to) => {
+    const start = ADMIN.indexOf(from), end = ADMIN.indexOf(to, start);
+    assert.ok(start >= 0 && end > start, from);
+    return ADMIN.slice(start, end);
+};
+const FILE = { name: 'a.csv', size: 10 };
+const GOOD = { total_rows: 2, ready_count: 2, imported_count: 0, errors: [] };
+
+function page(answers, { yes = true } = {}) {
+    const elements = {}, sent = [], said = [];
+    const el = id => elements[id] ||= { id, value: '', files: [FILE], hidden: new Set(['hidden']), classList: { add: c => el(id).hidden.add(c), remove: c => el(id).hidden.delete(c), toggle: (c, on) => (on ? el(id).hidden.add(c) : el(id).hidden.delete(c)) } };
+    const ctx = vm.createContext({
+        document: { getElementById: el }, FormData: class { append(...a) { this.parts = a; } }, setTimeout,
+        escapeHtml: v => String(v).replace(/</g, '&lt;'), lockScroll() {}, unlockScroll() {}, loadStudents() {}, loadDashboard() {},
+        showToast: (...a) => said.push(a), confirm: async () => yes,
+        apiRequest: async url => { sent.push(url); const a = answers.shift(); if (a instanceof Error) throw a; return a; },
+    });
+    vm.runInContext(cut('const IMPORT_ROWS_SHOWN', 'async function openAddStudentModal'), ctx);
+    ctx.openImportStudents();
+    return { ctx, el, sent, said, result: () => el('importStudentsResult').innerHTML, canSave: () => !el('importStudentsConfirm').hidden.has('hidden') };
+}
+const CHECK = '/admin/students/import?dry_run=true', SAVE = '/admin/students/import?dry_run=false';
+
+test('a right file is checked, then saved after a yes', async () => {
+    const p = page([GOOD, { ...GOOD, imported_count: 2 }]);
+    await p.ctx.checkImportFile();
+    assert.deepEqual(p.sent, [CHECK]);
+    assert.equal(p.el('importStudentsConfirm').textContent, 'Add 2 students');
+    await p.ctx.confirmImportStudents();
+    assert.deepEqual(p.sent, [CHECK, SAVE]);
+    assert.match(p.said[0][2], /2 students added/);
+    assert.ok(p.el('importStudentsModal').hidden.has('hidden'));
+});
+
+test('a no saves nothing', async () => {
+    const p = page([GOOD], { yes: false });
+    await p.ctx.checkImportFile();
+    await p.ctx.confirmImportStudents();
+    assert.deepEqual(p.sent, [CHECK]);
+    assert.ok(p.canSave());
+});
+
+test('errors are listed by row, escaped, and cannot be saved', async () => {
+    const p = page([{ ...GOOD, ready_count: 0, errors: [{ row: 9, field: 'phone', reason: 'x' }, { row: 3, field: 'bus_number', reason: 'Bus <b> not found' }] }]);
+    await p.ctx.checkImportFile();
+    assert.ok(p.result().indexOf('Row 3') < p.result().indexOf('Row 9'));
+    assert.match(p.result(), /Bus number: Bus &lt;b> not found/);
+    assert.equal(p.canSave(), false);
+    await p.ctx.confirmImportStudents();
+    assert.deepEqual(p.sent, [CHECK]);
+});
+
+test('a refused save shows its rows, and no answer is not called a failure', async () => {
+    const refused = Object.assign(new Error('Nothing was saved.'), { status: 422, data: { ...GOOD, errors: [{ row: 2, field: 'phone', reason: 'taken' }] } });
+    for (const [error, words] of [[refused, /Nothing was saved\.[\s\S]*Row 2/], [new TypeError('Failed to fetch'), /may or may not have been added/]]) {
+        const p = page([GOOD, error]);
+        await p.ctx.checkImportFile();
+        await p.ctx.confirmImportStudents();
+        assert.match(p.result(), words);
+        assert.equal(p.canSave(), false);
+    }
+});
+
+test('a late answer for a closed or replaced file is dropped', async () => {
+    const p = page([GOOD]);
+    const checking = p.ctx.checkImportFile();
+    p.ctx.openImportStudents();
+    await checking;
+    assert.equal(p.canSave(), false);
+});
+
+test('a file over 2 MB is not sent', async () => {
+    const p = page([]);
+    p.el('importStudentsFile').files = [{ name: 'a.csv', size: 3e6 }];
+    await p.ctx.checkImportFile();
+    assert.deepEqual(p.sent, []);
+    assert.match(p.result(), /larger than 2 MB/);
+});
+
+test('the button starts hidden and every action exists', () => {
+    assert.match(HTML, /id="importStudentsButton"[^>]*class="[^"]*hidden/);
+    const exported = ADMIN.slice(ADMIN.lastIndexOf('window.KambusAdmin = {'));
+    for (const name of ['openImportStudents', 'closeImportStudents', 'getImportTemplate', 'checkImportFile', 'confirmImportStudents']) {
+        assert.match(HTML, new RegExp(`KambusAdmin\\.${name}\\(`));
+        assert.match(exported, new RegExp(`\\b${name},`));
+    }
+});
