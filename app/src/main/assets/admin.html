@@ -1035,10 +1035,15 @@
                         <h2 class="text-xl font-semibold text-navy tracking-tight">Buses</h2>
                         <p class="text-xs text-ink-muted">Routes, drivers and students for each bus</p>
                     </div>
-                    <button type="button" onclick="window.KambusAdmin.openAddBusModal()" class="px-4 py-2 bg-brand hover:bg-brandDark text-white text-xs font-semibold rounded border border-line flex items-center gap-2">
-                        <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-plus"/></svg> <span>Add Bus</span>
-                    </button>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" onclick="window.KambusAdmin.showAddNoBusDay()" class="px-4 py-2 bg-bg hover:bg-slate-200 text-navy text-xs font-semibold rounded border border-line">No-bus day</button>
+                        <button type="button" onclick="window.KambusAdmin.openAddBusModal()" class="px-4 py-2 bg-brand hover:bg-brandDark text-white text-xs font-semibold rounded border border-line flex items-center gap-2">
+                            <svg class="w-4 h-4 shrink-0" aria-hidden="true"><use href="icons.svg#icon-plus"/></svg> <span>Add Bus</span>
+                        </button>
+                    </div>
                 </div>
+
+                <div id="noBusDaysList" class="space-y-2 hidden"></div>
 
                 <div id="busesList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div class="kx-card p-4 space-y-3">

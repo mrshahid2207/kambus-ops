@@ -1507,9 +1507,10 @@
         if (isPlatformSuperAdmin() && !getSelectedCampusId()) {
             cachedBuses = [];
             container.innerHTML = `<div class="p-8 text-center text-xs text-amber-800 bg-amber-50/60 border border-amber-200/80 rounded-xl col-span-full font-semibold">No campus selected. Please select a campus from the top navigation to view its bus fleet.</div>`;
+            document.getElementById("noBusDaysList")?.classList.add("hidden");
             return;
         }
-
+        loadNoBusDays();
 
         try {
             const data = await loadList(container, "/admin/buses", `<div class="p-8 text-center text-xs text-slate-400">Loading bus fleet...</div>`, loadBuses);
@@ -1518,6 +1519,79 @@
         } catch (error) {
             container.innerHTML = `<div class="p-8 text-center text-xs text-red-500">Failed to load buses: ${escapeHtml(error.message)}</div>`;
         }
+    }
+
+    // Days on which one bus, or every bus, does not run. Students and parents are told by the server.
+    const dayText = day => new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+    const noBusDayBus = entry => entry.bus_id ? `Bus ${entry.bus_number}` : "all buses";
+    let noBusDays = [];
+
+    async function loadNoBusDays() {
+        const container = document.getElementById("noBusDaysList");
+        if (!container) return;
+        try {
+            noBusDays = (await loadList(container, "/admin/no-bus-days", null, loadNoBusDays)).no_bus_days || [];
+            container.innerHTML = noBusDays.length ? `<h3 class="text-sm font-semibold text-navy">No-bus days</h3>` + noBusDays.map(entry => `
+                <div class="kx-card p-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold text-navy">${escapeHtml(`${dayText(entry.day)}: ${noBusDayBus(entry)}`)}</p>
+                        <p class="text-xs text-ink-muted">${escapeHtml(entry.reason)}${entry.added_by ? ` · added by ${escapeHtml(entry.added_by)}` : ""}</p>
+                    </div>
+                    <button type="button" onclick="window.KambusAdmin.cancelNoBusDay(${idArg(entry.id)})" class="px-3 py-2 bg-white text-danger border border-danger/20 hover:bg-danger/10 rounded text-xs font-bold shrink-0">Cancel</button>
+                </div>`).join("") : "";
+            container.classList.toggle("hidden", !noBusDays.length);
+        } catch (error) {
+            showLoadError(container, error);
+            container.classList.remove("hidden");
+        }
+    }
+
+    async function showAddNoBusDay() {
+        if (isPlatformSuperAdmin() && !getSelectedCampusId()) {
+            showToast("error", "Choose a college first", "A no-bus day belongs to one college.");
+            return;
+        }
+        let buses;
+        try {
+            buses = (await cachedGet("/admin/buses")).buses || [];
+        } catch (error) {
+            showToast("error", "Couldn’t load the buses", error.message);
+            return;
+        }
+        const india = days => new Date(Date.now() + (days * 24 + 5.5) * 3600000).toISOString().slice(0, 10);
+        openQuickForm({
+            title: "No-bus day",
+            fields: [
+                { name: "day", label: "Day", type: "date", required: true, value: india(1) },
+                { name: "bus", label: "Which bus?", type: "select", required: true, options: [
+                    { value: "all", label: "All buses" },
+                    ...buses.filter(b => b.is_active !== false).map(b => ({ value: b.bus_id, label: `Bus ${b.bus_number}${b.route_name ? ` (${b.route_name})` : ""}` })),
+                ] },
+                { name: "reason", label: "Reason", required: true, maxlength: 200, hint: "Students and parents read this. For example: Holiday" },
+            ],
+            submitLabel: "Save and tell everyone",
+            busyLabel: "Saving…",
+            onSubmit: async v => {
+                const saved = await apiRequest("/admin/no-bus-days", {
+                    method: "POST", body: { day: v.day, bus_id: v.bus === "all" ? null : Number(v.bus), reason: v.reason },
+                });
+                showToast("success", "No-bus day saved", saved.message);
+                loadNoBusDays();
+            },
+        });
+        document.getElementById("quickField_day").min = india(0);
+    }
+
+    async function cancelNoBusDay(entryId) {
+        const entry = noBusDays.find(e => e.id === Number(entryId));
+        if (!entry || !await confirm(`Cancel the no-bus day on ${dayText(entry.day)} for ${noBusDayBus(entry)}? Students and parents will be told that the bus runs.`)) return;
+        try {
+            const res = await apiRequest(`/admin/no-bus-days/${entry.id}/cancel`, { method: "POST" });
+            showToast("success", "No-bus day cancelled", res.message);
+        } catch (error) {
+            showToast("error", "Couldn’t cancel", error.message);
+        }
+        loadNoBusDays();
     }
 
     function renderBusesList(buses) {
@@ -9368,6 +9442,8 @@
         loadStopsDropdown,
         handleAdminLogout,
         openAddBusModal,
+        showAddNoBusDay,
+        cancelNoBusDay,
         openBusModal,
         replaceCurrentBus,
         submitUpdateBusGeneralProps,
