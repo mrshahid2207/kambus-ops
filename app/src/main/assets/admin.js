@@ -758,6 +758,11 @@
     // DROPDOWN LOADERS (BUG-001, BUG-002, BUG-004, BUG-005, BUG-006)
     // =========================================================================
 
+    // Nothing for a bus whose seats nobody entered, or from a server that does not count them yet.
+    const seatsNote = bus => bus.capacity && Number.isInteger(bus.registered_count) ? `, ${bus.registered_count} of ${bus.capacity} seats` : "";
+    // An empty box means that the number of seats is not known.
+    const seatsFrom = field => field?.value ? Number(field.value) : null;
+
     async function loadBusesDropdown() {
         if (isPlatformSuperAdmin() && !getSelectedCampusId()) {
             cachedBuses = [];
@@ -776,7 +781,7 @@
             busSelects.forEach(select => {
                 const currentVal = select.value;
                 select.innerHTML = `<option value="">No bus</option>` +
-                    cachedBuses.map(b => `<option value="${escapeHtml(b.bus_id)}">Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.route_name || 'No route')})</option>`).join("");
+                    cachedBuses.map(b => `<option value="${escapeHtml(b.bus_id)}">Bus ${escapeHtml(b.bus_number)} (${escapeHtml(b.route_name || 'No route')})${select.id === "addStudentBus" ? seatsNote(b) : ""}</option>`).join("");
                 if (currentVal) select.value = currentVal;
             });
 
@@ -953,6 +958,11 @@
                 ${line("Students in the file", report.total_rows)}${line("Ready to add", report.ready_count)}${line("Rows with errors", sorted.length)}
                 ${sorted.length ? '<p class="text-ink-muted">Correct these rows in the file, save it and choose it again. Students are only added when every row is right.</p>' : ""}
             </div>
+            ${(report.full_buses || []).length ? `<div class="kx-card p-4 space-y-1 border-l-4 border-amber-500">
+                <p class="font-semibold text-navy">Not enough seats</p>
+                ${report.full_buses.map(b => `<p>Bus ${escapeHtml(b.bus_number)}: ${studentCount(Number(b.registered_count) + Number(b.new_count))} for ${Number(b.capacity)} seats</p>`).join("")}
+                ${sorted.length ? "" : '<p class="text-ink-muted">You can still add the students.</p>'}
+            </div>` : ""}
             ${sorted.slice(0, IMPORT_ROWS_SHOWN).map(([row, errors]) => `<div class="py-2 border-t border-line">
                 <p class="font-semibold text-navy">Row ${Number(row)}</p>
                 ${errors.map(e => `<p class="text-rose-600">${escapeHtml(IMPORT_FIELDS[e.field] || e.field)}: ${escapeHtml(e.reason)}</p>`).join("")}
@@ -1602,6 +1612,7 @@
         setField("modalEditBusReg", bus.registration_number, shown?.registration_number);
         setField("modalEditBusStatus", bus.status || "active", shown?.status || "active");
         setField("modalEditBusGender", bus.gender_restriction, shown?.gender_restriction);
+        setField("modalEditBusSeats", bus.capacity, shown?.capacity);
 
         const badge = document.getElementById("modalBusStatusBadge");
         if (badge) {
@@ -1689,11 +1700,13 @@
         const regNumber = document.getElementById("modalEditBusReg")?.value.trim();
         const status = document.getElementById("modalEditBusStatus")?.value;
         const genderRestriction = document.getElementById("modalEditBusGender")?.value || null;
+        const seats = document.getElementById("modalEditBusSeats");
 
         if (!busNumber) {
             showToast("error", "Validation", "Bus Number is required.");
             return;
         }
+        if (seats && !seats.reportValidity()) return;
 
         try {
             await apiRequest(`/admin/buses/${busId}`, {
@@ -1702,7 +1715,8 @@
                     bus_number: busNumber,
                     registration_number: regNumber,
                     status: status,
-                    gender_restriction: genderRestriction
+                    gender_restriction: genderRestriction,
+                    capacity: seatsFrom(seats)
                 }
             });
             showToast("success", "Bus Updated", `Bus ${busNumber} properties updated successfully.`);
@@ -1752,7 +1766,8 @@
                     driver_id: driverId,
                     route_id: routeId,
                     status: "active",
-                    gender_restriction: genderRestriction
+                    gender_restriction: genderRestriction,
+                    capacity: seatsFrom(form.capacity)
                 }
             });
             showSaved(saved, "Bus Added", `Bus ${busNumber} registered successfully.`);
@@ -2084,6 +2099,7 @@
                                         <td class="p-3.5">
                                             <span class="font-bold" style="color: var(--text);">${escapeHtml(s.name)}</span>
                                             ${s.is_active === false ? '<span class="badge-pill badge-pill-danger ml-1.5" style="font-size: 10px; padding: 1px 6px;">Deactivated</span>' : ''}
+                                            ${unfinishedNote(s)}
                                             <p class="text-[11px] font-mono" style="color: var(--text-muted);">${escapeHtml(s.phone)}</p>
                                             ${studentEmailLine(s)}
                                         </td>
@@ -2159,6 +2175,11 @@
         } catch (error) {
             container.innerHTML = `<div class="p-8 text-center text-xs text-red-500">Failed to load students: ${escapeHtml(error.message)}</div>`;
         }
+    }
+
+    // Registered in the student app, but never typed the code from the email.
+    function unfinishedNote(s) {
+        return s.registration_unfinished ? '<span class="badge-pill inline-flex font-semibold ml-1.5" style="background-color: #FBF1DC; color: #8A5F0A; font-size: 10px; padding: 1px 6px;">Registration not finished</span>' : "";
     }
 
     /** Without an address "Forgot password" cannot reach the student. An older server says nothing about it. */
@@ -2544,7 +2565,9 @@
         const busId = form.bus_id.value ? parseInt(form.bus_id.value) : null;
         const stopId = form.stop_id.value ? parseInt(form.stop_id.value) : null;
         const feePlanId = form.fee_plan_id.value;
+        const bus = busId ? cachedBuses.find(b => b.bus_id === busId) : null;
 
+        if (bus?.capacity && bus.registered_count >= bus.capacity && !await confirm(`Bus ${bus.bus_number} is full: ${studentCount(bus.registered_count)} for ${bus.capacity} seats. Add this student anyway?`)) return;
         try {
             const created = await apiRequest("/admin/students", {
                 method: "POST",

@@ -2230,6 +2230,10 @@
                                 <option value="inactive">Out of service</option>
                             </select>
                         </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-ink-muted mb-0.5" for="modalEditBusSeats">Seats (Optional)</label>
+                            <input type="number" id="modalEditBusSeats" min="1" max="300" step="1" inputmode="numeric" class="w-full p-2 border border-line rounded text-xs">
+                        </div>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <button type="button" onclick="window.KambusAdmin.replaceCurrentBus()" class="px-3 py-2 bg-warn text-white font-semibold rounded hover:opacity-90 transition shrink-0 flex items-center gap-1.5 text-xs" style="background-color: var(--warning, #8A5F0A); color: #ffffff;">
@@ -2361,6 +2365,10 @@
                         <option value="girls_only">Girls only</option>
                         <option value="boys_only">Boys only</option>
                     </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-navy mb-1" for="addBusSeats">Seats (Optional)</label>
+                    <input type="number" name="capacity" id="addBusSeats" min="1" max="300" step="1" inputmode="numeric" placeholder="e.g. 40" class="w-full p-2.5 border border-line rounded">
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Assign Driver (Optional)</label>
@@ -2497,7 +2505,7 @@
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Password</label>
-                    <input type="password" name="password" placeholder="••••••••" class="w-full p-2.5 border border-line rounded" required>
+                    <input type="password" name="password" minlength="6" placeholder="••••••••" class="w-full p-2.5 border border-line rounded" required>
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">Assign Bus (Optional)</label>
@@ -2600,7 +2608,7 @@
                 </div>
                 <div>
                     <label class="block font-semibold text-navy mb-1">New Password <span class="text-ink-muted font-normal">(Leave blank to keep unchanged)</span></label>
-                    <input type="password" name="password" id="editStudentPassword" placeholder="••••••••" class="w-full p-2.5 border border-line rounded">
+                    <input type="password" name="password" id="editStudentPassword" minlength="6" placeholder="••••••••" class="w-full p-2.5 border border-line rounded">
                 </div>
                 <div class="flex items-center justify-between gap-3">
                     <p class="text-[11px] text-ink-muted">Bus and stop are changed with the Assign button.</p>
