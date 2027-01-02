@@ -1471,8 +1471,7 @@
             const initialOps = getInitialOpsDashboard();
             if (initialOps) {
                 window.__opsDashboardLoadedFromLogin = true;
-                renderDashboardData(initialOps);
-                return;
+                renderDashboardData(initialOps);  // without alerts, so ask at once as well
             }
         }
 
@@ -2056,7 +2055,7 @@
             container.innerHTML = `
                 <div class="kx-table-card">
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs border-collapse whitespace-nowrap">
+                        <table class="students-table w-full text-left text-xs border-collapse whitespace-nowrap">
                             <thead>
                                 <tr>
                                     <th class="w-10 text-center">
